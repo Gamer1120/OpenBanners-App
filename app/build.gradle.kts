@@ -24,6 +24,7 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "0.1"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -59,6 +60,11 @@ android {
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
+    }
+    packaging {
+        // WebRTC's native library is ~11 MB per ABI uncompressed; stored compressed it adds ~4-5.4 MB per ABI
+        // to the APK (extracted at install) instead of ~43 MB for all four ABIs.
+        jniLibs { useLegacyPackaging = true }
     }
     dependenciesInfo {
         includeInApk = false
@@ -108,8 +114,13 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-compose:3.3.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.3.0")
     implementation("org.osmdroid:osmdroid-android:6.1.20")
+    // Banner Together live rooms: WebRTC data channels (Google's libwebrtc, packaged by Stream, Maven Central).
+    implementation("io.getstream:stream-webrtc-android:1.3.10")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    // On-device check of real WebRTC (Banner Together): ./gradlew :app:connectedDebugAndroidTest
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }

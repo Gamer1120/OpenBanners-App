@@ -62,7 +62,17 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
+        // Banner Together (the invite secret is in the fragment, which dataString keeps).
+        if (org.openbanners.app.together.TogetherLinks.parse(link) != null) {
+            lifecycleScope.launch { bannerLinks.send(TOGETHER_LINK_PREFIX + link) }
+            return
+        }
         BannerLinks.bannerIdFromUrl(link)?.let { id -> lifecycleScope.launch { bannerLinks.send(id) } }
             ?: Toast.makeText(this, "That isn't a banner link.", Toast.LENGTH_SHORT).show()
+    }
+
+    companion object {
+        /** Marks a Banner Together link on the deep-link channel (everything else on it is a banner id). */
+        const val TOGETHER_LINK_PREFIX = "together-link:"
     }
 }

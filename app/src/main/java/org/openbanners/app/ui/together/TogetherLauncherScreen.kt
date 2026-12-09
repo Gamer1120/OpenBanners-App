@@ -1,0 +1,159 @@
+package org.openbanners.app.ui.together
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.LocationCity
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import org.openbanners.app.container
+import org.openbanners.app.data.Place
+import org.openbanners.app.i18n.t
+import org.openbanners.app.i18n.tn
+import org.openbanners.app.together.LiveAccess
+import org.openbanners.app.ui.AppNav
+
+/** Lists → Banner Together: pick the place to compare To do / Done / Hidden in (website BannerTogetherLauncher). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TogetherLauncherScreen(nav: AppNav) {
+    val context = LocalContext.current
+    val c = context.container
+    val services = remember { TogetherServices.get(context) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var places by remember { mutableStateOf<List<Place>>(emptyList()) }
+    var status by remember { mutableStateOf("idle") }
+    var rooms by remember { mutableStateOf<List<LiveAccess>>(emptyList()) }
+    var roomPlaces by remember { mutableStateOf<Map<String, Place>>(emptyMap()) }
+    val trimmed = query.trim()
+
+    LaunchedEffect(Unit) {
+        rooms = services.access.activeRooms()
+        roomPlaces = rooms.map { it.placeId }.distinct().mapNotNull { id -> runCatching { c.places.place(id) }.getOrNull()?.let { id to it } }.toMap()
+    }
+    LaunchedEffect(trimmed) {
+        if (trimmed.length < 2) {
+            places = emptyList(); status = "idle"; return@LaunchedEffect
+        }
+        delay(300)
+        status = "loading"
+        try {
+            places = c.places.search(trimmed)
+            status = "done"
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            places = emptyList(); status = "error"
+        }
+    }
+
+    Scaffold(topBar = { TogetherTopBar(nav, null, t("Lists")) }) { padding ->
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item {
+                Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
+                        Icon(Icons.Outlined.Groups, null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text("Banner Together", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                t("Plan a banner day with friends. Start a live room for a place, share the invite link and compare everyone’s To do, Done and Hidden lists. Your lists stay private until you join."),
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+            if (rooms.isNotEmpty()) {
+                item { Text(t("Your live rooms"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp)) }
+                items(rooms, key = { "room-" + it.roomId }) { room ->
+                    val place = roomPlaces[room.placeId]
+                    ListItem(
+                        headlineContent = { Text(place?.name ?: room.placeId) },
+                        supportingContent = { Text(t("Live peer room") + " · " + t("Expires {date}", "date" to formatDateTime(room.expiresAt))) },
+                        leadingContent = { Icon(Icons.Outlined.Security, null, tint = MaterialTheme.colorScheme.primary) },
+                        trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null) },
+                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { nav.openTogetherRoom(room.placeId, room.roomId) },
+                    )
+                }
+            }
+            item {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                    placeholder = { Text(t("Search a city or region")) },
+                    label = { Text(t("Place for Banner Together")) },
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                )
+            }
+            when {
+                status == "loading" -> item { Text(t("Searching…"), style = MaterialTheme.typography.bodySmall) }
+                status == "error" -> item { Text(t("Places are unavailable right now."), style = MaterialTheme.typography.bodySmall) }
+                status == "done" && places.isEmpty() -> item { Text(t("No places match “{query}”.", "query" to trimmed), style = MaterialTheme.typography.bodySmall) }
+            }
+            items(places, key = { "place-" + it.id }) { place -> PlaceRow(place) { nav.openTogetherPlace(place.id) } }
+            item {
+                Text(t("Got an invite link? Just open it, it brings you to the room."), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaceRow(place: Place, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(place.longName ?: place.name) },
+        supportingContent = {
+            Text(listOfNotNull(place.formattedAddress, if (place.numberOfBanners > 0) tn("{count} banner", "{count} banners", place.numberOfBanners) else null).joinToString(" · "))
+        },
+        leadingContent = { Icon(if (place.type == "locality") Icons.Outlined.LocationCity else Icons.Outlined.Place, null) },
+        trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null) },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
+    )
+}

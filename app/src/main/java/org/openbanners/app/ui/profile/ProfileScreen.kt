@@ -163,6 +163,7 @@ fun ProfileScreen(nav: AppNav) {
                     }
                 }
             }
+            item { org.openbanners.app.ui.together.TogetherProfileEntry(nav) }
             item {
                 Text("On the website", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
                 Text("These tools aren't in the app yet; they open openbanners.org.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -170,7 +171,6 @@ fun ProfileScreen(nav: AppNav) {
             val web = listOf(
                 "Mission Day planner" to "/planner",
                 "Reroute a banner" to "/rerouter",
-                "Banner Together (plan with friends)" to "/lists/together",
                 "Settings sync, data download, passphrase settings" to "/",
                 "Translation editor" to "/translate",
                 "Privacy" to "/privacy",

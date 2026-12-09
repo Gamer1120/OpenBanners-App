@@ -47,6 +47,7 @@ import org.openbanners.app.ui.lists.ListsScreen
 import org.openbanners.app.ui.map.MapScreen
 import org.openbanners.app.ui.profile.ProfileScreen
 import org.openbanners.app.ui.search.SearchScreen
+import org.openbanners.app.ui.together.togetherRoutes
 
 enum class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
     EXPLORE("explore", "Explore", Icons.Outlined.Explore, Icons.Filled.Explore),
@@ -67,6 +68,11 @@ class AppNav(private val controller: NavHostController, private val context: Con
         restoreState = true
     }
     fun back() = controller.popBackStack()
+
+    /** Any route (feature packages add their own, e.g. ui/together). popCurrent replaces the current screen. */
+    fun navigate(route: String, popCurrent: Boolean = false) = controller.navigate(route) {
+        if (popCurrent) controller.currentDestination?.id?.let { popUpTo(it) { inclusive = true } }
+    }
 
     fun signIn() {
         val uri = context.container.auth.buildAuthorizationUri()
@@ -104,11 +110,15 @@ fun AppRoot(deepLinks: Flow<String>) {
     val route = entry?.destination?.route
 
     LaunchedEffect(deepLinks) {
-        deepLinks.collect { id -> nav.openBanner(id) }
+        deepLinks.collect { id ->
+            val together = id.removePrefix(org.openbanners.app.MainActivity.TOGETHER_LINK_PREFIX).takeIf { it != id }
+                ?.let { org.openbanners.app.together.TogetherLinks.parse(it) }
+            if (together != null) nav.navigate(org.openbanners.app.ui.together.TogetherRoutes.route(together)) else nav.openBanner(id)
+        }
     }
 
     val currentTab = Tab.entries.firstOrNull { it.route == route }
-        ?: if (route?.startsWith("place") == true) Tab.EXPLORE else null
+        ?: if (route?.startsWith("place") == true) Tab.EXPLORE else if (route?.startsWith("together") == true) Tab.LISTS else null
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
@@ -146,6 +156,7 @@ fun AppRoot(deepLinks: Flow<String>) {
             composable("place/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
                 PlaceScreen(placeId = e.arguments?.getString("id").orEmpty(), nav = nav)
             }
+            togetherRoutes(nav)
         }
     }
 }

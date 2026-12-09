@@ -41,6 +41,8 @@
                 <data android:host="openbanners.org" />
                 <data android:host="www.openbanners.org" />
                 <data android:pathPrefix="/banner/" />
+                <data android:pathPrefix="/lists/together" />
+                <data android:pathPrefix="/together/" />
                 <data android:path="/app/signin" />
             </intent-filter>
 
