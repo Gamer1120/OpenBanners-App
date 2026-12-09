@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Build + test, logging to /tmp/obapp-build.log (run detached: systemd-run --user --unit=obapp-build-N tools/build.sh)
-cd /mnt/ssd/michael/openbanners-app
+# Build + test, logging to ${LOG:-/tmp/obapp-build.log} (run detached: systemd-run --user --unit=obapp-build-N tools/build.sh)
+# Builds from several worktrees are serialised with /tmp/obapp-gradle.lock (little RAM on this laptop).
+cd "$(dirname "$0")/.."
 export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
-./gradlew --no-daemon -Dorg.gradle.jvmargs=-Xmx1536m --max-workers=2 ${TASKS:-:app:testDebugUnitTest :app:assembleRelease} > /tmp/obapp-build.log 2>&1
-echo EXIT=$? >> /tmp/obapp-build.log
+LOG=${LOG:-/tmp/obapp-build.log}
+flock /tmp/obapp-gradle.lock ./gradlew --no-daemon -Dorg.gradle.jvmargs=-Xmx1536m -Pkotlin.compiler.execution.strategy=in-process --max-workers=2 ${TASKS:-:app:testDebugUnitTest :app:assembleRelease} > "$LOG" 2>&1
+echo EXIT=$? >> "$LOG"

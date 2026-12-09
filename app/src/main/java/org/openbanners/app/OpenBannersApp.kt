@@ -44,6 +44,7 @@ class OpenBannersApp : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        org.openbanners.app.i18n.I18n.init(this)
         container = AppContainer(this)
         Configuration.getInstance().apply {
             userAgentValue = "OpenBannersApp/${BuildConfig.VERSION_NAME} (org.openbanners.app)"

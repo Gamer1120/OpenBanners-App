@@ -221,8 +221,9 @@ class OpenBannersApi(
         return ApiJson.decodeFromString(NoteResponse.serializer(), call("/notes/banners/" + BannerLinks.encodeSegment(bannerId), "POST", body))
     }
 
-    private suspend fun call(path: String, method: String = "GET", body: String? = null): String = withContext(Dispatchers.IO) {
-        val token = tokens()
+    /** Any call to the passphrase service (path below /_openbanners/passphrases/v1); throws ApiException with the server's message. */
+    suspend fun call(path: String, method: String = "GET", body: String? = null, authenticate: Boolean = true): String = withContext(Dispatchers.IO) {
+        val token = if (authenticate) tokens() else null
         val builder = Request.Builder().url(base + path).header("Accept", "application/json")
         token?.let { builder.header("Authorization", "Bearer $it") }
         val rb: RequestBody? = body?.toRequestBody(BannergressApi.JSON)
