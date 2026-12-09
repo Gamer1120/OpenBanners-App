@@ -42,7 +42,8 @@ class RateLimiter(private val maxConcurrent: Int = 3, private val minSpacingMs: 
 }
 
 /** Sort options of the website's list pages (orderBy + orderDirection go straight to /bnrs). */
-enum class BannerSort(val label: String, val orderBy: String, val direction: String, val needsLocation: Boolean = false, val listsOnly: Boolean = false) {
+enum class BannerSort(val label: String, val orderBy: String, val direction: String, val needsLocation: Boolean = false, val listsOnly: Boolean = false, val searchOnly: Boolean = false) {
+    RELEVANCE("Best match", "relevance", "DESC", searchOnly = true),
     ADDED_DESC("Recently added", "listAdded", "DESC", listsOnly = true),
     ADDED_ASC("Added longest ago", "listAdded", "ASC", listsOnly = true),
     CLOSEST("Closest first", "proximityStartPoint", "ASC", needsLocation = true),
@@ -104,9 +105,11 @@ data class BannerQuery(
     }
 
     companion object {
-        /** Same as the website's toPrefixQuery: every word matches as a prefix ("amst ring" -> "amst* ring*"). */
-        fun prefixQuery(query: String): String = query.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-            .joinToString(" ") { if (it.endsWith("*") || it.startsWith("-") || it.startsWith("\"")) it else "$it*" }
+        /** Same as the website's toPrefixQuery: ASCII queries match as a prefix ("amsterdam ri" -> "amsterdam ri*"). */
+        fun prefixQuery(query: String): String {
+            val trimmed = query.trim()
+            return if (trimmed.isEmpty() || trimmed.endsWith("*") || trimmed.any { it.code > 0x7f }) trimmed else "$trimmed*"
+        }
     }
 }
 

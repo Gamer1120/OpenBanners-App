@@ -1,0 +1,317 @@
+package org.openbanners.app.ui.map
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material3.BottomSheetScaffold
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetScaffoldState
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.window.core.layout.WindowWidthSizeClass
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import org.openbanners.app.AppContainer
+import org.openbanners.app.container
+import org.openbanners.app.data.BannerQuery
+import org.openbanners.app.data.BannerSort
+import org.openbanners.app.data.BannerSummary
+import org.openbanners.app.data.Format
+import org.openbanners.app.ui.AppNav
+import org.openbanners.app.ui.components.BannerCard
+import org.openbanners.app.ui.components.BannerRow
+import org.openbanners.app.ui.components.DeviceLocation
+import org.openbanners.app.ui.theme.isDarkTheme
+import org.osmdroid.events.MapListener
+import org.osmdroid.events.ScrollEvent
+import org.osmdroid.events.ZoomEvent
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.FolderOverlay
+import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
+import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
+
+class MapViewModel(private val c: AppContainer) : ViewModel() {
+    val banners = MutableStateFlow<List<BannerSummary>>(emptyList())
+    val loading = MutableStateFlow(false)
+    val error = MutableStateFlow<String?>(null)
+    val tooFar = MutableStateFlow(false)
+    val selected = MutableStateFlow<String?>(null)
+    val onlineOnly = MutableStateFlow(c.settings.onlineOnly.value)
+    val center = MutableStateFlow<Pair<Double, Double>?>(null)
+    private var area: BannerQuery.Bounds? = null
+    private var job: Job? = null
+
+    fun startCamera(): Triple<Double, Double, Double> =
+        c.settings.mapCamera ?: c.settings.lastLocation?.let { Triple(it.first, it.second, 14.0) } ?: Triple(52.3676, 4.9041, 13.0)
+
+    fun saveCamera(lat: Double, lng: Double, zoom: Double) { c.settings.mapCamera = Triple(lat, lng, zoom) }
+
+    /** The visible area changed; fetch after the map has been still for a moment (debounced, rate-friendly). */
+    fun onArea(bounds: BannerQuery.Bounds, lat: Double, lng: Double, zoom: Double) {
+        center.value = lat to lng
+        if (zoom < 9.5) { tooFar.value = true; job?.cancel(); return }
+        tooFar.value = false
+        area = bounds
+        job?.cancel()
+        job = viewModelScope.launch {
+            delay(450)
+            loading.value = true
+            try {
+                val list = c.repo.fetchArea(BannerQuery(bounds = bounds, sort = BannerSort.CLOSEST, near = lat to lng, online = if (onlineOnly.value) true else null, limit = 100))
+                banners.value = list
+                error.value = null
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                error.value = e.message
+            } finally {
+                loading.value = false
+            }
+        }
+    }
+
+    fun setOnline(on: Boolean) {
+        onlineOnly.value = on
+        c.settings.setOnlineOnly(on)
+        val b = area ?: return
+        val ctr = center.value ?: return
+        onArea(b, ctr.first, ctr.second, 12.0)
+    }
+
+    fun rememberLocation(here: Pair<Double, Double>) { c.settings.lastLocation = here }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MapScreen(nav: AppNav) {
+    val context = LocalContext.current
+    val vm: MapViewModel = viewModel { MapViewModel(context.container) }
+    val banners by vm.banners.collectAsStateWithLifecycle()
+    val loading by vm.loading.collectAsStateWithLifecycle()
+    val tooFar by vm.tooFar.collectAsStateWithLifecycle()
+    val selectedId by vm.selected.collectAsStateWithLifecycle()
+    val online by vm.onlineOnly.collectAsStateWithLifecycle()
+    val center by vm.center.collectAsStateWithLifecycle()
+    val error by vm.error.collectAsStateWithLifecycle()
+    val theme by context.container.settings.theme.collectAsStateWithLifecycle()
+    val dark = isDarkTheme(theme)
+    val scope = rememberCoroutineScope()
+    val wide = currentWindowAdaptiveInfo().windowSizeClass.windowWidthSizeClass == WindowWidthSizeClass.EXPANDED
+    val mapRef = remember { mutableStateOf<MapView?>(null) }
+    val markers = remember { FolderOverlay() }
+    val myLocation = remember { mutableStateOf<MyLocationNewOverlay?>(null) }
+    val sheet = rememberBottomSheetScaffoldState()
+    val listState = rememberLazyListState()
+
+    val primary = MaterialTheme.colorScheme.primary.toArgb()
+    val onPrimary = MaterialTheme.colorScheme.onPrimary.toArgb()
+    val selectedFill = MaterialTheme.colorScheme.tertiary.toArgb()
+    val onSelected = MaterialTheme.colorScheme.onTertiary.toArgb()
+
+    fun focus(b: BannerSummary) {
+        vm.selected.value = b.id
+        val lat = b.startLatitude ?: return
+        val lng = b.startLongitude ?: return
+        mapRef.value?.controller?.animateTo(GeoPoint(lat, lng))
+    }
+
+    val locate: () -> Unit = {
+        scope.launch {
+            val here = DeviceLocation.current(context) ?: return@launch
+            vm.rememberLocation(here)
+            val mv = mapRef.value ?: return@launch
+            if (myLocation.value == null) {
+                val overlay = MyLocationNewOverlay(GpsMyLocationProvider(context), mv).apply { enableMyLocation() }
+                mv.overlays.add(overlay); myLocation.value = overlay
+            }
+            mv.controller.animateTo(GeoPoint(here.first, here.second), 15.0, 600L)
+        }
+    }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> if (r.values.any { it }) locate() }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            myLocation.value?.disableMyLocation()
+            mapRef.value?.let { mv -> vm.saveCamera(mv.mapCenter.latitude, mv.mapCenter.longitude, mv.zoomLevelDouble) }
+        }
+    }
+
+    val map: @Composable (Modifier) -> Unit = { modifier ->
+        Box(modifier) {
+            OsmMap(
+                modifier = Modifier.fillMaxSize(),
+                dark = dark,
+                onCreated = { mv ->
+                    mapRef.value = mv
+                    val (lat, lng, zoom) = vm.startCamera()
+                    mv.controller.setZoom(zoom)
+                    mv.controller.setCenter(GeoPoint(lat, lng))
+                    mv.overlays.add(markers)
+                    mv.addMapListener(object : MapListener {
+                        override fun onScroll(event: ScrollEvent?): Boolean { report(mv, vm); return false }
+                        override fun onZoom(event: ZoomEvent?): Boolean { report(mv, vm); return false }
+                    })
+                    mv.addOnFirstLayoutListener { _, _, _, _, _ -> report(mv, vm) }
+                    if (DeviceLocation.granted(context)) {
+                        val overlay = MyLocationNewOverlay(GpsMyLocationProvider(context), mv).apply { enableMyLocation() }
+                        mv.overlays.add(overlay); myLocation.value = overlay
+                    }
+                },
+                update = { mv ->
+                    markers.items.clear()
+                    // Selected banner drawn last (on top).
+                    banners.sortedBy { it.id == selectedId }.forEach { b ->
+                        val lat = b.startLatitude ?: return@forEach
+                        val lng = b.startLongitude ?: return@forEach
+                        val isSel = b.id == selectedId
+                        markers.add(Marker(mv).apply {
+                            position = GeoPoint(lat, lng)
+                            icon = labelMarker(context, b.numberOfMissions.toString(), if (isSel) selectedFill else primary, if (isSel) onSelected else onPrimary, if (isSel) 38f else 28f)
+                            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                            setOnMarkerClickListener { _, _ ->
+                                vm.selected.value = b.id
+                                scope.launch {
+                                    if (!wide) sheet.bottomSheetState.partialExpand()
+                                    val idx = banners.indexOfFirst { it.id == b.id }
+                                    if (idx >= 0) listState.animateScrollToItem(idx)
+                                }
+                                true
+                            }
+                        })
+                    }
+                },
+            )
+            Row(
+                Modifier.statusBarsPadding().padding(12.dp).align(Alignment.TopStart),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FilterChip(
+                    selected = online, onClick = { vm.setOnline(!online) }, label = { Text("Online only") },
+                    colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                )
+                if (tooFar) Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Text("Zoom in to see banners", Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().statusBarsPadding().align(Alignment.TopCenter))
+            SmallFloatingActionButton(
+                onClick = { if (DeviceLocation.granted(context)) locate() else permission.launch(DeviceLocation.permissions) },
+                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp),
+            ) { Icon(Icons.Outlined.MyLocation, "My location") }
+        }
+    }
+
+    val sheetContent: @Composable () -> Unit = {
+        val selected = banners.firstOrNull { it.id == selectedId }
+        Column(Modifier.fillMaxWidth()) {
+            AnimatedContent(selected, label = "selected") { sel ->
+                if (sel != null) {
+                    Column(Modifier.padding(horizontal = 16.dp)) {
+                        BannerRow(sel, onClick = { nav.openBanner(sel.id) }, selected = true,
+                            distanceMeters = center?.let { c -> sel.startLatitude?.let { Format.haversine(c.first, c.second, it, sel.startLongitude ?: 0.0) } })
+                        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.End) {
+                            Button(onClick = { nav.openBanner(sel.id) }) {
+                                Text("Open banner"); Spacer(Modifier.width(6.dp)); Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                } else {
+                    Text(
+                        when {
+                            tooFar -> "Zoom in to see banners"
+                            error != null && banners.isEmpty() -> error ?: ""
+                            loading && banners.isEmpty() -> "Looking for banners…"
+                            banners.isEmpty() -> "No banners in this area"
+                            banners.size >= 100 -> "100+ banners here, closest first"
+                            else -> "${banners.size} banners in this area"
+                        },
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    )
+                }
+            }
+            LazyColumn(state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().let { if (wide) it.fillMaxHeight() else it.height(520.dp) }) {
+                items(banners, key = { it.id }) { b ->
+                    BannerRow(b, onClick = { focus(b) }, selected = b.id == selectedId,
+                        distanceMeters = center?.let { c -> b.startLatitude?.let { Format.haversine(c.first, c.second, it, b.startLongitude ?: 0.0) } },
+                        modifier = Modifier.animateItem())
+                }
+            }
+        }
+    }
+
+    if (wide) {
+        Row(Modifier.fillMaxSize()) {
+            Surface(Modifier.width(400.dp).fillMaxHeight(), color = MaterialTheme.colorScheme.surface) {
+                Column(Modifier.statusBarsPadding().padding(top = 8.dp)) { sheetContent() }
+            }
+            map(Modifier.weight(1f).fillMaxHeight())
+        }
+    } else {
+        BottomSheetScaffold(
+            scaffoldState = sheet,
+            sheetPeekHeight = if (selectedId != null) 210.dp else 96.dp,
+            sheetContent = { sheetContent() },
+            sheetContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) { map(Modifier.fillMaxSize()) }
+    }
+    LaunchedEffect(selectedId) { if (selectedId != null && banners.none { it.id == selectedId }) vm.selected.value = null }
+}
+
+private fun report(mv: MapView, vm: MapViewModel) {
+    val box = mv.boundingBox ?: return
+    if (mv.width == 0) return
+    vm.onArea(
+        BannerQuery.Bounds(minLat = box.latSouth, maxLat = box.latNorth, minLng = box.lonWest, maxLng = box.lonEast),
+        mv.mapCenter.latitude, mv.mapCenter.longitude, mv.zoomLevelDouble,
+    )
+}
