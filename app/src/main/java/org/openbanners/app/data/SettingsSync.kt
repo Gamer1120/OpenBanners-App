@@ -41,7 +41,7 @@ object SettingsMerge {
         var lastSync: Long = 0,
     ) {
         fun toJson(): JsonObject = buildJsonObject {
-            account?.let { put("account", it) } ?: put("account", JsonNull)
+            if (account != null) put("account", account) else put("account", JsonNull)
             put("off", off); put("offset", offset)
             put("known", JsonObject(known.mapValues { JsonPrimitive(it.value) }))
             put("changed", JsonObject(changed.mapValues { JsonPrimitive(it.value) }))

@@ -228,7 +228,8 @@ class V02Tests {
         assertEquals(listOf(-1, -1, -1, -1, 7, 6, 5, 4, 3, 2, 1, 0), cells)
         // A filler slot (position 1 without a mission) stays empty.
         assertEquals(listOf(-1, -1, -1, 1, -1, 0), ArtMath.cells(listOf(0, 2), 6))
-        assertEquals(200f, ArtMath.startTile(1000f, 1000f, 6, 1), 0.01f)
+        assertEquals(158.73f, ArtMath.startTile(1000f, 1000f, 6, 1), 0.01f) // whole banner fits
+        assertEquals(120f, ArtMath.startTile(400f, 840f, 3, 40), 0.5f) // tall banner: comfortable rows, full width
     }
 
     // --- i18n ---

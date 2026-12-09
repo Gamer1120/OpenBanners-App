@@ -242,7 +242,8 @@ class OpenBannersApi(
         val token = if (authenticate) tokens() else null
         val builder = Request.Builder().url(base + path).header("Accept", "application/json")
         token?.let { builder.header("Authorization", "Bearer $it") }
-        val rb: RequestBody? = body?.toRequestBody(BannergressApi.JSON)
+        // POST /export (and any other POST/PUT without data) still needs a body for OkHttp; the server reads it as none.
+        val rb: RequestBody? = body?.toRequestBody(BannergressApi.JSON) ?: if (method == "POST" || method == "PUT") ByteArray(0).toRequestBody(null) else null
         builder.method(method, rb)
         http.newCall(builder.build()).execute().use { response ->
             val text = response.body?.string().orEmpty()
