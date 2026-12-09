@@ -103,3 +103,17 @@ Legend: ✅ done · 🟡 partial · ⏳ not yet (reason) · 🌐 opens the websi
 - To make it automatic: serve assetlinks.json on openbanners.org for package `org.openbanners.app` with the signing
   certificate's SHA-256 (test key below; a release key later). That's a website/server change, not done.
 - Test key SHA-256: `42:ED:88:B4:AB:D1:5F:01:D2:DC:8E:DB:50:59:1D:62:53:D4:F9:07:8F:96:1F:E4:91:F8:81:EB:96:66:CA:27`.
+
+## How v0.1 was checked
+- 16 JVM unit tests (`app/src/test`): parsing of real `/bnrs`, `/bnrs/<id>`, `/places` responses saved on 2026-12-09, passphrase
+  listings, mission ordering, link → banner id, query URLs vs the website's, PKCE (RFC 7636 vector), and the HTTP client
+  against MockWebServer (token only on list requests, one retry on 503, 404 handling, list-type POST, vote = null).
+- Release build (R8 minified, 2.3 MB) run in the local headless emulator (Android 16 image, AVD `ob36`, read-only) at
+  phone size (1080×2400) and unfolded-Fold size (1968×2184, 356 dpi → navigation rail + two panes). Screens in
+  `dist/screens/`. Checked: Explore (near you with distances, countries, recently viewed), Map (markers, sheet,
+  dark/light tiles, side panel when unfolded), Search (places + banners), Place, banner page (stats, route preview,
+  full-screen route, expanded mission with waypoints), Lists/You signed out, light theme, deep link
+  `https://openbanners.org/banner/<id>` opening the app after the link was allowed.
+- Not checked: an actual Bannergress sign-in (needs a real account; nothing was signed in), so To do/Done/Hide, votes,
+  suggestions and notes are built against the website's API calls but not exercised end to end. Keycloak accepting
+  the app's redirect URI was checked with a plain request (303 to the login page).

@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
@@ -84,7 +85,8 @@ fun OsmMap(
             mapView.onDetach()
         }
     }
-    AndroidView(factory = { mapView }, modifier = modifier, update = { mv ->
+    // clipToBounds: osmdroid draws tiles outside its own bounds (seen over the side panel on the unfolded Fold).
+    AndroidView(factory = { mapView }, modifier = modifier.clipToBounds(), update = { mv ->
         mv.overlayManager.tilesOverlay.setColorFilter(if (dark) darkTilesFilter() else null)
         update(mv)
         mv.invalidate()
