@@ -52,6 +52,7 @@ import org.openbanners.app.ui.profile.ProfileScreen
 import org.openbanners.app.ui.search.SearchScreen
 import org.openbanners.app.i18n.t
 import org.openbanners.app.i18n.tk
+import org.openbanners.app.ui.together.togetherRoutes
 
 enum class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
     EXPLORE("explore", tk("Banners"), Icons.Outlined.Explore, Icons.Filled.Explore),
@@ -94,6 +95,11 @@ class AppNav(private val controller: NavHostController, private val context: Con
         restoreState = true
     }
     fun back() = controller.popBackStack()
+
+    /** Any route (feature packages add their own, e.g. ui/together). popCurrent replaces the current screen. */
+    fun navigate(route: String, popCurrent: Boolean = false) = controller.navigate(route) {
+        if (popCurrent) controller.currentDestination?.id?.let { popUpTo(it) { inclusive = true } }
+    }
 
     fun signIn() {
         val uri = context.container.auth.buildAuthorizationUri()
@@ -144,6 +150,7 @@ fun AppRoot(deepLinks: Flow<String>) {
         ?: when {
             route?.startsWith("place") == true || route?.startsWith("agent") == true -> Tab.EXPLORE
             route?.startsWith("search") == true -> Tab.SEARCH
+            route?.startsWith("together") == true -> Tab.LISTS
             route in setOf("settings", "translate", "privacy") || route?.startsWith("overlay-connect") == true || route?.startsWith("planner") == true -> Tab.PROFILE
             else -> null
         }
@@ -231,6 +238,7 @@ fun AppRoot(deepLinks: Flow<String>) {
             composable("place/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
                 PlaceScreen(placeId = e.arguments?.getString("id").orEmpty(), nav = nav)
             }
+            togetherRoutes(nav)
         }
     }
 }

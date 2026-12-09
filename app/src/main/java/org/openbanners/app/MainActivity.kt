@@ -69,6 +69,11 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
+        // Banner Together (the invite secret is in the fragment, which dataString keeps).
+        org.openbanners.app.together.TogetherLinks.parse(link)?.let { together ->
+            lifecycleScope.launch { bannerLinks.send(org.openbanners.app.ui.together.TogetherRoutes.route(together)) }
+            return
+        }
         AppLinks.route(link)?.let { route -> lifecycleScope.launch { bannerLinks.send(route) } }
             ?: Toast.makeText(this, t("That isn't an OpenBanners link."), Toast.LENGTH_SHORT).show()
     }

@@ -1,5 +1,6 @@
 package org.openbanners.app.ui.profile
 
+import org.openbanners.app.ui.together.openTogether
 import android.content.Context
 import android.content.Intent
 import android.content.pm.verify.domain.DomainVerificationManager
@@ -175,7 +176,7 @@ fun ProfileScreen(nav: AppNav) {
             item { SectionLabel(t("Tools")) }
             item { NavRow(Icons.Outlined.CalendarMonth, t("Mission Day planner"), t("Pick missions from one or more banners and put them in your own order.")) { nav.openPlanner() } }
             item { NavRow(Icons.Outlined.AltRoute, t("Reroute Banner"), null) { nav.openRerouter() } }
-            item { NavRow(Icons.Outlined.Groups, t("Banner Together"), null) { nav.openCustomTab(Uri.parse("https://openbanners.org/lists/together")) } }
+            item { NavRow(Icons.Outlined.Groups, t("Banner Together"), null) { nav.openTogether() } }
             item { SectionLabel(t("OpenBanners")) }
             item { NavRow(Icons.Outlined.Settings, t("Settings"), t("Language, sync between devices, your data, passphrases")) { nav.open("settings") } }
             item { NavRow(Icons.Outlined.Translate, t("Translation editor"), t("Suggest better translations for OpenBanners. A moderator checks every suggestion before everyone sees it.")) { nav.open("translate") } }

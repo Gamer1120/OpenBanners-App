@@ -59,6 +59,7 @@ import org.openbanners.app.ui.components.EmptyState
 import org.openbanners.app.ui.components.FeedList
 import org.openbanners.app.ui.components.PagedFeed
 import org.openbanners.app.ui.components.fullItem
+import org.openbanners.app.ui.together.TogetherAction
 
 enum class ListTab(val label: String, val listType: ListType?) { TODO(tk("To do"), ListType.TODO), DONE(tk("Done"), ListType.DONE), HIDDEN(tk("Hidden"), ListType.HIDDEN), YOURS(tk("Yours"), null) }
 enum class StatusFilter(val label: String, val online: Boolean?) { ALL(tk("All"), null), ONLINE(tk("Online"), true), OFFLINE(tk("Offline"), false) }
@@ -109,7 +110,7 @@ fun ListsScreen(nav: AppNav) {
     LaunchedEffect(auth.signedIn, auth.agent) { vm.load() }
 
     if (!auth.signedIn) {
-        Scaffold(topBar = { TopAppBar(title = { Text(t("Your lists"), fontWeight = FontWeight.SemiBold) }) }) { p ->
+        Scaffold(topBar = { TopAppBar(title = { Text(t("Your lists"), fontWeight = FontWeight.SemiBold) }, actions = { TogetherAction(nav) }) }) { p ->
             Box(Modifier.fillMaxSize().padding(p)) {
                 EmptyState(
                     t("Sign in to see your lists"),
@@ -124,7 +125,7 @@ fun ListsScreen(nav: AppNav) {
     BannerListDetail(nav) { open, selected ->
         Scaffold(topBar = {
             Column {
-                TopAppBar(title = { Text(t("Your lists"), fontWeight = FontWeight.SemiBold) })
+                TopAppBar(title = { Text(t("Your lists"), fontWeight = FontWeight.SemiBold) }, actions = { TogetherAction(nav) })
                 PrimaryScrollableTabRow(selectedTabIndex = tab.ordinal, edgePadding = 8.dp) {
                     ListTab.entries.forEach { lt -> Tab(selected = lt == tab, onClick = { vm.select(lt) }, text = { Text(t(lt.label)) }) }
                 }

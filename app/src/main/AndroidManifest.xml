@@ -43,6 +43,8 @@
                 <data android:pathPrefix="/banner/" />
                 <data android:pathPrefix="/bannerguider/" />
                 <data android:pathPrefix="/bannerguiderwithoutlocation/" />
+                <data android:pathPrefix="/lists/together" />
+                <data android:pathPrefix="/together/" />
                 <data android:path="/app/signin" />
                 <!-- v0.2: every website page the app has natively (data/AppLinks.kt). -->
                 <data android:path="/" />

@@ -182,6 +182,9 @@ class BannergressApi(
         send(Request.Builder().url(url).post(json.toRequestBody(JSON)), requireAuth = true)
     }
 
+    /** Raw rate-limited GET (Banner Together builds its own /bnrs queries, like the website). */
+    suspend fun getRaw(url: HttpUrl, authenticate: Boolean, requireAuth: Boolean = false): String = get(url, authenticate, requireAuth)
+
     private suspend fun get(url: HttpUrl, authenticate: Boolean, requireAuth: Boolean = false): String =
         send(Request.Builder().url(url).get(), authenticate, requireAuth)
 

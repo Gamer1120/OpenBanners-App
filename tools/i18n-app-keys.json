@@ -16,6 +16,7 @@
   "Couldn't load banners",
   "Couldn't load this banner",
   "Couldn't save the note.",
+  "Creating a room does not share your lists. Keep this screen open while other people join.",
   "Dynamic colour",
   "Event banner",
   "Expand",
@@ -45,6 +46,7 @@
   "Removed from your lists",
   "Rename",
   "Reroute this banner",
+  "Share invite",
   "Sign in with Bannergress to keep To do and Done lists.",
   "Sign out",
   "System default",
@@ -56,8 +58,10 @@
   "This sign-in link doesn't belong to the sign-in started in this app. Try again.",
   "Tools",
   "Use the colours of your wallpaper",
+  "Waiting for other people. Keep this screen open and send the invite.",
   "You can also open a banner in the app and choose Reroute this banner in its menu.",
-  "Your banners"
+  "Your banners",
+  "Your live rooms"
  ],
  "plural": [
   {
