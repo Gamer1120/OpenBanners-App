@@ -88,7 +88,7 @@ class RerouterViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun errorText(e: Throwable, fallback: String): String = when (e) {
         is RerouteException -> t(e.text, *e.vars.map { (k, v) -> k to v }.toTypedArray())
-        else -> e.message?.takeIf { it.isNotBlank() } ?: t(fallback)
+        else -> e.message?.takeIf { it.isNotBlank() }?.let { t(it) } ?: t(fallback)
     }
 
     private suspend fun importText(text: String, fileName: String) {

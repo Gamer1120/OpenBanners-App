@@ -60,7 +60,7 @@ fun TogetherAction(nav: AppNav) {
 @Composable
 fun TogetherProfileEntry(nav: AppNav) {
     ListItem(
-        headlineContent = { Text("Banner Together") },
+        headlineContent = { Text(t("Banner Together")) },
         supportingContent = { Text(t("Plan a banner day with friends. Start a live room for a place, share the invite link and compare everyone’s To do, Done and Hidden lists. Your lists stay private until you join."), maxLines = 2, overflow = TextOverflow.Ellipsis) },
         leadingContent = { Icon(Icons.Outlined.Groups, null, tint = MaterialTheme.colorScheme.primary) },
         trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null) },
@@ -76,7 +76,7 @@ fun TogetherTopBar(nav: AppNav, placeLabel: String?, subtitle: String, scroll: T
     TopAppBar(
         title = {
             Column {
-                Text("Banner Together", maxLines = 1)
+                Text(t("Banner Together"), maxLines = 1)
                 Text(
                     listOfNotNull(placeLabel, subtitle).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -110,7 +110,7 @@ fun Notice(severity: String, text: String, modifier: Modifier = Modifier, action
 
 internal fun copyToClipboard(context: Context, text: String): Boolean = try {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    clipboard.setPrimaryClip(ClipData.newPlainText("Banner Together", text))
+    clipboard.setPrimaryClip(ClipData.newPlainText(t("Banner Together"), text))
     true
 } catch (e: Exception) {
     false

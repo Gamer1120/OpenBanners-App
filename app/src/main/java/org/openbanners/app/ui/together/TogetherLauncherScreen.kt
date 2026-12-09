@@ -96,7 +96,7 @@ fun TogetherLauncherScreen(nav: AppNav) {
                         Icon(Icons.Outlined.Groups, null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.width(12.dp))
                         Column {
-                            Text("Banner Together", style = MaterialTheme.typography.titleMedium)
+                            Text(t("Banner Together"), style = MaterialTheme.typography.titleMedium)
                             Text(
                                 t("Plan a banner day with friends. Start a live room for a place, share the invite link and compare everyone’s To do, Done and Hidden lists. Your lists stay private until you join."),
                                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
