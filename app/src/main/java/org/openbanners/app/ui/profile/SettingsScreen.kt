@@ -83,7 +83,7 @@ private fun localTime(iso: String?): String {
     val z = at.atZone(ZoneId.systemDefault())
     val sameDay = z.toLocalDate() == java.time.LocalDate.now()
     val f = if (sameDay) DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT) else DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
-    return z.format(f.withLocale(Locale.getDefault()))
+    return z.format(f.withLocale(org.openbanners.app.i18n.I18n.locale()))
 }
 
 /** The website's ⋮ → Settings dialog, plus the app's appearance and map settings. */

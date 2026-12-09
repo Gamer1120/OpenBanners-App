@@ -136,14 +136,14 @@ object BannerFacts {
     }
 
     /** "Event on …" / "Event from … to …" */
-    fun formatEvent(start: String?, end: String?, locale: Locale = Locale.getDefault()): String {
+    fun formatEvent(start: String?, end: String?, locale: Locale = org.openbanners.app.i18n.I18n.locale()): String {
         if (start.isNullOrBlank()) return ""
         val f = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale)
         fun fmt(v: String) = runCatching { LocalDate.parse(v.take(10)).format(f) }.getOrDefault(v.take(10))
         return if (end.isNullOrBlank() || end.take(10) == start.take(10)) t("Event on {date}", "date" to fmt(start)) else t("Event from {start} to {end}", "start" to fmt(start), "end" to fmt(end))
     }
 
-    fun longDate(iso: String?, locale: Locale = Locale.getDefault()): String {
+    fun longDate(iso: String?, locale: Locale = org.openbanners.app.i18n.I18n.locale()): String {
         if (iso.isNullOrBlank()) return ""
         val d = runCatching { Instant.parse(iso).atZone(ZoneId.systemDefault()).toLocalDate() }.getOrNull() ?: runCatching { LocalDate.parse(iso.take(10)) }.getOrNull() ?: return iso
         return d.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale))

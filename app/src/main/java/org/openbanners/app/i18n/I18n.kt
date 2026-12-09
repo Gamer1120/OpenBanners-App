@@ -49,6 +49,9 @@ object I18n {
 
     fun isKnown(code: String?) = code == AUTO || code in CODES
 
+    /** Locale of the app's language (dates follow the in-app language choice, not only the phone's). */
+    fun locale(): Locale = Locale.forLanguageTag(language)
+
     /** Device language → one of ours (same rules as the website's fromBrowser). */
     fun fromLocale(locale: Locale = Locale.getDefault()): String {
         val tag = locale.toLanguageTag().lowercase(Locale.ROOT)

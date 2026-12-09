@@ -207,7 +207,8 @@ class BannergressApi(
                         } else {
                             throw ApiException(response.code, when (response.code) {
                                 404 -> t("Banner not found.")
-                                401, 403 -> t("Your Bannergress sign-in expired. Sign in again.")
+                                // Without a token it isn't an expired sign-in: Bannergress needs one (e.g. banners by an agent).
+                                401, 403 -> if (token == null) t("Authenticate with Bannergress first.") else t("Your Bannergress sign-in expired. Sign in again.")
                                 429 -> t("Bannergress asks to slow down. Try again in a minute.")
                                 else -> t("Bannergress answered {status}.", "status" to response.code)
                             })

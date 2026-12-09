@@ -162,6 +162,17 @@ class ApiClientTest {
         try { api().banner("missing"); throw AssertionError("expected") } catch (e: ApiException) { assertEquals(404, e.status) }
     }
 
+    @Test fun unauthorizedWithoutTokenAsksToSignIn() = runTest {
+        server.enqueue(MockResponse().setResponseCode(401))
+        try { api(null).banners(BannerQuery(author = "x", authenticate = true)); throw AssertionError("expected") } catch (e: ApiException) {
+            assertEquals(401, e.status); assertEquals("Authenticate with Bannergress first.", e.message)
+        }
+        server.enqueue(MockResponse().setResponseCode(401))
+        try { api("tok").banners(BannerQuery(author = "x", authenticate = true)); throw AssertionError("expected") } catch (e: ApiException) {
+            assertEquals("Your Bannergress sign-in expired. Sign in again.", e.message)
+        }
+    }
+
     @Test fun setListTypePostsSettings() = runTest {
         server.enqueue(MockResponse().setBody("{}"))
         api("tok").setListType("id-1", ListType.DONE)

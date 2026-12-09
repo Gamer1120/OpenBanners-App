@@ -107,7 +107,22 @@ Overlay backup delete/block, planner create/edit/delete, translation suggestions
 people. These follow the website's request code and are covered by JVM unit tests against MockWebServer (and, for
 Banner Together, crypto/invite vectors produced by the website's own JS in Node plus a local two-peer mesh test).
 
-## How v0.2 was checked
-- `:app:testDebugUnitTest`: see the final report (number of JVM tests, all passing).
-- Release build (R8) in the headless emulator (AVD ob36, Android 16) at phone size and unfolded-Fold size; screens in
-  `dist/screens/v2-*.png`; logcat checked for crashes across the tour (`tools/tour2.sh all`).
+## How v0.2 was checked (2026-12-09)
+- 141 JVM unit tests (`:app:testDebugUnitTest`), all passing: API parsing and client (MockWebServer), passphrases, walk mode,
+  BannerGuider, planner, v0.2 features, rerouter parity with the website's JS on real banners, Banner Together crypto /
+  invites / signalling / local peer mesh against vectors from the website's code.
+- Install as update: v0.1 (versionCode 1) installed in the emulator, then v0.2 (versionCode 2) installed over it with
+  `adb install -r` (same signing key, SHA-256 42:ED:88:…:CA:27).
+- Headless emulator (AVD ob36, Android 16, 1.5 GB) with the release build, phone size and unfolded-Fold size
+  (1968×2184, 356 dpi). Screens in `dist/screens/v2-*.png` (v0.1 screens moved to `dist/screens/v0.1/`). Opened: Banners,
+  place, map (layers, filters), search, agent page, banner pages, walk mode, BannerGuider, planner, rerouter, Banner
+  Together (launcher + place room), lists, You, settings, translation editor, privacy, Dutch UI, light theme; on the Fold
+  size: map with side panel, banner page, rerouter, Banner Together with the navigation rail.
+- Logcat of the first pass: no crash of the app (the only fatal exceptions were 3 from the uiautomator test tool). The
+  second, slower pass was cut short by the memory watchdog (emulator stopped when the laptop had < 2 GB free); all its
+  screens showed the app running, but its logcat was lost with the emulator.
+- After the emulator check two small changes went in (not seen in the emulator): banners-by-agent without sign-in now
+  says "Authenticate with Bannergress first." instead of "sign-in expired" (Bannergress needs a token for author
+  queries; new unit test), and dates follow the in-app language instead of the phone's (default locale of the date formatters).
+- Known left: the slow emulator showed "System UI isn't responding" (emulator, not the app); live writes and live
+  Banner Together rooms are untested (see above); the BannerGuider debug page isn't ported.
