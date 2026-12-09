@@ -41,6 +41,8 @@
                 <data android:host="openbanners.org" />
                 <data android:host="www.openbanners.org" />
                 <data android:pathPrefix="/banner/" />
+                <data android:pathPrefix="/bannerguider/" />
+                <data android:pathPrefix="/bannerguiderwithoutlocation/" />
                 <data android:path="/app/signin" />
                 <!-- v0.2: every website page the app has natively (data/AppLinks.kt). -->
                 <data android:path="/" />

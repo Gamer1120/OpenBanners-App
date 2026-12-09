@@ -40,6 +40,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.flow.Flow
 import org.openbanners.app.container
+import org.openbanners.app.data.AppLink
 import org.openbanners.app.ui.detail.BannerDetailScreen
 import org.openbanners.app.ui.explore.ExploreScreen
 import org.openbanners.app.ui.explore.PlaceScreen
@@ -103,7 +104,7 @@ class AppNav(private val controller: NavHostController, private val context: Con
 }
 
 @Composable
-fun AppRoot(deepLinks: Flow<String>) {
+fun AppRoot(deepLinks: Flow<AppLink>) {
     val controller = rememberNavController()
     val context = LocalContext.current
     val nav = remember(controller) { AppNav(controller, context) }
@@ -170,6 +171,31 @@ fun AppRoot(deepLinks: Flow<String>) {
             )) { e -> org.openbanners.app.ui.profile.OverlayConnectScreen(nav, e.arguments?.getString("action"), e.arguments?.getString("challenge"), e.arguments?.getString("state")) }
             composable("route/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
                 org.openbanners.app.ui.detail.RouteScreen(bannerId = e.arguments?.getString("id").orEmpty(), nav = nav)
+            }
+            composable(
+                "walk/{id}?from={from}",
+                arguments = listOf(navArgument("id") { type = NavType.StringType }, navArgument("from") { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { e ->
+                org.openbanners.app.ui.walk.WalkModeScreen(
+                    bannerId = e.arguments?.getString("id").orEmpty(),
+                    fromMission = org.openbanners.app.walk.WalkMode.parseFromMission(e.arguments?.getString("from")),
+                    nav = nav,
+                )
+            }
+            composable(
+                "guider/{id}?location={location}&mission={mission}",
+                arguments = listOf(
+                    navArgument("id") { type = NavType.StringType },
+                    navArgument("location") { type = NavType.BoolType; defaultValue = false },
+                    navArgument("mission") { type = NavType.StringType; nullable = true; defaultValue = null },
+                ),
+            ) { e ->
+                org.openbanners.app.ui.guider.BannerGuiderScreen(
+                    bannerId = e.arguments?.getString("id").orEmpty(),
+                    withLocation = e.arguments?.getBoolean("location") ?: false,
+                    linkMission = e.arguments?.getString("mission")?.toIntOrNull(),
+                    nav = nav,
+                )
             }
             composable("place/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
                 PlaceScreen(placeId = e.arguments?.getString("id").orEmpty(), nav = nav)
