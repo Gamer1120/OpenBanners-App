@@ -15,11 +15,14 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import org.openbanners.app.data.BannerLinks
+import org.openbanners.app.planner.PlanLinks
 import org.openbanners.app.ui.AppRoot
 import org.openbanners.app.ui.theme.OpenBannersTheme
 
 class MainActivity : ComponentActivity() {
     private val bannerLinks = Channel<String>(Channel.BUFFERED)
+    /** Mission Day planner links: "" = /planner, else the plan id. */
+    private val plannerLinks = Channel<String>(Channel.BUFFERED)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -30,7 +33,7 @@ class MainActivity : ComponentActivity() {
             val theme by settings.theme.collectAsStateWithLifecycle()
             val dynamic by settings.dynamicColor.collectAsStateWithLifecycle()
             OpenBannersTheme(theme, dynamic) {
-                AppRoot(bannerLinks.receiveAsFlow())
+                AppRoot(bannerLinks.receiveAsFlow(), plannerLinks.receiveAsFlow())
             }
         }
         if (savedInstanceState == null) handle(intent)
@@ -60,6 +63,10 @@ class MainActivity : ComponentActivity() {
                     Toast.makeText(this@MainActivity, error, Toast.LENGTH_LONG).show()
                 }
             }
+            return
+        }
+        PlanLinks.fromUrl(link)?.let { planId ->
+            lifecycleScope.launch { plannerLinks.send(planId) }
             return
         }
         BannerLinks.bannerIdFromUrl(link)?.let { id -> lifecycleScope.launch { bannerLinks.send(id) } }

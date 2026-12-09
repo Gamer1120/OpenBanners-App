@@ -39,6 +39,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import org.openbanners.app.planner.PlanScreen
+import org.openbanners.app.planner.PlannerStartScreen
 import org.openbanners.app.container
 import org.openbanners.app.ui.detail.BannerDetailScreen
 import org.openbanners.app.ui.explore.ExploreScreen
@@ -61,6 +64,15 @@ class AppNav(private val controller: NavHostController, private val context: Con
     fun openBanner(id: String) = controller.navigate("banner/" + Uri.encode(id))
     fun openPlace(id: String) = controller.navigate("place/" + Uri.encode(id))
     fun openRoute(id: String) = controller.navigate("route/" + Uri.encode(id))
+    fun openPlanner() = controller.navigate("planner") { launchSingleTop = true }
+    fun openPlan(id: String) = controller.navigate("planner/" + Uri.encode(id))
+    /** After deleting a plan: back to the planner start (the website's navigate("/planner", { replace: true })). */
+    fun closePlan() {
+        if (!controller.popBackStack("planner", inclusive = false)) {
+            controller.popBackStack()
+            openPlanner()
+        }
+    }
     fun openTab(tab: Tab) = controller.navigate(tab.route) {
         popUpTo(controller.graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
@@ -96,7 +108,7 @@ class AppNav(private val controller: NavHostController, private val context: Con
 }
 
 @Composable
-fun AppRoot(deepLinks: Flow<String>) {
+fun AppRoot(deepLinks: Flow<String>, plannerLinks: Flow<String> = emptyFlow()) {
     val controller = rememberNavController()
     val context = LocalContext.current
     val nav = remember(controller) { AppNav(controller, context) }
@@ -105,6 +117,9 @@ fun AppRoot(deepLinks: Flow<String>) {
 
     LaunchedEffect(deepLinks) {
         deepLinks.collect { id -> nav.openBanner(id) }
+    }
+    LaunchedEffect(plannerLinks) {
+        plannerLinks.collect { planId -> if (planId.isEmpty()) nav.openPlanner() else nav.openPlan(planId) }
     }
 
     val currentTab = Tab.entries.firstOrNull { it.route == route }
@@ -142,6 +157,10 @@ fun AppRoot(deepLinks: Flow<String>) {
             }
             composable("route/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
                 org.openbanners.app.ui.detail.RouteScreen(bannerId = e.arguments?.getString("id").orEmpty(), nav = nav)
+            }
+            composable("planner") { PlannerStartScreen(nav) }
+            composable("planner/{planId}", arguments = listOf(navArgument("planId") { type = NavType.StringType })) { e ->
+                PlanScreen(planId = e.arguments?.getString("planId").orEmpty(), nav = nav)
             }
             composable("place/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
                 PlaceScreen(placeId = e.arguments?.getString("id").orEmpty(), nav = nav)

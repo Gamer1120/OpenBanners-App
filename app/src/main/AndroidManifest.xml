@@ -42,6 +42,8 @@
                 <data android:host="www.openbanners.org" />
                 <data android:pathPrefix="/banner/" />
                 <data android:path="/app/signin" />
+                <data android:path="/planner" />
+                <data android:pathPrefix="/planner/" />
             </intent-filter>
 
             <!-- Share a banner link (or a sign-in page left open in the browser) to the app. -->

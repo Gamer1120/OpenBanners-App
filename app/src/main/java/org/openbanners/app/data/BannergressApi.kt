@@ -124,6 +124,19 @@ class BannergressApi(
         return ApiJson.decodeFromString(ListSerializer(BannerSummary.serializer()), body)
     }
 
+    /** Banners whose event is on at [nowIso], newest first: the Mission Day planner's "Active Mission Days" (as on the Bannergress home page). */
+    suspend fun activeEvents(nowIso: String): List<BannerSummary> {
+        val url = "$base/bnrs".toHttpUrl().newBuilder()
+            .addQueryParameter("minEventTimestamp", nowIso)
+            .addQueryParameter("maxEventTimestamp", nowIso)
+            .addQueryParameter("orderBy", "created")
+            .addQueryParameter("orderDirection", "DESC")
+            .addQueryParameter("online", "true")
+            .addQueryParameter("limit", "50")
+            .build()
+        return ApiJson.decodeFromString(ListSerializer(BannerSummary.serializer()), get(url, false))
+    }
+
     suspend fun banner(id: String): BannerDetail {
         val url = "$base/bnrs/".toHttpUrl().newBuilder().addPathSegment(id).build()
         return ApiJson.decodeFromString(BannerDetail.serializer(), get(url, true))

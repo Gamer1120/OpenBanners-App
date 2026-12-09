@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.Button
@@ -65,6 +66,7 @@ import kotlinx.coroutines.launch
 import org.openbanners.app.BuildConfig
 import org.openbanners.app.container
 import org.openbanners.app.data.ThemeMode
+import org.openbanners.app.i18n.t
 import org.openbanners.app.ui.AppNav
 
 /** Whether Android opens openbanners.org links in this app (verified, or approved by the user). */
@@ -164,11 +166,18 @@ fun ProfileScreen(nav: AppNav) {
                 }
             }
             item {
+                ListItem(
+                    headlineContent = { Text(t("Mission Day planner")) },
+                    leadingContent = { Icon(Icons.AutoMirrored.Outlined.EventNote, null) },
+                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { nav.openPlanner() },
+                )
+            }
+            item {
                 Text("On the website", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
                 Text("These tools aren't in the app yet; they open openbanners.org.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             val web = listOf(
-                "Mission Day planner" to "/planner",
                 "Reroute a banner" to "/rerouter",
                 "Banner Together (plan with friends)" to "/lists/together",
                 "Settings sync, data download, passphrase settings" to "/",
