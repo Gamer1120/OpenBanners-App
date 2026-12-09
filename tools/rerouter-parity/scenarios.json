@@ -1,0 +1,229 @@
+[
+ {
+  "name": "downtown-default",
+  "umm": "enschede-downtown-46e6.umm.json"
+ },
+ {
+  "name": "downtown-worker0-seed",
+  "umm": "enschede-downtown-46e6.umm.json",
+  "seedOffset": 2654435769
+ },
+ {
+  "name": "downtown-strict",
+  "umm": "enschede-downtown-46e6.umm.json",
+  "routeOptions": {
+   "loopClosureMode": "strict"
+  }
+ },
+ {
+  "name": "downtown-noloop-end",
+  "umm": "enschede-downtown-46e6.umm.json",
+  "routeOptions": {
+   "loopClosureMode": "no-loop"
+  },
+  "end": 40
+ },
+ {
+  "name": "downtown-6-prefer-end",
+  "umm": "enschede-downtown-46e6.umm.json",
+  "missionCount": 6,
+  "end": 20
+ },
+ {
+  "name": "diversity-6-history",
+  "umm": "diversity-of-twente-2266.umm.json",
+  "missionCount": 6,
+  "historyLength": 3,
+  "now": 1765300123456
+ },
+ {
+  "name": "jwst-18",
+  "umm": "james-webb-space-telescope-d323.umm.json",
+  "missionCount": 18,
+  "start": 30
+ },
+ {
+  "name": "jwst-12-noloop",
+  "umm": "james-webb-space-telescope-d323.umm.json",
+  "routeOptions": {
+   "loopClosureMode": "no-loop"
+  }
+ },
+ {
+  "name": "combined-18-required-excluded",
+  "umm": "enschede-combined.umm.json",
+  "missionCount": 18,
+  "required": [
+   5,
+   60,
+   150
+  ],
+  "excluded": [
+   1,
+   2,
+   3,
+   100
+  ]
+ },
+ {
+  "name": "combined-12-noloop-end",
+  "umm": "enschede-combined.umm.json",
+  "routeOptions": {
+   "loopClosureMode": "no-loop"
+  },
+  "end": 120,
+  "start": 10
+ },
+ {
+  "name": "combined-12-strict-end",
+  "umm": "enschede-combined.umm.json",
+  "routeOptions": {
+   "loopClosureMode": "strict"
+  },
+  "end": 7,
+  "maxContinuousSearchBatches": 0
+ },
+ {
+  "name": "combined-12-min6km",
+  "umm": "enschede-combined.umm.json",
+  "routeOptions": {
+   "minLoopDistanceMeters": 6000
+  },
+  "maxContinuousSearchBatches": 2
+ },
+ {
+  "name": "combined-6-max3km",
+  "umm": "enschede-combined.umm.json",
+  "missionCount": 6,
+  "routeOptions": {
+   "maxLoopDistanceMeters": 3000
+  },
+  "maxContinuousSearchBatches": 2
+ },
+ {
+  "name": "combined-12-window",
+  "umm": "enschede-combined.umm.json",
+  "routeOptions": {
+   "minLoopDistanceMeters": 5000,
+   "maxLoopDistanceMeters": 7000
+  },
+  "seedOffset": 1013904242,
+  "maxContinuousSearchBatches": 2
+ },
+ {
+  "name": "combined-12-hop",
+  "umm": "enschede-combined.umm.json",
+  "routeOptions": {
+   "maxSingleHopMeters": 300,
+   "nearRouteCaptureMeters": 50
+  }
+ },
+ {
+  "name": "rooftop-54",
+  "umm": "rooftop-dreamer-a5c6.umm.json"
+ },
+ {
+  "name": "rooftop-24-start",
+  "umm": "rooftop-dreamer-a5c6.umm.json",
+  "missionCount": 24,
+  "start": 100
+ },
+ {
+  "name": "rooftop-12-long",
+  "umm": "rooftop-dreamer-a5c6.umm.json",
+  "missionCount": 12,
+  "routeOptions": {
+   "minLoopDistanceMeters": 12000
+  },
+  "maxContinuousSearchBatches": 2
+ },
+ {
+  "name": "dense-6-long",
+  "umm": "dense-grid.umm.json",
+  "missionCount": 6,
+  "routeOptions": {
+   "minLoopDistanceMeters": 9000
+  },
+  "maxContinuousSearchBatches": 2
+ },
+ {
+  "name": "dense-12-noloop-end",
+  "umm": "dense-grid.umm.json",
+  "missionCount": 12,
+  "routeOptions": {
+   "loopClosureMode": "no-loop"
+  },
+  "end": 900
+ },
+ {
+  "name": "dense-6-default",
+  "umm": "dense-grid.umm.json",
+  "missionCount": 6
+ },
+ {
+  "name": "error-too-many-required",
+  "umm": "enschede-downtown-46e6.umm.json",
+  "missionCount": 6,
+  "required": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20,
+   21,
+   22,
+   23,
+   24,
+   25,
+   26,
+   27,
+   28,
+   29,
+   30,
+   31,
+   32,
+   33,
+   34,
+   35,
+   36,
+   37
+  ]
+ },
+ {
+  "name": "error-not-enough",
+  "umm": "enschede-downtown-46e6.umm.json",
+  "missionCount": 18
+ },
+ {
+  "name": "error-min-gt-max",
+  "umm": "enschede-downtown-46e6.umm.json",
+  "routeOptions": {
+   "minLoopDistanceMeters": 9000,
+   "maxLoopDistanceMeters": 5000
+  }
+ },
+ {
+  "name": "error-impossible-max",
+  "umm": "enschede-downtown-46e6.umm.json",
+  "missionCount": 6,
+  "routeOptions": {
+   "maxLoopDistanceMeters": 300
+  },
+  "maxContinuousSearchBatches": 2
+ }
+]

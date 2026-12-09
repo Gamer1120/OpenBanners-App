@@ -59,6 +59,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.automirrored.outlined.AltRoute
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -185,6 +186,8 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                             // The website only links the guider without location; the location variant (/bannerguider/<id>) lives here.
                             DropdownMenuItem(text = { Text(t("BannerGuider with location")) }, leadingIcon = { Icon(Icons.Outlined.MyLocation, null) },
                                 onClick = { menu = false; nav.openGuider(bannerId, withLocation = true) })
+                            DropdownMenuItem(text = { Text(org.openbanners.app.i18n.t("Reroute this banner")) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.AltRoute, null) },
+                                onClick = { menu = false; nav.openRerouter(bannerId) })
                         }
                     }
                 },

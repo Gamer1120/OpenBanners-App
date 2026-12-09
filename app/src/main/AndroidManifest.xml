@@ -59,6 +59,7 @@
                 <data android:path="/overlay/connect" />
                 <data android:path="/planner" />
                 <data android:pathPrefix="/planner/" />
+                <data android:path="/rerouter" />
             </intent-filter>
 
             <!-- Share a banner link (or a sign-in page left open in the browser) to the app. -->

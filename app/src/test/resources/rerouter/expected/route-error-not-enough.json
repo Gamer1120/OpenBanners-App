@@ -1,0 +1,11 @@
+{
+ "scenario": {
+  "name": "error-not-enough",
+  "umm": "enschede-downtown-46e6.umm.json",
+  "missionCount": 18
+ },
+ "result": {
+  "ok": false,
+  "error": "You need at least 108 imported portals for a 18-mission reroute."
+ }
+}

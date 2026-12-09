@@ -72,4 +72,5 @@ class MainActivity : ComponentActivity() {
         AppLinks.route(link)?.let { route -> lifecycleScope.launch { bannerLinks.send(route) } }
             ?: Toast.makeText(this, t("That isn't an OpenBanners link."), Toast.LENGTH_SHORT).show()
     }
+
 }

@@ -1,0 +1,14 @@
+{
+ "scenario": {
+  "name": "error-min-gt-max",
+  "umm": "enschede-downtown-46e6.umm.json",
+  "routeOptions": {
+   "minLoopDistanceMeters": 9000,
+   "maxLoopDistanceMeters": 5000
+  }
+ },
+ "result": {
+  "ok": false,
+  "error": "Minimum route distance must be less than or equal to maximum route distance."
+ }
+}

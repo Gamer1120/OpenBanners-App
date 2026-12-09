@@ -1,0 +1,15 @@
+{
+ "scenario": {
+  "name": "error-impossible-max",
+  "umm": "enschede-downtown-46e6.umm.json",
+  "missionCount": 6,
+  "routeOptions": {
+   "maxLoopDistanceMeters": 300
+  },
+  "maxContinuousSearchBatches": 2
+ },
+ "result": {
+  "ok": false,
+  "error": "No reroute could satisfy the hard minimum/maximum distance constraints."
+ }
+}

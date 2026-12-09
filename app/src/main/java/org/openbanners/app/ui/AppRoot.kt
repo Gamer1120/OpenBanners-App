@@ -86,6 +86,8 @@ class AppNav(private val controller: NavHostController, private val context: Con
     fun open(route: String) {
         try { controller.navigate(route) } catch (e: IllegalArgumentException) { openCustomTab(Uri.parse("https://openbanners.org/" + route)) }
     }
+    /** Banner Rerouter; with [bannerId], that banner becomes the portal pool. */
+    fun openRerouter(bannerId: String? = null) = controller.navigate(if (bannerId == null) "rerouter" else "rerouter?banner=" + Uri.encode(bannerId))
     fun openTab(tab: Tab) = controller.navigate(tab.route) {
         popUpTo(controller.graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
@@ -119,6 +121,8 @@ class AppNav(private val controller: NavHostController, private val context: Con
         context.startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
+
+/** Sent through the deep-link channel for https://openbanners.org/rerouter (the channel otherwise carries banner ids). */
 
 @Composable
 fun AppRoot(deepLinks: Flow<String>) {
@@ -217,6 +221,12 @@ fun AppRoot(deepLinks: Flow<String>) {
             composable("planner") { org.openbanners.app.planner.PlannerStartScreen(nav) }
             composable("planner/{planId}", arguments = listOf(navArgument("planId") { type = NavType.StringType })) { e ->
                 org.openbanners.app.planner.PlanScreen(planId = e.arguments?.getString("planId").orEmpty(), nav = nav)
+            }
+            composable(
+                "rerouter?banner={banner}",
+                arguments = listOf(navArgument("banner") { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { e ->
+                org.openbanners.app.ui.rerouter.RerouterScreen(nav, bannerId = e.arguments?.getString("banner"))
             }
             composable("place/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
                 PlaceScreen(placeId = e.arguments?.getString("id").orEmpty(), nav = nav)

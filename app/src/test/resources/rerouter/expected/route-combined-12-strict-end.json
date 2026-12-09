@@ -1,0 +1,15 @@
+{
+ "scenario": {
+  "name": "combined-12-strict-end",
+  "umm": "enschede-combined.umm.json",
+  "routeOptions": {
+   "loopClosureMode": "strict"
+  },
+  "end": 7,
+  "maxContinuousSearchBatches": 0
+ },
+ "result": {
+  "ok": false,
+  "error": "No reroute could satisfy the strict loop-closure requirement."
+ }
+}
