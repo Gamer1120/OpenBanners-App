@@ -39,6 +39,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import org.openbanners.app.planner.PlanScreen
+import org.openbanners.app.planner.PlannerStartScreen
 import org.openbanners.app.container
 import org.openbanners.app.data.AppLink
 import org.openbanners.app.ui.detail.BannerDetailScreen
@@ -117,6 +120,9 @@ fun AppRoot(deepLinks: Flow<AppLink>) {
             val tab = Tab.entries.firstOrNull { it.route == target }
             if (tab != null) nav.openTab(tab) else runCatching { controller.navigate(target) }
         }
+    }
+    LaunchedEffect(plannerLinks) {
+        plannerLinks.collect { planId -> if (planId.isEmpty()) nav.openPlanner() else nav.openPlan(planId) }
     }
 
     val currentTab = Tab.entries.firstOrNull { it.route == route }

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.Button
@@ -65,6 +66,7 @@ import kotlinx.coroutines.launch
 import org.openbanners.app.BuildConfig
 import org.openbanners.app.container
 import org.openbanners.app.data.ThemeMode
+import org.openbanners.app.i18n.t
 import org.openbanners.app.ui.AppNav
 import org.openbanners.app.i18n.t
 import org.openbanners.app.i18n.tn
