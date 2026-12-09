@@ -24,7 +24,7 @@ class FakeRtcNetwork {
 
     inner class FakeChannel(override val label: String) : RtcChannel {
         @Volatile var state = "connecting"
-        @Volatile var events: RtcChannelEvents? = null
+        @Volatile var listener: RtcChannelEvents? = null
         @Volatile var other: FakeChannel? = null
         override val readyState get() = state
         override val bufferedAmount = 0L
@@ -32,16 +32,16 @@ class FakeRtcNetwork {
             check(state == "open") { "channel not open" }
             sentFrames.incrementAndGet()
             val target = other ?: return
-            deliveries.execute { if (target.state == "open") target.events?.onMessage(text, text.toByteArray().size) }
+            deliveries.execute { if (target.state == "open") target.listener?.onMessage(text, text.toByteArray().size) }
         }
         override fun close() {
             if (state == "closed") return
             state = "closed"
-            deliveries.execute { events?.onClose() }
-            other?.let { o -> if (o.state != "closed") { o.state = "closed"; deliveries.execute { o.events?.onClose() } } }
+            deliveries.execute { listener?.onClose() }
+            other?.let { o -> if (o.state != "closed") { o.state = "closed"; deliveries.execute { o.listener?.onClose() } } }
         }
-        override fun setEvents(events: RtcChannelEvents?) { this.events = events }
-        fun open() { state = "open"; deliveries.execute { events?.onOpen() } }
+        override fun setEvents(events: RtcChannelEvents?) { listener = events }
+        fun open() { state = "open"; deliveries.execute { listener?.onOpen() } }
     }
 
     inner class FakePeer(val key: String, private val events: RtcPeerEvents) : RtcPeer {
@@ -104,7 +104,7 @@ class FakeRtcNetwork {
                 answerer.events.onConnectionStateChange()
                 answerer.events.onDataChannel(accepted)
             }
-            deliveries.execute { accepted.state = "open"; offered.open(); accepted.events?.onOpen() }
+            deliveries.execute { accepted.state = "open"; offered.open(); accepted.listener?.onOpen() }
         }
     }
 }

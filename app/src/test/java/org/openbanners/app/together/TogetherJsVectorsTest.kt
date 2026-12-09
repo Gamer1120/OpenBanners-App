@@ -46,8 +46,9 @@ class TogetherJsVectorsTest {
         val hash = SnapshotInvites.createHash("big-place", manyIds, s("createdAt"))
         assertTrue(hash.startsWith("#banner-together=gzip."))
         assertEquals(manyIds, SnapshotInvites.parseHash(hash, now).bannerIds)
-        // Same zlib settings and gzip header as the browser's CompressionStream("gzip").
-        assertEquals(s("gzipHash"), hash)
+        // Same gzip header and zlib level as CompressionStream("gzip"); the deflate bytes themselves depend on the
+        // zlib build (Node, Chrome and Java differ), so only the decoded content is compared.
+        assertEquals(s("gzipHash").substring(0, 30), hash.substring(0, 30))
     }
 
     @Test fun roomVerifierIsTheWebsiteSha256() {

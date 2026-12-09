@@ -78,7 +78,9 @@ class TogetherKotlinToJsTest {
         assertEquals(manyIds, invites[1]["value"]!!.jsonObject["bannerIds"]!!.jsonArray.map { it.jsonPrimitive.content })
         val jsHashes = out["inviteHashesFromJs"]!!.jsonArray.map { it.jsonObject["value"]!!.jsonPrimitive.content }
         assertEquals(rawHash, jsHashes[0])
-        assertEquals(gzipHash, jsHashes[1])
+        // gzip: compressed bytes depend on the zlib build; the app reads the website's and vice versa.
+        assertTrue(jsHashes[1].startsWith("#banner-together=gzip."))
+        assertEquals(manyIds, SnapshotInvites.parseHash(jsHashes[1], now).bannerIds)
         assertEquals(SnapshotInvites.createUrl("https://openbanners.org", placeId, smallIds, createdAt), out["inviteUrlsFromJs"]!!.jsonArray[0].jsonObject["value"]!!.jsonPrimitive.content)
 
         assertEquals(secrets.roomVerifier, out["verifiers"]!!.jsonArray[0].jsonObject["value"]!!.jsonPrimitive.content)

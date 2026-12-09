@@ -75,7 +75,7 @@ Legend: ✅ done · 🟡 partial · ⏳ not yet (reason) · 🌐 opens the websi
 | To do / Done / Hidden / Yours tabs | Tabs | ✅ (signed in) |
 | Sort (added, closest, A–Z, missions, length, created …) | Sort menu (closest needs a location fix from Explore/Map) | ✅ |
 | Status filter All / Online / Offline | Chips | ✅ |
-| Banner Together (plan with friends, live rooms) | — | 🌐 |
+| Banner Together (plan with friends, live rooms) | Lists → Together: place search, live peer rooms (create / join / rejoin, share lists, share while offline, group comparison presets and custom alternatives, matching banners with sort + offline filter), snapshot invites (guest view, copy result link); links /lists/together/… and /together/… open in the app. Same invite format, crypto (HKDF + AES-GCM) and WebRTC data-channel messages as the website (io.getstream:stream-webrtc-android) | ✅ (no mission-count/km result filters; "your places" replaced by "your live rooms") |
 
 ## Account and settings
 | Website | App | Status |
