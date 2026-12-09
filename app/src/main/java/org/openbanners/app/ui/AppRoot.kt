@@ -61,6 +61,8 @@ class AppNav(private val controller: NavHostController, private val context: Con
     fun openBanner(id: String) = controller.navigate("banner/" + Uri.encode(id))
     fun openPlace(id: String) = controller.navigate("place/" + Uri.encode(id))
     fun openRoute(id: String) = controller.navigate("route/" + Uri.encode(id))
+    /** Banner Rerouter; with [bannerId], that banner becomes the portal pool. */
+    fun openRerouter(bannerId: String? = null) = controller.navigate(if (bannerId == null) "rerouter" else "rerouter?banner=" + Uri.encode(bannerId))
     fun openTab(tab: Tab) = controller.navigate(tab.route) {
         popUpTo(controller.graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
@@ -95,6 +97,9 @@ class AppNav(private val controller: NavHostController, private val context: Con
     }
 }
 
+/** Sent through the deep-link channel for https://openbanners.org/rerouter (the channel otherwise carries banner ids). */
+const val REROUTER_LINK = "\u0000rerouter"
+
 @Composable
 fun AppRoot(deepLinks: Flow<String>) {
     val controller = rememberNavController()
@@ -104,7 +109,7 @@ fun AppRoot(deepLinks: Flow<String>) {
     val route = entry?.destination?.route
 
     LaunchedEffect(deepLinks) {
-        deepLinks.collect { id -> nav.openBanner(id) }
+        deepLinks.collect { id -> if (id == REROUTER_LINK) nav.openRerouter() else nav.openBanner(id) }
     }
 
     val currentTab = Tab.entries.firstOrNull { it.route == route }
@@ -142,6 +147,12 @@ fun AppRoot(deepLinks: Flow<String>) {
             }
             composable("route/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
                 org.openbanners.app.ui.detail.RouteScreen(bannerId = e.arguments?.getString("id").orEmpty(), nav = nav)
+            }
+            composable(
+                "rerouter?banner={banner}",
+                arguments = listOf(navArgument("banner") { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { e ->
+                org.openbanners.app.ui.rerouter.RerouterScreen(nav, bannerId = e.arguments?.getString("banner"))
             }
             composable("place/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
                 PlaceScreen(placeId = e.arguments?.getString("id").orEmpty(), nav = nav)

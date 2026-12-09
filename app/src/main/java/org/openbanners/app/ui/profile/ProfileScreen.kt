@@ -34,6 +34,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material.icons.automirrored.outlined.AltRoute
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -164,12 +165,20 @@ fun ProfileScreen(nav: AppNav) {
                 }
             }
             item {
+                ListItem(
+                    headlineContent = { Text(org.openbanners.app.i18n.t("Reroute Banner")) },
+                    supportingContent = { Text(org.openbanners.app.i18n.t("Build rerouted banners from imported UMM data.")) },
+                    leadingContent = { Icon(Icons.AutoMirrored.Outlined.AltRoute, null) },
+                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { nav.openRerouter() },
+                )
+            }
+            item {
                 Text("On the website", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
                 Text("These tools aren't in the app yet; they open openbanners.org.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             val web = listOf(
                 "Mission Day planner" to "/planner",
-                "Reroute a banner" to "/rerouter",
                 "Banner Together (plan with friends)" to "/lists/together",
                 "Settings sync, data download, passphrase settings" to "/",
                 "Translation editor" to "/translate",

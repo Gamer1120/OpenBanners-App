@@ -62,7 +62,17 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
+        if (isRerouterLink(uri)) {
+            lifecycleScope.launch { bannerLinks.send(org.openbanners.app.ui.REROUTER_LINK) }
+            return
+        }
         BannerLinks.bannerIdFromUrl(link)?.let { id -> lifecycleScope.launch { bannerLinks.send(id) } }
             ?: Toast.makeText(this, "That isn't a banner link.", Toast.LENGTH_SHORT).show()
     }
+
+    /** https://openbanners.org/rerouter (the website's Banner Rerouter page). */
+    private fun isRerouterLink(uri: Uri): Boolean =
+        (uri.scheme == "https" || uri.scheme == "http") &&
+            (uri.host == "openbanners.org" || uri.host == "www.openbanners.org") &&
+            uri.path?.trimEnd('/') == "/rerouter"
 }

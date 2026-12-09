@@ -56,6 +56,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.automirrored.outlined.AltRoute
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -156,6 +157,8 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                                 onClick = { menu = false; nav.openCustomTab(android.net.Uri.parse(BannerLinks.bannerPage(bannerId))) })
                             DropdownMenuItem(text = { Text("View on Bannergress") }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
                                 onClick = { menu = false; nav.openCustomTab(android.net.Uri.parse(BannerLinks.bannergressPage(bannerId))) })
+                            DropdownMenuItem(text = { Text(org.openbanners.app.i18n.t("Reroute this banner")) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.AltRoute, null) },
+                                onClick = { menu = false; nav.openRerouter(bannerId) })
                         }
                     }
                 },
