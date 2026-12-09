@@ -73,7 +73,7 @@ object Format {
     fun duration(millis: Long?): String? {
         if (millis == null || millis <= 0) return null
         val minutes = (millis / 60000.0).roundToInt().coerceAtLeast(1)
-        return if (minutes < 60) "$minutes min" else "${minutes / 60} h ${minutes % 60} min"
+        return if (minutes < 60) "$minutes min" else "${minutes / 60}h ${minutes % 60}m"
     }
 
     fun missionsPerKm(missions: Int, meters: Long?): String? {

@@ -16,7 +16,7 @@ import org.osmdroid.views.overlay.Polyline
 
 /** The banner route: one line per mission (alternating colours), numbered mission starts. */
 @Composable
-fun RouteMap(detail: BannerDetail, dark: Boolean, modifier: Modifier = Modifier, onMissionClick: (Int) -> Unit = {}) {
+fun RouteMap(detail: BannerDetail, dark: Boolean, modifier: Modifier = Modifier, interactive: Boolean = true, onMissionClick: (Int) -> Unit = {}) {
     val context = LocalContext.current
     val primary = MaterialTheme.colorScheme.primary.toArgb()
     val onPrimary = MaterialTheme.colorScheme.onPrimary.toArgb()
@@ -26,8 +26,11 @@ fun RouteMap(detail: BannerDetail, dark: Boolean, modifier: Modifier = Modifier,
     OsmMap(
         modifier = modifier,
         dark = dark,
-        interceptParentScroll = true,
         onCreated = { mv ->
+            if (!interactive) {
+                mv.setMultiTouchControls(false)
+                mv.isFlingEnabled = false
+            }
             val all = mutableListOf<GeoPoint>()
             missions.forEachIndexed { index, mission ->
                 val pts = mission.steps.mapNotNull { s -> s.poi?.takeIf { it.hasLocation }?.let { GeoPoint(it.latitude!!, it.longitude!!) } }

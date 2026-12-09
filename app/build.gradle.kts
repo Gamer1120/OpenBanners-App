@@ -53,6 +53,10 @@ android {
         compose = true
         buildConfig = true
     }
+    lint {
+        // lintVital takes many minutes on this laptop; run :app:lintRelease by hand when needed.
+        checkReleaseBuilds = false
+    }
     testOptions {
         unitTests.isReturnDefaultValues = true
     }

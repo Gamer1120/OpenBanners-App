@@ -143,6 +143,24 @@ fun SearchScreen(nav: AppNav) {
                     }
                 }
             } else {
+                if (places.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
+                        items(places, key = { it.id }) { p ->
+                            AssistChip(onClick = { nav.openPlace(p.id) }, label = { Text(p.formattedAddress ?: p.name) }, leadingIcon = { Icon(Icons.Outlined.Place, null) })
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
+                    FilterChip(selected = online, onClick = { vm.setOnline(!online) }, label = { Text("Online only") })
+                    Box {
+                        AssistChip(onClick = { sortMenu = true }, label = { Text(sort.label) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Sort, null) })
+                        DropdownMenu(sortMenu, onDismissRequest = { sortMenu = false }) {
+                            BannerSort.entries.filter { !it.listsOnly && !it.needsLocation }.forEach { s ->
+                                DropdownMenuItem(text = { Text(s.label) }, onClick = { sortMenu = false; vm.setSort(s) })
+                            }
+                        }
+                    }
+                }
                 FeedList(
                     state = feed,
                     onRefresh = { vm.load(refresh = true) },
@@ -151,29 +169,7 @@ fun SearchScreen(nav: AppNav) {
                     selectedId = selected,
                     emptyTitle = "No banners match \"$submitted\"",
                     emptyBody = "Try fewer words, or turn off Online only.",
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 24.dp),
-                    header = {
-                        if (places.isNotEmpty()) item(key = "places") {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(places, key = { it.id }) { p ->
-                                    AssistChip(onClick = { nav.openPlace(p.id) }, label = { Text(p.formattedAddress ?: p.name) }, leadingIcon = { Icon(Icons.Outlined.Place, null) })
-                                }
-                            }
-                        }
-                        item(key = "filters") {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(selected = online, onClick = { vm.setOnline(!online) }, label = { Text("Online only") })
-                                Box {
-                                    AssistChip(onClick = { sortMenu = true }, label = { Text(sort.label) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Sort, null) })
-                                    DropdownMenu(sortMenu, onDismissRequest = { sortMenu = false }) {
-                                        BannerSort.entries.filter { !it.listsOnly && !it.needsLocation }.forEach { s ->
-                                            DropdownMenuItem(text = { Text(s.label) }, onClick = { sortMenu = false; vm.setSort(s) })
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    },
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
                 )
             }
         }

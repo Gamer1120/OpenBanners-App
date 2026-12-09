@@ -41,6 +41,7 @@ import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Login
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Place
@@ -233,11 +234,21 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                 }
                 if (detail != null && detail.orderedMissions.isNotEmpty()) {
                     item(key = "map") {
-                        Card(Modifier.padding(16.dp).fillMaxWidth().height(300.dp), shape = RoundedCornerShape(24.dp)) {
-                            RouteMap(detail, dark, Modifier.fillMaxSize(), onMissionClick = { index ->
-                                expanded.value = expanded.value + index
-                                scope.launch { listState.animateScrollToItem(missionItemOffset(s, auth.signedIn) + index) }
-                            })
+                        // Inline preview only (so it never steals the page scroll); tap opens the full-screen route.
+                        Card(Modifier.padding(16.dp).fillMaxWidth().height(280.dp), shape = RoundedCornerShape(24.dp)) {
+                            Box(Modifier.fillMaxSize()) {
+                                RouteMap(detail, dark, Modifier.fillMaxSize(), interactive = false)
+                                Box(Modifier.fillMaxSize().clickable { nav.openRoute(bannerId) })
+                                Surface(
+                                    shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                                ) {
+                                    Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Outlined.Map, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
+                                        Text("Open route map", style = MaterialTheme.typography.labelLarge)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -305,7 +316,7 @@ private fun StatsGrid(s: DetailState, modifier: Modifier) {
     val stats = buildList {
         add("Missions" to sum.numberOfMissions.toString())
         add("Distance" to Format.distance(sum.lengthMeters))
-        Format.missionsPerKm(sum.numberOfMissions, sum.lengthMeters)?.let { add("Missions / km" to it) }
+        Format.missionsPerKm(sum.numberOfMissions, sum.lengthMeters)?.let { add("Per km" to it) }
         if (d != null) {
             val total = missions.mapNotNull { it.averageDurationMilliseconds?.takeIf { ms -> ms > 0 } }
             if (total.size == missions.size && total.isNotEmpty()) Format.duration(total.sum())?.let { add("Est. time" to it) }

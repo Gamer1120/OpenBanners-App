@@ -149,11 +149,13 @@ fun ExploreScreen(nav: AppNav) {
                     item(key = "countriesTitle") { SectionTitle("Browse by country") }
                     item(key = "countries") {
                         val nf = NumberFormat.getIntegerInstance()
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            countries.take(if (countries.size > 24) 24 else countries.size).forEach { p ->
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (countries.isNotEmpty()) item(key = "all") {
+                                AssistChip(onClick = { nav.openPlace(ALL_COUNTRIES) }, label = { Text("All ${countries.size}") }, leadingIcon = { Icon(Icons.Outlined.Public, null) })
+                            }
+                            items(countries.take(30), key = { it.id }) { p ->
                                 AssistChip(onClick = { nav.openPlace(p.id) }, label = { Text("${flag(p.shortName)} ${p.name} · ${nf.format(p.numberOfBanners)}") })
                             }
-                            if (countries.size > 24) AssistChip(onClick = { nav.openPlace(ALL_COUNTRIES) }, label = { Text("All ${countries.size} countries") }, leadingIcon = { Icon(Icons.Outlined.Public, null) })
                         }
                     }
                     item(key = "nearTitle") { SectionTitle(if (here != null) "Near you" else "Banners near you") }
@@ -163,7 +165,7 @@ fun ExploreScreen(nav: AppNav) {
                                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Outlined.MyLocation, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                                     Spacer(Modifier.width(12.dp))
-                                    Text("Share your location to see the banners closest to you.", Modifier.weight(1f), color = MaterialTheme.colorScheme.onPrimaryContainer)
+                                    Text(if (locating) "Finding your location…" else "Share your location to see the banners closest to you.", Modifier.weight(1f), color = MaterialTheme.colorScheme.onPrimaryContainer)
                                     FilledTonalButton(onClick = {
                                         if (DeviceLocation.granted(context)) vm.locate(context) else permission.launch(DeviceLocation.permissions)
                                     }, enabled = !locating) { Text(if (locating) "Finding…" else "Use location") }

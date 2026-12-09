@@ -60,6 +60,7 @@ enum class Tab(val route: String, val label: String, val icon: ImageVector, val 
 class AppNav(private val controller: NavHostController, private val context: Context) {
     fun openBanner(id: String) = controller.navigate("banner/" + Uri.encode(id))
     fun openPlace(id: String) = controller.navigate("place/" + Uri.encode(id))
+    fun openRoute(id: String) = controller.navigate("route/" + Uri.encode(id))
     fun openTab(tab: Tab) = controller.navigate(tab.route) {
         popUpTo(controller.graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
@@ -138,6 +139,9 @@ fun AppRoot(deepLinks: Flow<String>) {
             composable("banner/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
                 val id = e.arguments?.getString("id").orEmpty()
                 BannerDetailScreen(bannerId = id, nav = nav, showBack = true, onBack = { nav.back() })
+            }
+            composable("route/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
+                org.openbanners.app.ui.detail.RouteScreen(bannerId = e.arguments?.getString("id").orEmpty(), nav = nav)
             }
             composable("place/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
                 PlaceScreen(placeId = e.arguments?.getString("id").orEmpty(), nav = nav)
