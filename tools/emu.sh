@@ -7,7 +7,7 @@ PKG=org.openbanners.app
 
 start() {
   nohup $SDK/emulator/emulator -avd ob36 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect \
-    -read-only -no-snapshot -memory 2048 > /tmp/obapp-emu.log 2>&1 &
+    -read-only -no-snapshot -memory 1536 > /tmp/obapp-emu.log 2>&1 &
   $ADB wait-for-device
   until [ "$($ADB shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 3; done
   echo booted

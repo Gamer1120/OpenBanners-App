@@ -1,119 +1,113 @@
-# OpenBanners app v0.1 — website → app checklist
+# OpenBanners app v0.2 — website → app checklist
 
-Website inventory taken from Gamer1120/OpenBanners `origin/main` (ae81c2c, 2026-12-09): routes in `src/App.jsx`,
-navigation in `AppNav.jsx`/`TopMenu.jsx`, data calls in `bannergressSync.js`, `passphraseApi.js`, `bannerNotes.js`,
-`listSortFilter.js`, `discoveryMapData.js`.
+Website inventory: Gamer1120/OpenBanners `origin/main` (ae81c2c, 2026-12-09): every route in `src/App.jsx`, navigation in
+`AppNav.jsx`/`TopMenu.jsx`, the components under `src/components` and their API calls. Every row says done / partial / not, and why.
 
-Legend: ✅ done · 🟡 partial · ⏳ not yet (reason) · 🌐 opens the website page in a Custom Tab
+Legend: ✅ done · 🟡 partial (what's missing) · ⏳ not done (reason) · — not applicable in a native app
 
-## Navigation and look
+All screens are native Compose (Material 3); no WebView anywhere. Custom Tabs are only used for the Bannergress sign-in
+and for pages of other sites (Bannergress, Google Maps, GitHub).
+
+## Navigation, look, language
 | Website | App | Status |
 |---|---|---|
-| Nav: Banners / Search / Map / Lists + ⋮ menu | Bottom bar (phone) / navigation rail (unfolded, tablet): Explore · Map · Search · Lists · You | ✅ |
-| Dark/light theme | Material 3, dynamic colour (Android 12+), System/Light/Dark switch | ✅ |
-| Responsive layout | List + detail side by side on the unfolded Fold (`NavigableListDetailPaneScaffold`); map gets a side panel | ✅ |
-| Back button | Predictive back (`enableOnBackInvokedCallback`, Navigation Compose + adaptive scaffold) | ✅ |
-| PWA offline | Room cache of every banner list/detail seen + Coil disk cache for pictures + osmdroid tile cache | ✅ |
-| Pull to refresh | On every list and the banner page | ✅ |
-| Translations (15 languages) | English only | ⏳ the app has its own strings; porting the website's `locales/*.json` is mechanical but large |
+| Nav: Banners / Search / Map / Lists + ⋮ menu | Bottom bar (phone) / navigation rail (unfolded Fold, tablet): Banners · Map · Search · Lists · You | ✅ |
+| Dark/light theme (System/Light/Dark) | Same three choices + dynamic colour (Android 12+) | ✅ |
+| Responsive layout | List + detail side by side when unfolded; map side panel | ✅ |
+| Translations (15 languages, `src/i18n/locales`) | The website's locale files are bundled and used with the same English keys (`t()`/`tn()`, CLDR plural forms); the 62 app-only texts + 3 plurals are translated into all 15 languages (`assets/i18n-app`, `tools/i18n_app_translations.py`); approved translation-editor overrides are fetched like on the site | ✅ (app-only texts were machine-translated by Ember, not reviewed by native speakers) |
+| Language setting (Automatic (browser) + 15) | Automatic (phone language) + 15, synced with settings sync | ✅ |
+| First-visit intro | "New to OpenBanners?" card on Banners | ✅ |
+| PWA offline | Room cache of every banner list/detail seen, Coil disk cache, map tile cache | ✅ |
+| Install web app / In-app-browser warning | — | — (native app) |
+| Not-found page, error boundary | Unknown openbanners.org paths aren't claimed by the app (they stay in the browser); errors show inline with Try again | ✅ |
 
 ## Browse
 | Website | App | Status |
 |---|---|---|
-| `/` Near you (closest start points, needs location) | Explore → Near you (paged, distance shown) | ✅ |
-| `/near` More banners near you, with filters | Same list, paged | 🟡 no mission-count / max-km filters |
-| `/browse` countries → regions → cities (PlaceCloud, PlacesList) | Country chips, "All countries", sub-place chips on each place | ✅ |
-| `/browse/:placeId` banners in a place, sort + filters, Wall/List view | Place screen: sort (newest/oldest/A–Z/Z–A/missions/length), Online only | 🟡 no mission-count/km filters, no Wall view |
-| Recently viewed | Explore → Recently viewed (from the cache, works offline) | ✅ (app extra) |
-| `/agent/:agentName` banners by an agent | Only "Yours" in Lists | ⏳ no agent search entry point yet |
+| `/` start page: near you, countries, more near you | Banners tab: Near you (distances), countries, Recently viewed (app extra) | ✅ |
+| `/near` with filters (missions, km, status) | Same list with the filter sheet | ✅ |
+| `/browse`, `/browse/:placeId` (PlaceCloud, regions/cities, sort, filters) | Place screen: sub-places, sort (incl. missions per km), filters, Online only | ✅ |
+| Wall / List view toggle | Wall (compact) / List toggle, remembered | ✅ |
+| `/agent/:agentName` | Agent screen (banners by an agent), linked from banner pages | ✅ |
+| "Fetched x of y" counter, "Show all N countries" | Paging shows a loading row instead of the counter; all countries are always listed | 🟡 cosmetic |
 
 ## Search
 | Website | App | Status |
 |---|---|---|
-| `/search/:query` banners (prefix query like `toPrefixQuery`) + places | Search tab: banners (paged, sort incl. Best match, Online only) + place chips | ✅ |
+| `/search/:query` banners + places | Search tab: banners (paged, sort, filters) + place chips | ✅ |
 | Recent searches | Kept on device, clearable | ✅ |
 
-## Map
+## Map (`/map`)
 | Website | App | Status |
 |---|---|---|
-| `/map` discovery map: banners in the visible area, closest first | Native osmdroid map, markers with mission count, draggable bottom sheet (peek = selected banner / count, expanded = all banners in view); side panel when unfolded | ✅ |
+| Discovery map: banners in view, closest first, banner rows | osmdroid map, numbered markers, draggable sheet / side panel | ✅ |
 | My location | Location FAB + blue dot | ✅ |
-| Online filter | Online only chip | ✅ |
-| Map layers (OSM, Esri street, Esri imagery) | OSM only (darkened in dark mode) | ⏳ easy follow-up |
-| Map filters (missions, km) | — | ⏳ |
+| Map layers (Dark, OpenStreetMap, Streets, Satellite) | Map layers menu with the same four layers (+ Automatic) | ✅ |
+| Map filters (missions, km, online) | Filter sheet | ✅ |
+| Route preview of the selected banner | Route lines on the map | ✅ |
 
 ## Banner page (`/banner/:id`)
 | Website | App | Status |
 |---|---|---|
-| Banner picture, title, place (links to the place) | ✅ | ✅ |
-| Key numbers: missions, distance, est. time, missions/km, order, waypoints, unique portals, offline | ✅ | 🟡 no "Start to finish" / "Last checked" |
-| Warnings: offline missions, Bannergress warning, planned offline date, event, submitted | ✅ | ✅ |
-| Description (Read more) | ✅ | ✅ |
-| Route map with numbered mission starts, tap marker → mission | ✅ (lines per mission, dashed for any-order) | ✅ |
-| Missions list → waypoints, objective, open portal in maps app, Open in Ingress | ✅ (expandable cards) | ✅ |
-| View on Bannergress, share | ✅ (+ open on openbanners.org) | ✅ |
-| Art viewer (enlarge the banner picture) | — | ⏳ |
-| To do / Done / Hide (`POST /bnrs/:id/settings`) | Filter chips, toggle off = none | ✅ (signed in) |
-| Personal note (`/notes/banners/:id`) | Note card, edit/save | ✅ (signed in) |
-| Start with Overlay | Button when the Overlay app is installed (`openbanners-overlay://banner/<id>?start=1`) | ✅ |
-| Walk mode (`/banner/:id/walk`), BannerGuider | — | ⏳ big feature; the Overlay app covers on-the-ground guidance |
-| Mark done from a link (`markDoneFromLink`) | — | ⏳ |
+| Picture, title, place, author (→ agent page) | ✅ | ✅ |
+| Key numbers incl. start to finish, last checked, missions/km | ✅ | ✅ |
+| Warnings (offline missions, event, planned offline, Bannergress warning) | ✅ | ✅ |
+| Route map, missions with waypoints, Open in Ingress, Navigate to start | ✅ | ✅ |
+| Art viewer (enlarge artwork, mission numbers) | Full-screen zoomable art viewer | ✅ |
+| Share, copy link, View on Bannergress, open on openbanners.org | Share sheet + menu | ✅ |
+| To do / Done / Hide | Chips (signed in) | ✅ (signed in; not exercised live, see below) |
+| Personal note | Note card | ✅ (same) |
+| Start with Overlay / from mission N | When OpenBanners Overlay is installed; otherwise the Overlay download card | ✅ |
+| Mark done from a link (`?markDone=1`) and "Ask after I mark a banner done" | ✅ | ✅ |
+| Walk mode (`/banner/:id/walk`) | Native walk mode: big button opens each mission in Ingress and copies its passphrase, progress, Navigate when far away | ✅ |
+| BannerGuider (`/bannerguider/:id`, `/bannerguiderwithoutlocation/:id`) | Native guider with and without location, `currentMission` from links | ✅ |
+| BannerGuider debug page (`/bannerguider/:id/debug`) | — | ⏳ developer-only page, not ported |
+| Reroute this banner | Banner menu → Rerouter with this banner as the portal pool | ✅ |
 
 ## Passphrases
 | Website | App | Status |
 |---|---|---|
-| See known answers per passphrase waypoint (source, confirms, wrongs, in review) | ✅ | ✅ (public, no sign-in needed) |
-| Vote right / wrong (and clear vote) | 👍 / 👎 toggles | ✅ (signed in) |
-| Add / suggest a different answer | Inline field | ✅ (signed in) |
-| "All are the mission number" bulk fill, withdraw own answer | — | ⏳ |
-| Author tools (publish / delete / never allow passphrases) | — | 🌐 via website |
-| Author asked not to publish | Notice | ✅ |
+| Known answers per waypoint (source, votes, in review) | ✅ (no sign-in needed) | ✅ |
+| Vote right/wrong, clear vote, suggest a different answer, withdraw own answer | ✅ (signed in) | ✅ (not exercised live) |
+| "All are the mission number" bulk fill + undo, "Fill in the rest" | ✅ | ✅ (not exercised live) |
+| Author tools: publish / don't publish / never allow passphrases, pending-answers notice | Banner page + You tab notice + Settings | ✅ (not exercised live) |
 
 ## Lists (`/lists`)
 | Website | App | Status |
 |---|---|---|
-| To do / Done / Hidden / Yours tabs | Tabs | ✅ (signed in) |
-| Sort (added, closest, A–Z, missions, length, created …) | Sort menu (closest needs a location fix from Explore/Map) | ✅ |
-| Status filter All / Online / Offline | Chips | ✅ |
-| Banner Together (plan with friends, live rooms) | Lists → Together: place search, live peer rooms (create / join / rejoin, share lists, share while offline, group comparison presets and custom alternatives, matching banners with sort + offline filter), snapshot invites (guest view, copy result link); links /lists/together/… and /together/… open in the app. Same invite format, crypto (HKDF + AES-GCM) and WebRTC data-channel messages as the website (io.getstream:stream-webrtc-android) | ✅ (no mission-count/km result filters; "your places" replaced by "your live rooms") |
+| To do / Done / Hidden / Yours | Tabs (signed in) | ✅ |
+| Sort, status filter, Wall/List | ✅ | ✅ |
+| Banner Together (`/lists/together`, `/lists/together/:place`, `…/live/:room`, old `/together/…`) | Lists → Together and You tab: place search, live rooms (create / join / rejoin, share lists, share while offline, group comparison presets + custom alternatives, matching banners with sort and offline filter), snapshot invite links (guest view, copy result link). Same invite format, HKDF + AES-GCM crypto, signalling API and WebRTC data-channel messages as the site (`io.getstream:stream-webrtc-android`) | 🟡 no mission/km result filters; "your places" shown as "your live rooms"; live rooms with real other people not tested (unit tests + Node interop vectors + a local two-peer mesh test only) |
 
-## Account and settings
+## Tools
 | Website | App | Status |
 |---|---|---|
-| Sign in with Bannergress (Keycloak OIDC + PKCE, client `openbanners`) | Same client and flow in a Custom Tab; redirect `https://openbanners.org/app/signin` caught by the app (see "Sign-in" below) | 🟡 works only after openbanners.org links are allowed for the app |
-| Agent name (`/user`) | Shown on the You tab, used for "Yours" | ✅ |
-| Sign out | ✅ (clears tokens and list marks) | ✅ |
-| Settings: language | — | ⏳ (translations) |
-| Settings sync between devices, Download my data, Overlay backup, passphrase account settings | — | 🌐 |
-| Mission Day planner, Rerouter, Translation editor, Privacy | — | 🌐 (You tab) |
-| Install web app, Download Overlay, Join on Telegram | n/a in a native app | — |
+| Mission Day planner (`/planner`, `/planner/:id`) | Native start page (your plans, active Mission Days, banner search), plan screen (add banners/missions, drag order, reverse, mark done, map, edit/read-only links, delete) | ✅ (plan create/edit/delete not exercised live: no test writes) |
+| Banner Rerouter (`/rerouter`) | Native port of the website's rerouter (UMM import/export via the document picker, banner as portal pool, start/end/required/excluded portals, distance windows, loop/path, parallel search with progress and cancel, saved workspace). JUnit parity tests require the same routes as the website's JS on real banners | ✅ |
+| Translation editor (`/translate`) | Native editor (search, plural forms, suggest) | ✅ (suggest not exercised live) |
+| Privacy (`/privacy`) | Native page, wording adapted to the app's storage | ✅ |
+| Settings: sync between devices, download my data, Overlay backup (view/delete/block), passphrase settings, map layer | Settings screen | ✅ (writes not exercised live) |
+| Overlay connect (`/overlay/connect`) | Native consent screen for the Overlay's settings-backup request | ✅ (not exercised live) |
+| Download Overlay dialog, Join on Telegram | You tab (Play Store / GitHub), Telegram join dialog | ✅ |
+| Install web app | — | — |
+
+## Account
+| Website | App | Status |
+|---|---|---|
+| Sign in with Bannergress (Keycloak, client `openbanners`, PKCE) | Same client in a Custom Tab; redirect `https://openbanners.org/app/signin` caught by the verified App Link | ✅ (no real sign-in was done in testing) |
+| Agent name, Verify your agent name link, Sign out | ✅ | ✅ |
 
 ## Deep links
-| Website | App | Status |
-|---|---|---|
-| `https://openbanners.org/banner/<id>` | Intent filter (`autoVerify`), also bannergress-style ids; share a link to the app also works | 🟡 opens in the app after "Open by default → Add link → openbanners.org" (no assetlinks.json on the server yet) |
+All openbanners.org paths the app has natively open in it (`data/AppLinks.kt`, `android:autoVerify` filter for openbanners.org and
+www.openbanners.org; assetlinks.json is published for the test key): `/`, `/browse[/…]`, `/agent/…`, `/search[/…]`, `/near`, `/map`, `/lists`, `/lists/together…`, `/together/…`, `/banner/…` (+ `/walk`, `?markDone=1`), `/bannerguider/…`, `/bannerguiderwithoutlocation/…`, `/planner[/…]`, `/rerouter`, `/translate`, `/privacy`, `/overlay/connect`; bannergress.com banner links too.
 
-## Sign-in: what was checked and what's needed
-- Keycloak (`login.bannergress.com`, client `openbanners`) accepts any `https://openbanners.org/...` redirect URI
-  (checked: `/app-callback` → 303 to the login page). Custom schemes (`org.openbanners.app:/…`,
-  `openbanners-overlay://…`) and loopback (`http://127.0.0.1`) are rejected (400). So no Bannergress-side change is needed.
-- The app uses `https://openbanners.org/app/signin` and catches it with an App Link. Without
-  `https://openbanners.org/.well-known/assetlinks.json` (currently 404) Android doesn't verify the link, so the user
-  has to allow it once: app info → Open by default → Add link → openbanners.org (the You tab has a button and shows the state).
-- To make it automatic: serve assetlinks.json on openbanners.org for package `org.openbanners.app` with the signing
-  certificate's SHA-256 (test key below; a release key later). That's a website/server change, not done.
-- Test key SHA-256: `42:ED:88:B4:AB:D1:5F:01:D2:DC:8E:DB:50:59:1D:62:53:D4:F9:07:8F:96:1F:E4:91:F8:81:EB:96:66:CA:27`.
+## What is not exercised live (by rule: no test writes on Michael's account or real Bannergress data)
+To do/Done/Hide, notes, passphrase votes/suggestions/bulk fill/author choices, settings sync writes, data download,
+Overlay backup delete/block, planner create/edit/delete, translation suggestions, Banner Together live rooms with other
+people. These follow the website's request code and are covered by JVM unit tests against MockWebServer (and, for
+Banner Together, crypto/invite vectors produced by the website's own JS in Node plus a local two-peer mesh test).
 
-## How v0.1 was checked
-- 16 JVM unit tests (`app/src/test`): parsing of real `/bnrs`, `/bnrs/<id>`, `/places` responses saved on 2026-12-09, passphrase
-  listings, mission ordering, link → banner id, query URLs vs the website's, PKCE (RFC 7636 vector), and the HTTP client
-  against MockWebServer (token only on list requests, one retry on 503, 404 handling, list-type POST, vote = null).
-- Release build (R8 minified, 2.3 MB) run in the local headless emulator (Android 16 image, AVD `ob36`, read-only) at
-  phone size (1080×2400) and unfolded-Fold size (1968×2184, 356 dpi → navigation rail + two panes). Screens in
-  `dist/screens/`. Checked: Explore (near you with distances, countries, recently viewed), Map (markers, sheet,
-  dark/light tiles, side panel when unfolded), Search (places + banners), Place, banner page (stats, route preview,
-  full-screen route, expanded mission with waypoints), Lists/You signed out, light theme, deep link
-  `https://openbanners.org/banner/<id>` opening the app after the link was allowed.
-- Not checked: an actual Bannergress sign-in (needs a real account; nothing was signed in), so To do/Done/Hide, votes,
-  suggestions and notes are built against the website's API calls but not exercised end to end. Keycloak accepting
-  the app's redirect URI was checked with a plain request (303 to the login page).
+## How v0.2 was checked
+- `:app:testDebugUnitTest`: see the final report (number of JVM tests, all passing).
+- Release build (R8) in the headless emulator (AVD ob36, Android 16) at phone size and unfolded-Fold size; screens in
+  `dist/screens/v2-*.png`; logcat checked for crashes across the tour (`tools/tour2.sh all`).

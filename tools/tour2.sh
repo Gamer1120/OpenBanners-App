@@ -54,6 +54,11 @@ tools() {
   restart; $E tap_text "You"; sleep 2; $E tap_text "Settings"; sleep 3; $E shot v2-phone-settings; log settings
   swipe 540 1800 540 600 500; sleep 2; $E shot v2-phone-settings-2
   $E tap_text "Join on Telegram" ; sleep 4; $E shot v2-phone-telegram; back
+  link "https://openbanners.org/rerouter" 10; $E shot v2-phone-rerouter; log rerouter
+  swipe 540 1800 540 700 500; sleep 2; $E shot v2-phone-rerouter-2
+  link "https://openbanners.org/lists/together" 10; $E shot v2-phone-together; log together
+  link "https://openbanners.org/lists/together/netherlands-2585" 12; $E shot v2-phone-together-place; log together-place
+  restart; $E tap_text "Lists"; sleep 3; $E shot v2-phone-lists; log lists
 }
 
 lang() {
@@ -75,6 +80,8 @@ fold() {
   link "https://openbanners.org/map" 14; $E shot v2-fold-map
   link "https://openbanners.org/planner" 10; $E shot v2-fold-planner
   link "https://openbanners.org/banner/$PPBANNER" 10; $E shot v2-fold-detail
+  link "https://openbanners.org/rerouter" 10; $E shot v2-fold-rerouter
+  link "https://openbanners.org/lists/together" 10; $E shot v2-fold-together
   $ADB shell wm size reset; $ADB shell wm density reset
 }
 
