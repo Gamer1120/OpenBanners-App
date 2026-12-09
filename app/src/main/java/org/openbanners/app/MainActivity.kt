@@ -14,12 +14,12 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import org.openbanners.app.data.BannerLinks
+import org.openbanners.app.data.AppLink
 import org.openbanners.app.ui.AppRoot
 import org.openbanners.app.ui.theme.OpenBannersTheme
 
 class MainActivity : ComponentActivity() {
-    private val bannerLinks = Channel<String>(Channel.BUFFERED)
+    private val bannerLinks = Channel<AppLink>(Channel.BUFFERED)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -62,7 +62,8 @@ class MainActivity : ComponentActivity() {
             }
             return
         }
-        BannerLinks.bannerIdFromUrl(link)?.let { id -> lifecycleScope.launch { bannerLinks.send(id) } }
+        // Banner pages, walk mode (/banner/<id>/walk) and BannerGuider (/bannerguider/<id>).
+        AppLink.parse(link)?.let { target -> lifecycleScope.launch { bannerLinks.send(target) } }
             ?: Toast.makeText(this, "That isn't a banner link.", Toast.LENGTH_SHORT).show()
     }
 }

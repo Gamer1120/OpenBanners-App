@@ -31,7 +31,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.BookmarkAdded
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -106,6 +109,7 @@ import org.openbanners.app.data.ListType
 import org.openbanners.app.data.Mission
 import org.openbanners.app.data.PassphraseAnswer
 import org.openbanners.app.data.PassphraseListing
+import org.openbanners.app.i18n.t
 import org.openbanners.app.ui.AppNav
 import org.openbanners.app.ui.components.BannerPicture
 import org.openbanners.app.ui.components.EmptyState
@@ -156,6 +160,9 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                                 onClick = { menu = false; nav.openCustomTab(android.net.Uri.parse(BannerLinks.bannerPage(bannerId))) })
                             DropdownMenuItem(text = { Text("View on Bannergress") }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
                                 onClick = { menu = false; nav.openCustomTab(android.net.Uri.parse(BannerLinks.bannergressPage(bannerId))) })
+                            // The website only links the guider without location; the location variant (/bannerguider/<id>) lives here.
+                            DropdownMenuItem(text = { Text(t("BannerGuider with location")) }, leadingIcon = { Icon(Icons.Outlined.MyLocation, null) },
+                                onClick = { menu = false; nav.openGuider(bannerId, withLocation = true) })
                         }
                     }
                 },
@@ -229,6 +236,13 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                                     Icon(Icons.Outlined.Layers, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Start with Overlay")
                                 }
                             }
+                            // Walk mode for everyone in the app (the website offers it on iPhone instead of the Overlay).
+                            OutlinedButton(onClick = { nav.openWalk(bannerId) }) {
+                                Icon(Icons.AutoMirrored.Outlined.DirectionsWalk, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(t("Start walk mode"))
+                            }
+                            OutlinedButton(onClick = { nav.openGuider(bannerId) }) {
+                                Icon(Icons.Outlined.Explore, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("BannerGuider")
+                            }
                         }
                     }
                 }
@@ -276,6 +290,7 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                             nav = nav,
                             onVote = vm::vote,
                             onSuggest = { step, text -> mission.id?.let { vm.suggest(it, step, text) } },
+                            onWalkFrom = { nav.openWalk(bannerId, index + 1) },
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
                         )
                     }
@@ -430,6 +445,7 @@ private fun PassphraseSummary(count: Int, listing: PassphraseListing?, error: St
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MissionCard(
     index: Int,
@@ -441,6 +457,7 @@ private fun MissionCard(
     nav: AppNav,
     onVote: (Long, String?) -> Unit,
     onSuggest: (Int, String) -> Unit,
+    onWalkFrom: () -> Unit,
     modifier: Modifier,
 ) {
     val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
@@ -500,7 +517,10 @@ private fun MissionCard(
                     }
                 }
                 mission.id?.let { id ->
-                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End) {
+                    FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = onWalkFrom) {
+                            Icon(Icons.AutoMirrored.Outlined.DirectionsWalk, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(t("Start walk mode from here"))
+                        }
                         TextButton(onClick = { nav.openExternal(BannerLinks.ingressMission(id)) }) {
                             Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Open in Ingress")
                         }

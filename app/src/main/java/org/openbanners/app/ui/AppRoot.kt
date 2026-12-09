@@ -40,6 +40,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.flow.Flow
 import org.openbanners.app.container
+import org.openbanners.app.data.AppLink
 import org.openbanners.app.ui.detail.BannerDetailScreen
 import org.openbanners.app.ui.explore.ExploreScreen
 import org.openbanners.app.ui.explore.PlaceScreen
@@ -61,6 +62,17 @@ class AppNav(private val controller: NavHostController, private val context: Con
     fun openBanner(id: String) = controller.navigate("banner/" + Uri.encode(id))
     fun openPlace(id: String) = controller.navigate("place/" + Uri.encode(id))
     fun openRoute(id: String) = controller.navigate("route/" + Uri.encode(id))
+    /** Walk mode; [fromMission] (1-based): the big button starts on that mission. */
+    fun openWalk(id: String, fromMission: Int? = null) =
+        controller.navigate("walk/" + Uri.encode(id) + (if (fromMission != null) "?from=" + fromMission else ""))
+    /** BannerGuider; [withLocation]: the map follows you. */
+    fun openGuider(id: String, withLocation: Boolean = false, mission: Int? = null) =
+        controller.navigate("guider/" + Uri.encode(id) + "?location=" + withLocation + (if (mission != null) "&mission=" + mission else ""))
+    fun openLink(link: AppLink) = when (link) {
+        is AppLink.Banner -> openBanner(link.id)
+        is AppLink.Walk -> openWalk(link.id, link.from)
+        is AppLink.Guider -> openGuider(link.id, link.withLocation, link.currentMission)
+    }
     fun openTab(tab: Tab) = controller.navigate(tab.route) {
         popUpTo(controller.graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
@@ -96,7 +108,7 @@ class AppNav(private val controller: NavHostController, private val context: Con
 }
 
 @Composable
-fun AppRoot(deepLinks: Flow<String>) {
+fun AppRoot(deepLinks: Flow<AppLink>) {
     val controller = rememberNavController()
     val context = LocalContext.current
     val nav = remember(controller) { AppNav(controller, context) }
@@ -104,7 +116,7 @@ fun AppRoot(deepLinks: Flow<String>) {
     val route = entry?.destination?.route
 
     LaunchedEffect(deepLinks) {
-        deepLinks.collect { id -> nav.openBanner(id) }
+        deepLinks.collect { link -> nav.openLink(link) }
     }
 
     val currentTab = Tab.entries.firstOrNull { it.route == route }
@@ -142,6 +154,31 @@ fun AppRoot(deepLinks: Flow<String>) {
             }
             composable("route/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
                 org.openbanners.app.ui.detail.RouteScreen(bannerId = e.arguments?.getString("id").orEmpty(), nav = nav)
+            }
+            composable(
+                "walk/{id}?from={from}",
+                arguments = listOf(navArgument("id") { type = NavType.StringType }, navArgument("from") { type = NavType.StringType; nullable = true; defaultValue = null }),
+            ) { e ->
+                org.openbanners.app.ui.walk.WalkModeScreen(
+                    bannerId = e.arguments?.getString("id").orEmpty(),
+                    fromMission = org.openbanners.app.walk.WalkMode.parseFromMission(e.arguments?.getString("from")),
+                    nav = nav,
+                )
+            }
+            composable(
+                "guider/{id}?location={location}&mission={mission}",
+                arguments = listOf(
+                    navArgument("id") { type = NavType.StringType },
+                    navArgument("location") { type = NavType.BoolType; defaultValue = false },
+                    navArgument("mission") { type = NavType.StringType; nullable = true; defaultValue = null },
+                ),
+            ) { e ->
+                org.openbanners.app.ui.guider.BannerGuiderScreen(
+                    bannerId = e.arguments?.getString("id").orEmpty(),
+                    withLocation = e.arguments?.getBoolean("location") ?: false,
+                    linkMission = e.arguments?.getString("mission")?.toIntOrNull(),
+                    nav = nav,
+                )
             }
             composable("place/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
                 PlaceScreen(placeId = e.arguments?.getString("id").orEmpty(), nav = nav)
