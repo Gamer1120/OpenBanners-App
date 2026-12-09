@@ -43,7 +43,6 @@ import kotlinx.coroutines.flow.emptyFlow
 import org.openbanners.app.planner.PlanScreen
 import org.openbanners.app.planner.PlannerStartScreen
 import org.openbanners.app.container
-import org.openbanners.app.data.AppLink
 import org.openbanners.app.ui.detail.BannerDetailScreen
 import org.openbanners.app.ui.explore.ExploreScreen
 import org.openbanners.app.ui.explore.PlaceScreen
@@ -68,6 +67,21 @@ class AppNav(private val controller: NavHostController, private val context: Con
     fun openPlace(id: String) = controller.navigate("place/" + Uri.encode(id))
     fun openRoute(id: String) = controller.navigate("route/" + Uri.encode(id))
     fun openAgent(name: String) = controller.navigate("agent/" + Uri.encode(name))
+    /** Walk mode; [fromMission] (1-based): the big button starts on that mission. */
+    fun openWalk(id: String, fromMission: Int? = null) =
+        controller.navigate("walk/" + Uri.encode(id) + (if (fromMission != null) "?from=" + fromMission else ""))
+    /** BannerGuider; [withLocation]: the map follows you. */
+    fun openGuider(id: String, withLocation: Boolean = false, mission: Int? = null) =
+        controller.navigate("guider/" + Uri.encode(id) + "?location=" + withLocation + (if (mission != null) "&mission=" + mission else ""))
+    fun openPlanner() = controller.navigate("planner") { launchSingleTop = true }
+    fun openPlan(id: String) = controller.navigate("planner/" + Uri.encode(id))
+    /** After deleting a plan: back to the planner start (the website's navigate("/planner", { replace: true })). */
+    fun closePlan() {
+        if (!controller.popBackStack("planner", inclusive = false)) {
+            controller.popBackStack()
+            openPlanner()
+        }
+    }
     /** An app route; one the app doesn't have (yet) opens the same path on openbanners.org. */
     fun open(route: String) {
         try { controller.navigate(route) } catch (e: IllegalArgumentException) { openCustomTab(Uri.parse("https://openbanners.org/" + route)) }
@@ -107,7 +121,7 @@ class AppNav(private val controller: NavHostController, private val context: Con
 }
 
 @Composable
-fun AppRoot(deepLinks: Flow<AppLink>) {
+fun AppRoot(deepLinks: Flow<String>) {
     val controller = rememberNavController()
     val context = LocalContext.current
     val nav = remember(controller) { AppNav(controller, context) }
@@ -121,15 +135,12 @@ fun AppRoot(deepLinks: Flow<AppLink>) {
             if (tab != null) nav.openTab(tab) else runCatching { controller.navigate(target) }
         }
     }
-    LaunchedEffect(plannerLinks) {
-        plannerLinks.collect { planId -> if (planId.isEmpty()) nav.openPlanner() else nav.openPlan(planId) }
-    }
 
     val currentTab = Tab.entries.firstOrNull { it.route == route }
         ?: when {
             route?.startsWith("place") == true || route?.startsWith("agent") == true -> Tab.EXPLORE
             route?.startsWith("search") == true -> Tab.SEARCH
-            route in setOf("settings", "translate", "privacy") || route?.startsWith("overlay-connect") == true -> Tab.PROFILE
+            route in setOf("settings", "translate", "privacy") || route?.startsWith("overlay-connect") == true || route?.startsWith("planner") == true -> Tab.PROFILE
             else -> null
         }
 
@@ -202,6 +213,10 @@ fun AppRoot(deepLinks: Flow<AppLink>) {
                     linkMission = e.arguments?.getString("mission")?.toIntOrNull(),
                     nav = nav,
                 )
+            }
+            composable("planner") { org.openbanners.app.planner.PlannerStartScreen(nav) }
+            composable("planner/{planId}", arguments = listOf(navArgument("planId") { type = NavType.StringType })) { e ->
+                org.openbanners.app.planner.PlanScreen(planId = e.arguments?.getString("planId").orEmpty(), nav = nav)
             }
             composable("place/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
                 PlaceScreen(placeId = e.arguments?.getString("id").orEmpty(), nav = nav)

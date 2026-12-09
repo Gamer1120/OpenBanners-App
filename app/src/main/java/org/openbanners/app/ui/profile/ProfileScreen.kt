@@ -172,7 +172,7 @@ fun ProfileScreen(nav: AppNav) {
                 }
             }
             item { SectionLabel(t("Tools")) }
-            item { NavRow(Icons.Outlined.CalendarMonth, t("Mission Day planner"), t("Pick missions from one or more banners and put them in your own order.")) { nav.openCustomTab(Uri.parse("https://openbanners.org/planner")) } }
+            item { NavRow(Icons.Outlined.CalendarMonth, t("Mission Day planner"), t("Pick missions from one or more banners and put them in your own order.")) { nav.openPlanner() } }
             item { NavRow(Icons.Outlined.AltRoute, t("Reroute Banner"), null) { nav.openCustomTab(Uri.parse("https://openbanners.org/rerouter")) } }
             item { NavRow(Icons.Outlined.Groups, t("Banner Together"), null) { nav.openCustomTab(Uri.parse("https://openbanners.org/lists/together")) } }
             item { SectionLabel(t("OpenBanners")) }

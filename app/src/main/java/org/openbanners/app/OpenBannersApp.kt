@@ -60,7 +60,6 @@ class AppContainer(context: Context) {
     /** The website's synced settings (src/settingsSync.js SETTING_ADAPTERS), in the same JSON formats. */
     private fun registerSyncedSettings(context: Context) {
         val i18nPrefs = context.getSharedPreferences("i18n", Context.MODE_PRIVATE)
-        val planner = context.getSharedPreferences("planner", Context.MODE_PRIVATE)
         fun adapter(read: () -> JsonElement?, write: (JsonElement?) -> Unit) = object : org.openbanners.app.data.SyncedSetting {
             override fun read() = read()
             override fun write(value: JsonElement?) = write(value)
@@ -78,9 +77,10 @@ class AppContainer(context: Context) {
         })
         sync.register("introDismissed", adapter({ if (settings.introDismissed.value) JsonPrimitive(true) else null }) { v -> if ((v as? JsonPrimitive)?.content == "true") settings.dismissIntro(fromSync = true) })
         // Mission Day planner's recent plans: SharedPreferences "planner"/"recentPlans", the website's JSON format.
-        sync.register("recentPlans", adapter({ planner.getString("recentPlans", null)?.let { runCatching { org.openbanners.app.data.ApiJson.parseToJsonElement(it) }.getOrNull() } }) { v ->
-            planner.edit().apply { if (v == null) remove("recentPlans") else putString("recentPlans", org.openbanners.app.data.SettingsMerge.joinRecentPlans(v, null).toString()) }.apply()
+        sync.register("recentPlans", adapter({ org.openbanners.app.planner.RecentPlans.read(context)?.let { runCatching { org.openbanners.app.data.ApiJson.parseToJsonElement(it) }.getOrNull() } }) { v ->
+            org.openbanners.app.planner.RecentPlans.write(context, v?.let { org.openbanners.app.data.SettingsMerge.joinRecentPlans(it, null).toString() })
         })
+        org.openbanners.app.planner.RecentPlans.onChanged = { appScope.launch { sync.changed("recentPlans") } }
     }
 
     /** Language picked in the app (also tells settings sync). */

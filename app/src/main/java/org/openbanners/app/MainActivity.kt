@@ -22,8 +22,6 @@ import org.openbanners.app.ui.theme.OpenBannersTheme
 class MainActivity : ComponentActivity() {
     /** App routes from incoming links (data/AppLinks.kt). */
     private val bannerLinks = Channel<String>(Channel.BUFFERED)
-    /** Mission Day planner links: "" = /planner, else the plan id. */
-    private val plannerLinks = Channel<String>(Channel.BUFFERED)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -34,7 +32,7 @@ class MainActivity : ComponentActivity() {
             val theme by settings.theme.collectAsStateWithLifecycle()
             val dynamic by settings.dynamicColor.collectAsStateWithLifecycle()
             OpenBannersTheme(theme, dynamic) {
-                AppRoot(bannerLinks.receiveAsFlow(), plannerLinks.receiveAsFlow())
+                AppRoot(bannerLinks.receiveAsFlow())
             }
         }
         if (savedInstanceState == null) handle(intent)

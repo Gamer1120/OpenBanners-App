@@ -39,6 +39,11 @@ object AppLinks {
             "near" -> "explore"
             "map" -> "map"
             "lists" -> if (seg.getOrNull(1) == "together") null else "lists"
+            "planner" -> seg.getOrNull(1)?.let { dec(it) }?.takeIf { it.isNotBlank() }?.let { "planner/" + enc(it) } ?: "planner"
+            "bannerguider", "bannerguiderwithoutlocation" -> seg.getOrNull(1)?.let { dec(it) }?.takeIf { it.isNotBlank() }?.let { id ->
+                "guider/" + enc(id) + "?location=" + (seg[0] == "bannerguider") + (query["currentMission"]?.trim()?.toIntOrNull()?.let { "&mission=$it" } ?: "")
+            }
+            "rerouter" -> null
             "translate" -> "translate"
             "privacy" -> "privacy"
             "overlay" -> if (seg.getOrNull(1) == "connect") "overlay-connect?" + (uri.rawQuery ?: "") else null
