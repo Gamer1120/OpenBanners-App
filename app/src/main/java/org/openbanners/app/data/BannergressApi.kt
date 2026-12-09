@@ -1,5 +1,7 @@
 package org.openbanners.app.data
 
+import org.openbanners.app.i18n.t
+import org.openbanners.app.i18n.tn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -19,8 +21,10 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import org.openbanners.app.i18n.tk
 
-class ApiException(val status: Int, message: String) : IOException(message)
+/** [code]: the passphrase service's error code ("export_limit", "not_verified", "sync_off" …); [data]: its whole error body. */
+class ApiException(val status: Int, message: String, val code: String? = null, val data: kotlinx.serialization.json.JsonObject? = null) : IOException(message)
 
 /**
  * Bannergress requests are spaced out (at most [maxConcurrent] at a time and one start per [minSpacingMs]):
@@ -42,20 +46,29 @@ class RateLimiter(private val maxConcurrent: Int = 3, private val minSpacingMs: 
 }
 
 /** Sort options of the website's list pages (orderBy + orderDirection go straight to /bnrs). */
-enum class BannerSort(val label: String, val orderBy: String, val direction: String, val needsLocation: Boolean = false, val listsOnly: Boolean = false, val searchOnly: Boolean = false) {
-    RELEVANCE("Best match", "relevance", "DESC", searchOnly = true),
-    ADDED_DESC("Recently added", "listAdded", "DESC", listsOnly = true),
-    ADDED_ASC("Added longest ago", "listAdded", "ASC", listsOnly = true),
-    CLOSEST("Closest first", "proximityStartPoint", "ASC", needsLocation = true),
-    FURTHEST("Furthest first", "proximityStartPoint", "DESC", needsLocation = true),
-    CREATED_DESC("Newest banners", "created", "DESC"),
-    CREATED_ASC("Oldest banners", "created", "ASC"),
-    TITLE_ASC("A–Z", "title", "ASC"),
-    TITLE_DESC("Z–A", "title", "DESC"),
-    MISSIONS_DESC("Most missions", "numberOfMissions", "DESC"),
-    MISSIONS_ASC("Fewest missions", "numberOfMissions", "ASC"),
-    LENGTH_ASC("Shortest first", "lengthMeters", "ASC"),
-    LENGTH_DESC("Longest first", "lengthMeters", "DESC"),
+enum class BannerSort(val label: String, val orderBy: String, val direction: String, val needsLocation: Boolean = false, val listsOnly: Boolean = false, val searchOnly: Boolean = false, val efficiency: Boolean = false) {
+    RELEVANCE(tk("Best match"), "relevance", "DESC", searchOnly = true),
+    ADDED_DESC(tk("Recently added"), "listAdded", "DESC", listsOnly = true),
+    ADDED_ASC(tk("Added longest ago"), "listAdded", "ASC", listsOnly = true),
+    CLOSEST(tk("Closest first"), "proximityStartPoint", "ASC", needsLocation = true),
+    FURTHEST(tk("Furthest first"), "proximityStartPoint", "DESC", needsLocation = true),
+    CREATED_DESC(tk("Newest first"), "created", "DESC"),
+    CREATED_ASC(tk("Oldest first"), "created", "ASC"),
+    TITLE_ASC(tk("A–Z"), "title", "ASC"),
+    TITLE_DESC(tk("Z–A"), "title", "DESC"),
+    MISSIONS_DESC(tk("Most missions"), "numberOfMissions", "DESC"),
+    MISSIONS_ASC(tk("Fewest missions"), "numberOfMissions", "ASC"),
+    LENGTH_ASC(tk("Shortest first"), "lengthMeters", "ASC"),
+    LENGTH_DESC(tk("Longest first"), "lengthMeters", "DESC"),
+    /** Missions per km: the website fetches every banner of the place (a search: at most 1000) and sorts them itself. */
+    EFFICIENCY_DESC(tk("Most missions per km"), "created", "DESC", efficiency = true),
+    EFFICIENCY_ASC(tk("Fewest missions per km"), "created", "DESC", efficiency = true);
+
+    companion object {
+        /** Efficiency fetches every banner of the place, so it's off for the biggest countries (as on the website). */
+        val EFFICIENCY_EXCLUDED_PLACES = setOf("united-states-3d4e", "japan-8068", "germany-ea85")
+        fun missionsPerKm(b: BannerSummary): Double = b.lengthMeters?.takeIf { it > 0 }?.let { b.numberOfMissions / (it / 1000.0) } ?: 0.0
+    }
 }
 
 data class BannerQuery(
@@ -69,13 +82,15 @@ data class BannerQuery(
     val bounds: Bounds? = null,
     val limit: Int = 50,
     val offset: Int = 0,
+    /** Send the sign-in along (list markers; Bannergress then also leaves out hidden banners). */
+    val authenticate: Boolean = false,
 ) {
     data class Bounds(val minLat: Double, val maxLat: Double, val minLng: Double, val maxLng: Double)
 
     /** Stable cache key for a result page. */
     fun cacheKey(): String = listOfNotNull(
         placeId?.let { "p=$it" }, author?.let { "a=$it" }, query?.let { "q=$it" }, listType?.let { "l=${it.api}" },
-        "s=${sort.name}", online?.let { "o=$it" }, near?.let { "n=%.2f,%.2f".format(it.first, it.second) }, "off=$offset",
+        "s=${sort.name}", online?.let { "o=$it" }, if (authenticate) "auth" else null, near?.let { "n=%.2f,%.2f".format(it.first, it.second) }, "off=$offset",
     ).joinToString("&")
 
     fun toUrl(base: String = BannerLinks.API): HttpUrl {
@@ -90,8 +105,9 @@ data class BannerQuery(
             b.addQueryParameter("minLongitude", it.minLng.toString())
             b.addQueryParameter("maxLongitude", it.maxLng.toString())
         }
-        b.addQueryParameter("orderBy", sort.orderBy)
-        b.addQueryParameter("orderDirection", sort.direction)
+        val order = if (sort.efficiency && !query.isNullOrBlank()) BannerSort.RELEVANCE else sort
+        b.addQueryParameter("orderBy", order.orderBy)
+        b.addQueryParameter("orderDirection", order.direction)
         if (sort.needsLocation || near != null) {
             near?.let {
                 b.addQueryParameter("proximityLatitude", it.first.toString())
@@ -120,7 +136,7 @@ class BannergressApi(
     private val limiter: RateLimiter = RateLimiter(),
 ) {
     suspend fun banners(query: BannerQuery, authenticated: Boolean = query.listType != null): List<BannerSummary> {
-        val body = get(query.toUrl(base), authenticated || query.listType != null)
+        val body = get(query.toUrl(base), authenticated || query.authenticate || query.listType != null)
         return ApiJson.decodeFromString(ListSerializer(BannerSummary.serializer()), body)
     }
 
@@ -158,7 +174,7 @@ class BannergressApi(
 
     private suspend fun send(builder: Request.Builder, authenticate: Boolean = true, requireAuth: Boolean = false): String {
         val token = if (authenticate) tokens() else null
-        if (requireAuth && token == null) throw ApiException(401, "Sign in with Bannergress first.")
+        if (requireAuth && token == null) throw ApiException(401, t("Authenticate with Bannergress first."))
         token?.let { builder.header("Authorization", "Bearer $it") }
         builder.header("Accept", "application/json")
         val request = builder.build()
@@ -174,10 +190,10 @@ class BannergressApi(
                             attempt++
                         } else {
                             throw ApiException(response.code, when (response.code) {
-                                404 -> "Not found on Bannergress."
-                                401, 403 -> "Bannergress refused the sign-in. Sign in again."
-                                429 -> "Bannergress asks to slow down. Try again in a minute."
-                                else -> "Bannergress answered ${response.code}."
+                                404 -> t("Banner not found.")
+                                401, 403 -> t("Your Bannergress sign-in expired. Sign in again.")
+                                429 -> t("Bannergress asks to slow down. Try again in a minute.")
+                                else -> t("Bannergress answered {status}.", "status" to response.code)
                             })
                         }
                     }
@@ -231,10 +247,9 @@ class OpenBannersApi(
         http.newCall(builder.build()).execute().use { response ->
             val text = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
-                val message = runCatching {
-                    ApiJson.parseToJsonElement(text).let { (it as? kotlinx.serialization.json.JsonObject)?.get("message")?.toString()?.trim('"') }
-                }.getOrNull()
-                throw ApiException(response.code, message ?: "Couldn't reach the passphrase service.")
+                val obj = runCatching { ApiJson.parseToJsonElement(text) as? kotlinx.serialization.json.JsonObject }.getOrNull()
+                val str = { k: String -> (obj?.get(k) as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content }
+                throw ApiException(response.code, str("message") ?: org.openbanners.app.i18n.t("Couldn't reach the passphrase service."), str("error"), obj)
             }
             text
         }

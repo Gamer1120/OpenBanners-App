@@ -52,6 +52,10 @@ data class BannerDetail(
     val eventEndDate: String? = null,
     val missions: Map<String, Mission> = emptyMap(),
 ) {
+    /** Each ordered mission's position in the banner (gaps are filler slots without a mission). */
+    val missionSlots: List<Int>
+        get() = missions.keys.mapNotNull { it.toIntOrNull() }.sorted()
+
     /** Missions in banner order (the map keys are their positions). */
     val orderedMissions: List<Mission>
         get() = missions.entries.sortedBy { it.key.toIntOrNull() ?: Int.MAX_VALUE }.map { it.value }
@@ -76,8 +80,12 @@ data class Mission(
     val lengthMeters: Long? = null,
     val averageDurationMilliseconds: Long? = null,
     val latestUpdateStatus: String? = null,
+    val author: Author? = null,
     val steps: List<Step> = emptyList(),
 ) {
+    @Serializable
+    data class Author(val name: String? = null, val faction: String? = null)
+
     val isOffline: Boolean get() = status != null && status != "published"
 }
 

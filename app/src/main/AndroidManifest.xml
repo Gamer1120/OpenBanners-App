@@ -42,6 +42,19 @@
                 <data android:host="www.openbanners.org" />
                 <data android:pathPrefix="/banner/" />
                 <data android:path="/app/signin" />
+                <!-- v0.2: every website page the app has natively (data/AppLinks.kt). -->
+                <data android:path="/" />
+                <data android:path="/browse" />
+                <data android:pathPrefix="/browse/" />
+                <data android:pathPrefix="/agent/" />
+                <data android:path="/search" />
+                <data android:pathPrefix="/search/" />
+                <data android:path="/near" />
+                <data android:path="/map" />
+                <data android:path="/lists" />
+                <data android:path="/translate" />
+                <data android:path="/privacy" />
+                <data android:path="/overlay/connect" />
             </intent-filter>
 
             <!-- Share a banner link (or a sign-in page left open in the browser) to the app. -->

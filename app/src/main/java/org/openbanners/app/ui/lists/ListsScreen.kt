@@ -3,20 +3,30 @@ package org.openbanners.app.ui.lists
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.Bookmarks
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.ViewList
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -41,15 +51,17 @@ import org.openbanners.app.container
 import org.openbanners.app.data.BannerQuery
 import org.openbanners.app.data.BannerSort
 import org.openbanners.app.data.ListType
+import org.openbanners.app.i18n.t
+import org.openbanners.app.i18n.tk
 import org.openbanners.app.ui.AppNav
 import org.openbanners.app.ui.components.BannerListDetail
-import org.openbanners.app.ui.components.DeviceLocation
 import org.openbanners.app.ui.components.EmptyState
 import org.openbanners.app.ui.components.FeedList
 import org.openbanners.app.ui.components.PagedFeed
+import org.openbanners.app.ui.components.fullItem
 
-enum class ListTab(val label: String, val listType: ListType?) { TODO("To do", ListType.TODO), DONE("Done", ListType.DONE), HIDDEN("Hidden", ListType.HIDDEN), YOURS("Yours", null) }
-enum class StatusFilter(val label: String, val online: Boolean?) { ALL("All", null), ONLINE("Online", true), OFFLINE("Offline", false) }
+enum class ListTab(val label: String, val listType: ListType?) { TODO(tk("To do"), ListType.TODO), DONE(tk("Done"), ListType.DONE), HIDDEN(tk("Hidden"), ListType.HIDDEN), YOURS(tk("Yours"), null) }
+enum class StatusFilter(val label: String, val online: Boolean?) { ALL(tk("All"), null), ONLINE(tk("Online"), true), OFFLINE(tk("Offline"), false) }
 
 class ListsViewModel(private val c: AppContainer) : ViewModel() {
     val feed = PagedFeed(viewModelScope, c.repo)
@@ -70,6 +82,7 @@ class ListsViewModel(private val c: AppContainer) : ViewModel() {
             sort = effectiveSort,
             online = status.value.online,
             near = if (effectiveSort.needsLocation) here else null,
+            authenticate = true,
         ), refresh)
     }
 
@@ -78,7 +91,8 @@ class ListsViewModel(private val c: AppContainer) : ViewModel() {
     fun setStatus(s: StatusFilter) { status.value = s; load() }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Website Lists: To do / Done / Hidden / Yours from your Bannergress account (plus Banner Together, see the planner of rooms). */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ListsScreen(nav: AppNav) {
     val context = LocalContext.current
@@ -89,16 +103,18 @@ fun ListsScreen(nav: AppNav) {
     val tab by vm.tab.collectAsStateWithLifecycle()
     val sort by vm.sort.collectAsStateWithLifecycle()
     val status by vm.status.collectAsStateWithLifecycle()
+    val viewMode by c.settings.viewMode.collectAsStateWithLifecycle()
     var sortMenu by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
     LaunchedEffect(auth.signedIn, auth.agent) { vm.load() }
 
     if (!auth.signedIn) {
-        Scaffold(topBar = { TopAppBar(title = { Text("Lists", fontWeight = FontWeight.SemiBold) }) }) { p ->
+        Scaffold(topBar = { TopAppBar(title = { Text(t("Your lists"), fontWeight = FontWeight.SemiBold) }) }) { p ->
             Box(Modifier.fillMaxSize().padding(p)) {
                 EmptyState(
-                    "Your banner lists",
-                    "Sign in with Bannergress to see your To do, Done and Hidden banners and the banners you made. Same account and lists as on openbanners.org and bannergress.com.",
-                    Icons.Outlined.Bookmarks, "Sign in with Bannergress", { nav.signIn() },
+                    t("Sign in to see your lists"),
+                    t("To do, Done and Hidden come from your Bannergress account."),
+                    Icons.Outlined.Bookmarks, t("Sign in with Bannergress"), { nav.signIn() },
                 )
             }
         }
@@ -108,39 +124,50 @@ fun ListsScreen(nav: AppNav) {
     BannerListDetail(nav) { open, selected ->
         Scaffold(topBar = {
             Column {
-                TopAppBar(title = { Text("Lists", fontWeight = FontWeight.SemiBold) })
-                PrimaryTabRow(selectedTabIndex = tab.ordinal) {
-                    ListTab.entries.forEach { t -> Tab(selected = t == tab, onClick = { vm.select(t) }, text = { Text(t.label) }) }
+                TopAppBar(title = { Text(t("Your lists"), fontWeight = FontWeight.SemiBold) })
+                PrimaryScrollableTabRow(selectedTabIndex = tab.ordinal, edgePadding = 8.dp) {
+                    ListTab.entries.forEach { lt -> Tab(selected = lt == tab, onClick = { vm.select(lt) }, text = { Text(t(lt.label)) }) }
                 }
             }
         }) { padding ->
+            val q = query.trim().lowercase()
+            val shown = if (q.isEmpty()) feed else feed.copy(items = feed.items.filter { (it.title ?: "").lowercase().contains(q) || (it.formattedAddress ?: "").lowercase().contains(q) })
             FeedList(
-                state = feed,
+                state = shown,
                 onRefresh = { vm.load(refresh = true) },
                 onLoadMore = { vm.feed.loadMore() },
                 onOpen = open,
                 selectedId = selected,
                 here = vm.here,
-                emptyTitle = when (tab) {
-                    ListTab.TODO -> "Nothing to do yet"
-                    ListTab.DONE -> "No banners done yet"
-                    ListTab.HIDDEN -> "No hidden banners"
-                    ListTab.YOURS -> if (auth.agent == null) "No verified agent name" else "No banners by ${auth.agent}"
+                viewMode = viewMode,
+                emptyTitle = when {
+                    q.isNotEmpty() -> t("No banners on this list match your search or filter.")
+                    tab == ListTab.YOURS && auth.agent == null -> t("Link your Ingress agent first")
+                    tab == ListTab.YOURS -> t("You haven’t created any banners yet")
+                    else -> t("Nothing on this list yet.")
                 },
-                emptyBody = if (tab == ListTab.YOURS && auth.agent == null) "Bannergress hasn't linked an agent name to this account." else "Open a banner and tap To do or Done.",
+                emptyBody = if (tab == ListTab.YOURS && auth.agent == null) t("Verify your agent name on Bannergress to use this.") else null,
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 24.dp),
                 header = {
-                    item(key = "filters") {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            StatusFilter.entries.forEach { f -> FilterChip(selected = f == status, onClick = { vm.setStatus(f) }, label = { Text(f.label) }) }
+                    fullItem("search") {
+                        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text(t("Search this list")) },
+                            leadingIcon = { Icon(Icons.Outlined.Search, null) }, trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, t("Clear")) } })
+                    }
+                    fullItem("filters") {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            StatusFilter.entries.forEach { f -> FilterChip(selected = f == status, onClick = { vm.setStatus(f) }, label = { Text(t(f.label)) }) }
                             Box {
-                                AssistChip(onClick = { sortMenu = true }, label = { Text(sort.label) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Sort, null) })
+                                AssistChip(onClick = { sortMenu = true }, label = { Text(t(sort.label)) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Sort, null) })
                                 DropdownMenu(sortMenu, onDismissRequest = { sortMenu = false }) {
-                                    BannerSort.entries.filter { !it.searchOnly && !(tab == ListTab.YOURS && it.listsOnly) && !(it.needsLocation && vm.here == null) }.forEach { s ->
-                                        DropdownMenuItem(text = { Text(s.label) }, onClick = { sortMenu = false; vm.setSort(s) })
+                                    BannerSort.entries.filter { !it.searchOnly && !it.efficiency && !(tab == ListTab.YOURS && it.listsOnly) && !(it.needsLocation && vm.here == null) }.forEach { s ->
+                                        DropdownMenuItem(text = { Text(t(s.label)) }, onClick = { sortMenu = false; vm.setSort(s) },
+                                            trailingIcon = { if (s == sort) Icon(Icons.Outlined.Check, null, tint = MaterialTheme.colorScheme.primary) })
                                     }
                                 }
                             }
+                            FilterChip(selected = viewMode == "compact", onClick = { c.settings.setViewMode(if (viewMode == "compact") "visual" else "compact") },
+                                label = { Text(if (viewMode == "compact") t("List") else t("Wall")) },
+                                leadingIcon = { Icon(if (viewMode == "compact") Icons.Outlined.ViewList else Icons.Outlined.GridView, null) })
                         }
                     }
                 },

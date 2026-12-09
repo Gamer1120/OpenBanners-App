@@ -14,11 +14,13 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import org.openbanners.app.data.BannerLinks
+import org.openbanners.app.data.AppLinks
+import org.openbanners.app.i18n.t
 import org.openbanners.app.ui.AppRoot
 import org.openbanners.app.ui.theme.OpenBannersTheme
 
 class MainActivity : ComponentActivity() {
+    /** App routes from incoming links (data/AppLinks.kt). */
     private val bannerLinks = Channel<String>(Channel.BUFFERED)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -34,6 +36,11 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (savedInstanceState == null) handle(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        container.sync.onResume()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -55,14 +62,14 @@ class MainActivity : ComponentActivity() {
                 val error = auth.handleRedirect(uri)
                 if (error == null) {
                     runCatching { auth.setAgent(container.bannergress.agentName()) }
-                    Toast.makeText(this@MainActivity, "Signed in with Bannergress", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, t("Signed in with Bannergress"), Toast.LENGTH_SHORT).show()
                 } else {
                     Toast.makeText(this@MainActivity, error, Toast.LENGTH_LONG).show()
                 }
             }
             return
         }
-        BannerLinks.bannerIdFromUrl(link)?.let { id -> lifecycleScope.launch { bannerLinks.send(id) } }
-            ?: Toast.makeText(this, "That isn't a banner link.", Toast.LENGTH_SHORT).show()
+        AppLinks.route(link)?.let { route -> lifecycleScope.launch { bannerLinks.send(route) } }
+            ?: Toast.makeText(this, t("That isn't an OpenBanners link."), Toast.LENGTH_SHORT).show()
     }
 }

@@ -20,6 +20,12 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
+import org.osmdroid.tileprovider.tilesource.ITileSource
+import org.osmdroid.util.MapTileIndex
+import org.openbanners.app.data.MapLayer
+import org.openbanners.app.container
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
 
@@ -40,10 +46,28 @@ fun darkTilesFilter(): ColorMatrixColorFilter {
  * osmdroid MapView with lifecycle handling. [interceptParentScroll]: when the map sits inside a scrolling list,
  * keep touch gestures for the map.
  */
+/** Esri tiles use {z}/{y}/{x}, like the website's Streets and Satellite layers (src/mapLayers.js). */
+private class EsriTiles(name: String, service: String) : OnlineTileSourceBase(name, 0, 19, 256, "", arrayOf("https://server.arcgisonline.com/ArcGIS/rest/services/$service/MapServer/tile/")) {
+    override fun getTileURLString(index: Long): String = baseUrl + MapTileIndex.getZoom(index) + "/" + MapTileIndex.getY(index) + "/" + MapTileIndex.getX(index)
+}
+
+private val ESRI_STREETS: ITileSource = EsriTiles("EsriWorldStreetMap", "World_Street_Map")
+private val ESRI_IMAGERY: ITileSource = EsriTiles("EsriWorldImagery", "World_Imagery")
+
+fun tileSourceFor(layer: MapLayer): ITileSource = when (layer) {
+    MapLayer.STREETS -> ESRI_STREETS
+    MapLayer.SATELLITE -> ESRI_IMAGERY
+    else -> TileSourceFactory.MAPNIK
+}
+
+/** Dark tiles: the "Dark" layer, or "Automatic" in dark theme. */
+fun darkTiles(layer: MapLayer, darkTheme: Boolean) = layer == MapLayer.DARK || (layer == MapLayer.AUTO && darkTheme)
+
 @Composable
 fun OsmMap(
     modifier: Modifier = Modifier,
     dark: Boolean,
+    layer: MapLayer? = null,
     interceptParentScroll: Boolean = false,
     onCreated: (MapView) -> Unit = {},
     update: (MapView) -> Unit = {},
@@ -86,8 +110,11 @@ fun OsmMap(
         }
     }
     // clipToBounds: osmdroid draws tiles outside its own bounds (seen over the side panel on the unfolded Fold).
+    val chosen = layer ?: LocalContext.current.container.settings.mapLayer.collectAsStateWithLifecycle().value
     AndroidView(factory = { mapView }, modifier = modifier.clipToBounds(), update = { mv ->
-        mv.overlayManager.tilesOverlay.setColorFilter(if (dark) darkTilesFilter() else null)
+        val source = tileSourceFor(chosen)
+        if (mv.tileProvider.tileSource.name() != source.name()) mv.setTileSource(source)
+        mv.overlayManager.tilesOverlay.setColorFilter(if (darkTiles(chosen, dark)) darkTilesFilter() else null)
         update(mv)
         mv.invalidate()
     })

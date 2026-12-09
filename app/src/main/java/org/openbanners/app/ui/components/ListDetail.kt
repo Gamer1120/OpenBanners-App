@@ -1,5 +1,7 @@
 package org.openbanners.app.ui.components
 
+import org.openbanners.app.i18n.t
+import org.openbanners.app.i18n.tn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
@@ -50,7 +52,7 @@ fun BannerListDetail(
                     )
                 } else {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        EmptyState("Pick a banner", "Its missions, route and passphrases show here.", icon = Icons.Outlined.Flag)
+                        EmptyState(t("Pick a banner"), t("Its missions, route and passphrases show here."), icon = Icons.Outlined.Flag)
                     }
                 }
             }

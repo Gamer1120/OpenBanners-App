@@ -1,5 +1,7 @@
 package org.openbanners.app.data
 
+import org.openbanners.app.i18n.t
+import org.openbanners.app.i18n.tn
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
@@ -50,12 +52,12 @@ class AuthManager(context: Context, private val http: OkHttpClient) {
 
     /** Finishes sign-in from the redirect. Returns null on success, else a message. */
     suspend fun handleRedirect(uri: Uri): String? = withContext(Dispatchers.IO) {
-        uri.getQueryParameter("error")?.let { return@withContext "Bannergress sign-in failed: $it" }
-        val code = uri.getQueryParameter("code") ?: return@withContext "The sign-in link has no code."
+        uri.getQueryParameter("error")?.let { return@withContext t("Bannergress authentication failed.") + " ($it)" }
+        val code = uri.getQueryParameter("code") ?: return@withContext t("Bannergress authentication failed.")
         val expectedState = prefs.getString(KEY_PENDING_STATE, null)
         val verifier = prefs.getString(KEY_PENDING_VERIFIER, null)
         if (expectedState == null || verifier == null || uri.getQueryParameter("state") != expectedState) {
-            return@withContext "This sign-in link doesn't belong to the sign-in started in this app. Try again."
+            return@withContext t("This sign-in link doesn't belong to the sign-in started in this app. Try again.")
         }
         prefs.edit().remove(KEY_PENDING_STATE).remove(KEY_PENDING_VERIFIER).apply()
         val form = FormBody.Builder()
@@ -68,12 +70,12 @@ class AuthManager(context: Context, private val http: OkHttpClient) {
         try {
             http.newCall(Request.Builder().url(TOKEN_URL).post(form).build()).execute().use { response ->
                 val text = response.body?.string().orEmpty()
-                if (!response.isSuccessful) return@withContext "Bannergress didn't accept the sign-in (${response.code})."
+                if (!response.isSuccessful) return@withContext t("Bannergress authentication failed.") + " (${response.code})"
                 save(ApiJson.decodeFromString(TokenResponse.serializer(), text))
             }
             null
         } catch (e: Exception) {
-            "Couldn't reach Bannergress: ${e.message}"
+            t("Couldn't reach Bannergress.") + " ${e.message}"
         }
     }
 

@@ -1,5 +1,7 @@
 package org.openbanners.app.ui.detail
 
+import org.openbanners.app.i18n.t
+import org.openbanners.app.i18n.tn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -64,7 +66,7 @@ fun RouteScreen(bannerId: String, nav: AppNav) {
             RouteMap(detail, isDarkTheme(theme), Modifier.fillMaxSize(), onMissionClick = { picked = it })
         }
         FilledTonalIconButton(onClick = { nav.back() }, modifier = Modifier.statusBarsPadding().padding(12.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back"))
         }
         val missions = detail?.orderedMissions.orEmpty()
         AnimatedVisibility(
@@ -78,18 +80,18 @@ fun RouteScreen(bannerId: String, nav: AppNav) {
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
             ) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("Mission ${index + 1} of ${missions.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text(t("Mission {number}", "number" to index + 1) + " / ${missions.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     Text(m.title ?: "", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
-                        listOfNotNull("${m.steps.size} waypoints", m.lengthMeters?.let { Format.distance(it) },
-                            m.steps.count { it.isPassphrase }.takeIf { it > 0 }?.let { "passphrase" }).joinToString(" · "),
+                        listOfNotNull(tn("{count} waypoint", "{count} waypoints", m.steps.size), m.lengthMeters?.let { Format.distance(it) },
+                            m.steps.count { it.isPassphrase }.takeIf { it > 0 }?.let { t("Passphrase") }).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = { picked = null }) { Text("Close") }
+                        TextButton(onClick = { picked = null }) { Text(t("Close")) }
                         m.id?.let { id ->
                             TextButton(onClick = { nav.openExternal(BannerLinks.ingressMission(id)) }) {
-                                Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Open in Ingress")
+                                Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(t("Open in Ingress"))
                             }
                         }
                     }

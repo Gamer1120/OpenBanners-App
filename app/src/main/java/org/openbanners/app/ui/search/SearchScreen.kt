@@ -17,26 +17,23 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -56,29 +53,31 @@ import org.openbanners.app.container
 import org.openbanners.app.data.BannerQuery
 import org.openbanners.app.data.BannerSort
 import org.openbanners.app.data.Place
+import org.openbanners.app.i18n.t
 import org.openbanners.app.ui.AppNav
 import org.openbanners.app.ui.components.BannerListDetail
+import org.openbanners.app.ui.components.BrowseFeed
 import org.openbanners.app.ui.components.EmptyState
 import org.openbanners.app.ui.components.FeedList
-import org.openbanners.app.ui.components.PagedFeed
+import org.openbanners.app.ui.components.ListControls
+import org.openbanners.app.ui.components.fullItem
 import org.openbanners.app.ui.explore.SectionTitle
+import org.openbanners.app.ui.explore.browseSorts
 
 class SearchViewModel(private val c: AppContainer) : ViewModel() {
-    val feed = PagedFeed(viewModelScope, c.repo)
     val submitted = MutableStateFlow("")
+    val browse = BrowseFeed(viewModelScope, c, BannerSort.RELEVANCE) { submitted.value.takeIf { it.isNotEmpty() }?.let { BannerQuery(query = it) } }
     val places = MutableStateFlow<List<Place>>(emptyList())
-    val sort = MutableStateFlow(BannerSort.RELEVANCE)
-    val onlineOnly = MutableStateFlow(c.settings.onlineOnly.value)
     val recent = MutableStateFlow(c.settings.recentSearches)
     private var placesJob: Job? = null
 
     fun submit(q: String) {
         val query = q.trim()
-        if (query.isEmpty()) return
+        if (query.isEmpty() || query == submitted.value) return
         submitted.value = query
         recent.value = (listOf(query) + recent.value.filter { !it.equals(query, ignoreCase = true) }).take(8)
         c.settings.recentSearches = recent.value
-        load()
+        browse.reload()
         placesJob?.cancel()
         placesJob = viewModelScope.launch {
             places.value = emptyList()
@@ -86,30 +85,26 @@ class SearchViewModel(private val c: AppContainer) : ViewModel() {
         }
     }
 
-    fun load(refresh: Boolean = false) {
-        if (submitted.value.isEmpty()) return
-        feed.load(BannerQuery(query = submitted.value, sort = sort.value, online = if (onlineOnly.value) true else null), refresh)
-    }
-
-    fun setSort(s: BannerSort) { sort.value = s; load() }
-    fun setOnline(on: Boolean) { onlineOnly.value = on; c.settings.setOnlineOnly(on); load() }
     fun clearRecent() { recent.value = emptyList(); c.settings.recentSearches = emptyList() }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SearchScreen(nav: AppNav) {
+fun SearchScreen(nav: AppNav, initialQuery: String? = null) {
     val context = LocalContext.current
-    val vm: SearchViewModel = viewModel { SearchViewModel(context.container) }
-    val feed by vm.feed.state.collectAsStateWithLifecycle()
+    val c = context.container
+    val vm: SearchViewModel = viewModel { SearchViewModel(c) }
+    val feed by vm.browse.feed.state.collectAsStateWithLifecycle()
+    val sort by vm.browse.sort.collectAsStateWithLifecycle()
     val submitted by vm.submitted.collectAsStateWithLifecycle()
     val places by vm.places.collectAsStateWithLifecycle()
-    val sort by vm.sort.collectAsStateWithLifecycle()
-    val online by vm.onlineOnly.collectAsStateWithLifecycle()
     val recent by vm.recent.collectAsStateWithLifecycle()
-    var text by rememberSaveable { mutableStateOf(submitted) }
-    var sortMenu by remember { mutableStateOf(false) }
+    val filters by c.settings.filters.collectAsStateWithLifecycle()
+    val viewMode by c.settings.viewMode.collectAsStateWithLifecycle()
+    val auth by c.auth.state.collectAsStateWithLifecycle()
+    var text by rememberSaveable { mutableStateOf(initialQuery ?: submitted) }
     val focus = LocalFocusManager.current
+    LaunchedEffect(initialQuery) { initialQuery?.takeIf { it.isNotBlank() }?.let { vm.submit(it) } }
 
     BannerListDetail(nav) { open, selected ->
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -117,9 +112,9 @@ fun SearchScreen(nav: AppNav) {
                 value = text,
                 onValueChange = { text = it },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                placeholder = { Text("Search banners and places") },
+                placeholder = { Text(t("Search banners and places")) },
                 leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                trailingIcon = { if (text.isNotEmpty()) IconButton(onClick = { text = "" }) { Icon(Icons.Outlined.Close, "Clear") } },
+                trailingIcon = { if (text.isNotEmpty()) IconButton(onClick = { text = "" }) { Icon(Icons.Outlined.Close, t("Clear")) } },
                 singleLine = true,
                 shape = RoundedCornerShape(28.dp),
                 colors = TextFieldDefaults.colors(
@@ -134,42 +129,40 @@ fun SearchScreen(nav: AppNav) {
             if (submitted.isEmpty()) {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     if (recent.isNotEmpty()) {
-                        Row { Box(Modifier.weight(1f)) { SectionTitle("Recent searches") }; androidx.compose.material3.TextButton(onClick = { vm.clearRecent() }) { Text("Clear") } }
+                        Row { Box(Modifier.weight(1f)) { SectionTitle(t("Recent searches")) }; TextButton(onClick = { vm.clearRecent() }) { Text(t("Clear")) } }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             recent.forEach { r -> SuggestionChip(onClick = { text = r; vm.submit(r) }, label = { Text(r) }, icon = { Icon(Icons.Outlined.History, null) }) }
                         }
                     } else {
-                        EmptyState("Find a banner", "Search by title, place or words in the description. Places lead to all their banners.", Icons.Outlined.Search)
+                        EmptyState(t("Find a banner"), t("Banners, cities or regions"), Icons.Outlined.Search)
                     }
                 }
             } else {
-                if (places.isNotEmpty()) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
-                        items(places, key = { it.id }) { p ->
-                            AssistChip(onClick = { nav.openPlace(p.id) }, label = { Text(p.formattedAddress ?: p.name) }, leadingIcon = { Icon(Icons.Outlined.Place, null) })
-                        }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
-                    FilterChip(selected = online, onClick = { vm.setOnline(!online) }, label = { Text("Online only") })
-                    Box {
-                        AssistChip(onClick = { sortMenu = true }, label = { Text(sort.label) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Sort, null) })
-                        DropdownMenu(sortMenu, onDismissRequest = { sortMenu = false }) {
-                            BannerSort.entries.filter { !it.listsOnly && !it.needsLocation }.forEach { s ->
-                                DropdownMenuItem(text = { Text(s.label) }, onClick = { sortMenu = false; vm.setSort(s) })
-                            }
-                        }
-                    }
-                }
                 FeedList(
                     state = feed,
-                    onRefresh = { vm.load(refresh = true) },
-                    onLoadMore = { vm.feed.loadMore() },
+                    onRefresh = { vm.browse.reload(refresh = true) },
+                    onLoadMore = { vm.browse.feed.loadMore() },
                     onOpen = open,
                     selectedId = selected,
-                    emptyTitle = "No banners match \"$submitted\"",
-                    emptyBody = "Try fewer words, or turn off Online only.",
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                    viewMode = viewMode,
+                    emptyTitle = t("No matching banners found."),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+                    header = {
+                        if (places.isNotEmpty()) fullItem("places") {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(places, key = { it.id }) { p ->
+                                    AssistChip(onClick = { nav.openPlace(p.id) }, label = { Text(p.formattedAddress ?: p.name) }, leadingIcon = { Icon(Icons.Outlined.Place, null) })
+                                }
+                            }
+                        }
+                        fullItem("controls") {
+                            ListControls(
+                                sort = sort, sorts = browseSorts(search = true), onSort = vm.browse::setSort,
+                                filters = filters, onFilters = vm.browse::setFilters, signedIn = auth.signedIn,
+                                viewMode = viewMode, onViewMode = { c.settings.setViewMode(it) },
+                            )
+                        }
+                    },
                 )
             }
         }

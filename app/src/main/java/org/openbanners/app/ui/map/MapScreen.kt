@@ -69,6 +69,16 @@ import org.openbanners.app.ui.components.BannerCard
 import org.openbanners.app.ui.components.BannerRow
 import org.openbanners.app.ui.components.DeviceLocation
 import org.openbanners.app.ui.theme.isDarkTheme
+import org.openbanners.app.i18n.t
+import org.openbanners.app.i18n.tn
+import org.openbanners.app.data.MapFilters
+import org.openbanners.app.data.MapLayer
+import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.setValue
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
@@ -106,7 +116,7 @@ class MapViewModel(private val c: AppContainer) : ViewModel() {
             delay(450)
             loading.value = true
             try {
-                val list = c.repo.fetchArea(BannerQuery(bounds = bounds, sort = BannerSort.CLOSEST, near = lat to lng, online = if (onlineOnly.value) true else null, limit = 100))
+                val list = c.repo.fetchArea(BannerQuery(bounds = bounds, sort = BannerSort.CLOSEST, near = lat to lng, online = if (onlineOnly.value) true else null, limit = 100, authenticate = c.auth.state.value.signedIn))
                 banners.value = list
                 error.value = null
             } catch (e: Exception) {
@@ -127,6 +137,19 @@ class MapViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     fun rememberLocation(here: Pair<Double, Double>) { c.settings.lastLocation = here }
+
+    /** The selected banner's walking route (website discoveryMap/bannerRoute.js): mission-by-mission positions. */
+    val route = MutableStateFlow<Pair<String, List<List<Pair<Double, Double>>>>?>(null)
+    private var routeJob: Job? = null
+    fun loadRoute(id: String?) {
+        routeJob?.cancel()
+        if (id == null) { route.value = null; return }
+        if (route.value?.first == id) return
+        routeJob = viewModelScope.launch {
+            val d = c.repo.cachedDetail(id) ?: runCatching { c.repo.fetchDetail(id) }.getOrNull() ?: return@launch
+            route.value = id to d.orderedMissions.map { m -> m.steps.mapNotNull { s -> s.poi?.takeIf { it.hasLocation }?.let { it.latitude!! to it.longitude!! } } }.filter { it.isNotEmpty() }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -134,7 +157,14 @@ class MapViewModel(private val c: AppContainer) : ViewModel() {
 fun MapScreen(nav: AppNav) {
     val context = LocalContext.current
     val vm: MapViewModel = viewModel { MapViewModel(context.container) }
-    val banners by vm.banners.collectAsStateWithLifecycle()
+    val allBanners by vm.banners.collectAsStateWithLifecycle()
+    val mapFilters by context.container.settings.mapFilters.collectAsStateWithLifecycle()
+    val auth by context.container.auth.state.collectAsStateWithLifecycle()
+    val layer by context.container.settings.mapLayer.collectAsStateWithLifecycle()
+    val effectiveFilters = mapFilters.forSignedIn(auth.signedIn)
+    val banners = remember(allBanners, effectiveFilters) { effectiveFilters.apply(allBanners) }
+    var filterSheet by remember { mutableStateOf(false) }
+    var layerMenu by remember { mutableStateOf(false) }
     val loading by vm.loading.collectAsStateWithLifecycle()
     val tooFar by vm.tooFar.collectAsStateWithLifecycle()
     val selectedId by vm.selected.collectAsStateWithLifecycle()
@@ -147,6 +177,11 @@ fun MapScreen(nav: AppNav) {
     val wide = currentWindowAdaptiveInfo().windowSizeClass.windowWidthSizeClass == WindowWidthSizeClass.EXPANDED
     val mapRef = remember { mutableStateOf<MapView?>(null) }
     val markers = remember { FolderOverlay() }
+    val routeOverlay = remember { FolderOverlay() }
+    val route by vm.route.collectAsStateWithLifecycle()
+    LaunchedEffect(selectedId) { vm.loadRoute(selectedId) }
+    val secondary = MaterialTheme.colorScheme.secondary.toArgb()
+    val tertiaryRoute = MaterialTheme.colorScheme.tertiary.toArgb()
     val myLocation = remember { mutableStateOf<MyLocationNewOverlay?>(null) }
     val sheet = rememberBottomSheetScaffoldState()
     val listState = rememberLazyListState()
@@ -194,6 +229,7 @@ fun MapScreen(nav: AppNav) {
                     val (lat, lng, zoom) = vm.startCamera()
                     mv.controller.setZoom(zoom)
                     mv.controller.setCenter(GeoPoint(lat, lng))
+                    mv.overlays.add(routeOverlay)
                     mv.overlays.add(markers)
                     mv.addMapListener(object : MapListener {
                         override fun onScroll(event: ScrollEvent?): Boolean { report(mv, vm); return false }
@@ -206,6 +242,16 @@ fun MapScreen(nav: AppNav) {
                     }
                 },
                 update = { mv ->
+                    routeOverlay.items.clear()
+                    route?.takeIf { it.first == selectedId }?.second?.forEachIndexed { i, pts ->
+                        routeOverlay.add(org.osmdroid.views.overlay.Polyline(mv).apply {
+                            setPoints(pts.map { GeoPoint(it.first, it.second) })
+                            outlinePaint.color = if (i % 2 == 0) secondary else tertiaryRoute
+                            outlinePaint.strokeWidth = 4f * context.resources.displayMetrics.density
+                            outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
+                            setOnClickListener { _, _, _ -> false }
+                        })
+                    }
                     markers.items.clear()
                     // Selected banner drawn last (on top).
                     banners.sortedBy { it.id == selectedId }.forEach { b ->
@@ -233,19 +279,36 @@ fun MapScreen(nav: AppNav) {
                 Modifier.statusBarsPadding().padding(12.dp).align(Alignment.TopStart),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
+                val active = effectiveFilters.activeCount()
                 FilterChip(
-                    selected = online, onClick = { vm.setOnline(!online) }, label = { Text("Online only") },
+                    selected = active > 0, onClick = { filterSheet = true },
+                    label = { Text(if (active > 0) t("Filters ({count})", "count" to active) else t("Map filters")) },
+                    leadingIcon = { Icon(Icons.Outlined.FilterList, null, Modifier.size(18.dp)) },
+                    colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                )
+                FilterChip(
+                    selected = online, onClick = { vm.setOnline(!online) }, label = { Text(t("Online")) },
                     colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                 )
                 if (tooFar) Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    Text("Zoom in to see banners", Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
+                    Text(t("Zoom in to see banners"), Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
                 }
             }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().statusBarsPadding().align(Alignment.TopCenter))
-            SmallFloatingActionButton(
-                onClick = { if (DeviceLocation.granted(context)) locate() else permission.launch(DeviceLocation.permissions) },
-                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp),
-            ) { Icon(Icons.Outlined.MyLocation, "My location") }
+            Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SmallFloatingActionButton(
+                    onClick = { if (DeviceLocation.granted(context)) locate() else permission.launch(DeviceLocation.permissions) },
+                ) { Icon(Icons.Outlined.MyLocation, t("Near me")) }
+                Box {
+                    SmallFloatingActionButton(onClick = { layerMenu = true }) { Icon(Icons.Outlined.Layers, t("Map layers")) }
+                    DropdownMenu(layerMenu, onDismissRequest = { layerMenu = false }) {
+                        MapLayer.entries.forEach { l ->
+                            DropdownMenuItem(text = { Text(t(l.label)) }, onClick = { layerMenu = false; context.container.settings.setMapLayer(l) },
+                                trailingIcon = { if (l == layer) Icon(Icons.Outlined.Check, null, tint = MaterialTheme.colorScheme.primary) })
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -259,19 +322,20 @@ fun MapScreen(nav: AppNav) {
                             distanceMeters = center?.let { c -> sel.startLatitude?.let { Format.haversine(c.first, c.second, it, sel.startLongitude ?: 0.0) } })
                         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.End) {
                             Button(onClick = { nav.openBanner(sel.id) }) {
-                                Text("Open banner"); Spacer(Modifier.width(6.dp)); Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(18.dp))
+                                Text(t("Banner page")); Spacer(Modifier.width(6.dp)); Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(18.dp))
                             }
                         }
                     }
                 } else {
                     Text(
                         when {
-                            tooFar -> "Zoom in to see banners"
+                            tooFar -> t("Zoom in to see banners")
                             error != null && banners.isEmpty() -> error ?: ""
-                            loading && banners.isEmpty() -> "Looking for banners…"
-                            banners.isEmpty() -> "No banners in this area"
-                            banners.size >= 100 -> "100+ banners here, closest first"
-                            else -> "${banners.size} banners in this area"
+                            loading && banners.isEmpty() -> t("Loading banners…")
+                            banners.isEmpty() && allBanners.isNotEmpty() -> t("No nearby banners match.")
+                            banners.isEmpty() -> t("No banners in this area")
+                            allBanners.size >= 100 -> t("100+ banners here, closest first")
+                            else -> tn("{count} banner in this area", "{count} banners in this area", banners.size)
                         },
                         style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -304,7 +368,8 @@ fun MapScreen(nav: AppNav) {
             sheetContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         ) { map(Modifier.fillMaxSize()) }
     }
-    LaunchedEffect(selectedId) { if (selectedId != null && banners.none { it.id == selectedId }) vm.selected.value = null }
+    LaunchedEffect(selectedId, banners) { if (selectedId != null && banners.none { it.id == selectedId }) vm.selected.value = null }
+    if (filterSheet) MapFilterSheet(mapFilters, auth.signedIn, onDismiss = { filterSheet = false }) { context.container.settings.setMapFilters(it) }
 }
 
 private fun report(mv: MapView, vm: MapViewModel) {
@@ -314,4 +379,41 @@ private fun report(mv: MapView, vm: MapViewModel) {
         BannerQuery.Bounds(minLat = box.latSouth, maxLat = box.latNorth, minLng = box.lonWest, maxLng = box.lonEast),
         mv.mapCenter.latitude, mv.mapCenter.longitude, mv.zoomLevelDouble,
     )
+}
+
+
+/** The discovery map's filters (website mapFilters.js): missions, To do / Done (signed in) and length. */
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun MapFilterSheet(initial: MapFilters, signedIn: Boolean, onDismiss: () -> Unit, onChange: (MapFilters) -> Unit) {
+    var f by remember { mutableStateOf(initial.normalized()) }
+    fun set(n: MapFilters) { f = n.normalized(); onChange(f) }
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(t("Map filters"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                androidx.compose.material3.TextButton(onClick = { set(MapFilters(status = if (signedIn) "hideDone" else "all")) }) { Text(t("Reset")) }
+            }
+            Text(t("Missions"), style = MaterialTheme.typography.titleSmall)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MapFilters.MISSION_OPTIONS.forEach { o -> FilterChip(selected = f.missions == o.id, onClick = { set(f.copy(missions = o.id)) }, label = { Text(t(o.label)) }) }
+            }
+            if (signedIn) {
+                Text(t("Status"), style = MaterialTheme.typography.titleSmall)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MapFilters.STATUS_OPTIONS.forEach { o -> FilterChip(selected = f.status == o.id, onClick = { set(f.copy(status = o.id)) }, label = { Text(t(o.label)) }) }
+                }
+            }
+            Text(t("Distance"), style = MaterialTheme.typography.titleSmall)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MapFilters.DISTANCE_OPTIONS.forEach { o -> FilterChip(selected = f.distance == o.id, onClick = { set(f.copy(distance = o.id)) }, label = { Text(t(o.label)) }) }
+            }
+            if (f.distance == "custom") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                var min by remember { mutableStateOf(f.distMin?.toString() ?: "") }
+                var max by remember { mutableStateOf(f.distMax?.toString() ?: "") }
+                androidx.compose.material3.OutlinedTextField(min, { v -> min = v; set(f.copy(distMin = org.openbanners.app.data.BannerFilters.parseKm(v))) }, Modifier.weight(1f), label = { Text(t("Minimum distance (km)")) }, singleLine = true)
+                androidx.compose.material3.OutlinedTextField(max, { v -> max = v; set(f.copy(distMax = org.openbanners.app.data.BannerFilters.parseKm(v))) }, Modifier.weight(1f), label = { Text(t("Maximum distance (km)")) }, singleLine = true)
+            }
+        }
+    }
 }

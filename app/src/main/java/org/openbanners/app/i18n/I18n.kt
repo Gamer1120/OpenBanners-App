@@ -138,6 +138,41 @@ object I18n {
 
     fun lookup(key: String): Any? = catalog[key]
 
+    /** Translation editor: one language's bundled texts merged with its approved overrides, and the overrides alone. */
+    suspend fun editorCatalog(context: Context, http: OkHttpClient, code: String): Pair<Map<String, Any>, Map<String, Any>> = withContext(Dispatchers.IO) {
+        val bundledOnly = readAsset(context, "i18n/$code.json")
+        val overrides = runCatching {
+            val url = BannerLinks.SITE + "/_openbanners/passphrases/v1/translations/" + BannerLinks.encodeSegment(code) + "/approved"
+            http.newCall(Request.Builder().url(url).header("Accept", "application/json").build()).execute().use { r -> r.body?.string() }
+                ?.let { (ApiJson.parseToJsonElement(it).jsonObject["overrides"] as? JsonObject)?.toString() }?.let { parseCatalog(it) }
+        }.getOrNull() ?: emptyMap()
+        merge(bundledOnly, overrides) to overrides
+    }
+
+    data class EditorEntry(val key: String, val one: String?, val other: String?)
+
+    /** Every website UI text (keys.json), singular and plural, sorted like the website's buildEntries. */
+    fun editorEntries(context: Context): List<EditorEntry> {
+        val text = runCatching { context.assets.open("i18n/keys.json").bufferedReader().use { it.readText() } }.getOrNull() ?: return emptyList()
+        val o = ApiJson.parseToJsonElement(text).jsonObject
+        val singular = (o["singular"] as? kotlinx.serialization.json.JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.map { EditorEntry(it, null, null) }
+        val plural = (o["plural"] as? kotlinx.serialization.json.JsonArray).orEmpty().mapNotNull { e ->
+            val p = e as? JsonObject ?: return@mapNotNull null
+            val other = (p["other"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
+            EditorEntry(other, (p["one"] as? JsonPrimitive)?.contentOrNull, other)
+        }
+        return (singular + plural).sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.key })
+    }
+
+    /** The plural forms of a language, each with a number that uses it ("few", 3). */
+    fun pluralForms(code: String): List<Pair<String, Number?>> {
+        val rules = runCatching { android.icu.text.PluralRules.forLocale(Locale.forLanguageTag(code)) }.getOrNull() ?: return listOf("one" to 1, "other" to 2)
+        val candidates: List<Number> = (0..200).toList() + listOf(1.5, 0.5, 2.5, 1.1)
+        return rules.keywords.sortedBy { listOf("zero", "one", "two", "few", "many", "other").indexOf(it) }.map { form ->
+            form to candidates.firstOrNull { rules.select(it.toDouble()) == form }
+        }
+    }
+
     /** CLDR plural category of [count] in the current language. */
     fun pluralCategory(count: Number, code: String = language): String {
         val icu = runCatching {

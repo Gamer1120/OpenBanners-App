@@ -19,6 +19,9 @@ import org.openbanners.app.data.OpenBannersApi
 import org.openbanners.app.data.db.AppDatabase
 import org.osmdroid.config.Configuration
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
 
 /** Tiny manual DI container. */
 class AppContainer(context: Context) {
@@ -36,6 +39,57 @@ class AppContainer(context: Context) {
     val db = AppDatabase.create(context)
     val repo = BannerRepository(db.cache(), bannergress)
     val places = org.openbanners.app.data.PlaceStore(context.filesDir.resolve("places"), bannergress)
+    val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+    val sync = org.openbanners.app.data.SettingsSync(context, openBanners, { auth.state.value.signedIn }, appScope)
+
+    init {
+        registerSyncedSettings(context)
+        settings.onSyncedChange = { sync.changed(it) }
+        appScope.launch {
+            var was = auth.state.value.signedIn
+            if (was) sync.schedule(1000)
+            auth.state.collect { s ->
+                if (s.signedIn && !was) sync.schedule(0)
+                if (!s.signedIn && was) sync.onSignedOut()
+                was = s.signedIn
+            }
+        }
+        appScope.launch { org.openbanners.app.i18n.I18n.refreshOverrides(http) }
+    }
+
+    /** The website's synced settings (src/settingsSync.js SETTING_ADAPTERS), in the same JSON formats. */
+    private fun registerSyncedSettings(context: Context) {
+        val i18nPrefs = context.getSharedPreferences("i18n", Context.MODE_PRIVATE)
+        val planner = context.getSharedPreferences("planner", Context.MODE_PRIVATE)
+        fun adapter(read: () -> JsonElement?, write: (JsonElement?) -> Unit) = object : org.openbanners.app.data.SyncedSetting {
+            override fun read() = read()
+            override fun write(value: JsonElement?) = write(value)
+        }
+        sync.register("language", adapter({ i18nPrefs.getString("choice", null)?.let { JsonPrimitive(it) } }) { v ->
+            val code = (v as? JsonPrimitive)?.content ?: org.openbanners.app.i18n.I18n.AUTO
+            org.openbanners.app.i18n.I18n.setChoice(code)
+            appScope.launch { org.openbanners.app.i18n.I18n.refreshOverrides(http) }
+        })
+        sync.register("mapFilters", adapter({ settings.mapFiltersJson() }) { v -> settings.setMapFilters(org.openbanners.app.data.MapFilters.fromJson(v), fromSync = true) })
+        sync.register("mapRowFolded", adapter({ settings.mapRowFolded.value?.let { JsonPrimitive(it) } }) { v -> settings.setMapRowFolded((v as? JsonPrimitive)?.content?.toBooleanStrictOrNull(), fromSync = true) })
+        sync.register("viewMode", adapter({ settings.viewModeRaw()?.let { JsonPrimitive(it) } }) { v -> settings.setViewMode((v as? JsonPrimitive)?.content ?: "visual", fromSync = true) })
+        sync.register("city", adapter({ settings.cityJson() }) { v ->
+            settings.setCity((v as? kotlinx.serialization.json.JsonObject)?.let { runCatching { org.openbanners.app.data.ApiJson.decodeFromJsonElement(org.openbanners.app.data.Place.serializer(), it) }.getOrNull() }, fromSync = true)
+        })
+        sync.register("introDismissed", adapter({ if (settings.introDismissed.value) JsonPrimitive(true) else null }) { v -> if ((v as? JsonPrimitive)?.content == "true") settings.dismissIntro(fromSync = true) })
+        // Mission Day planner's recent plans: SharedPreferences "planner"/"recentPlans", the website's JSON format.
+        sync.register("recentPlans", adapter({ planner.getString("recentPlans", null)?.let { runCatching { org.openbanners.app.data.ApiJson.parseToJsonElement(it) }.getOrNull() } }) { v ->
+            planner.edit().apply { if (v == null) remove("recentPlans") else putString("recentPlans", org.openbanners.app.data.SettingsMerge.joinRecentPlans(v, null).toString()) }.apply()
+        })
+    }
+
+    /** Language picked in the app (also tells settings sync). */
+    fun setLanguage(code: String) {
+        if (org.openbanners.app.i18n.I18n.setChoice(code)) {
+            sync.changed("language")
+            appScope.launch { org.openbanners.app.i18n.I18n.refreshOverrides(http) }
+        }
+    }
 }
 
 class OpenBannersApp : Application(), SingletonImageLoader.Factory {

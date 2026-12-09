@@ -47,13 +47,15 @@ import org.openbanners.app.ui.lists.ListsScreen
 import org.openbanners.app.ui.map.MapScreen
 import org.openbanners.app.ui.profile.ProfileScreen
 import org.openbanners.app.ui.search.SearchScreen
+import org.openbanners.app.i18n.t
+import org.openbanners.app.i18n.tk
 
 enum class Tab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector) {
-    EXPLORE("explore", "Explore", Icons.Outlined.Explore, Icons.Filled.Explore),
-    MAP("map", "Map", Icons.Outlined.Map, Icons.Filled.Map),
-    SEARCH("search", "Search", Icons.Outlined.Search, Icons.Filled.Search),
-    LISTS("lists", "Lists", Icons.Outlined.Bookmarks, Icons.Filled.Bookmarks),
-    PROFILE("profile", "You", Icons.Outlined.AccountCircle, Icons.Filled.AccountCircle),
+    EXPLORE("explore", tk("Banners"), Icons.Outlined.Explore, Icons.Filled.Explore),
+    MAP("map", tk("Map"), Icons.Outlined.Map, Icons.Filled.Map),
+    SEARCH("search", tk("Search"), Icons.Outlined.Search, Icons.Filled.Search),
+    LISTS("lists", tk("Lists"), Icons.Outlined.Bookmarks, Icons.Filled.Bookmarks),
+    PROFILE("profile", tk("You"), Icons.Outlined.AccountCircle, Icons.Filled.AccountCircle),
 }
 
 /** Navigation actions the screens use. */
@@ -61,6 +63,11 @@ class AppNav(private val controller: NavHostController, private val context: Con
     fun openBanner(id: String) = controller.navigate("banner/" + Uri.encode(id))
     fun openPlace(id: String) = controller.navigate("place/" + Uri.encode(id))
     fun openRoute(id: String) = controller.navigate("route/" + Uri.encode(id))
+    fun openAgent(name: String) = controller.navigate("agent/" + Uri.encode(name))
+    /** An app route; one the app doesn't have (yet) opens the same path on openbanners.org. */
+    fun open(route: String) {
+        try { controller.navigate(route) } catch (e: IllegalArgumentException) { openCustomTab(Uri.parse("https://openbanners.org/" + route)) }
+    }
     fun openTab(tab: Tab) = controller.navigate(tab.route) {
         popUpTo(controller.graph.findStartDestination().id) { saveState = true }
         launchSingleTop = true
@@ -85,7 +92,7 @@ class AppNav(private val controller: NavHostController, private val context: Con
         try {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: ActivityNotFoundException) {
-            if (fallback != null) openExternal(fallback) else Toast.makeText(context, "No app can open this link.", Toast.LENGTH_SHORT).show()
+            if (fallback != null) openExternal(fallback) else Toast.makeText(context, t("No app can open this link."), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -104,11 +111,20 @@ fun AppRoot(deepLinks: Flow<String>) {
     val route = entry?.destination?.route
 
     LaunchedEffect(deepLinks) {
-        deepLinks.collect { id -> nav.openBanner(id) }
+        // App routes from openbanners.org links (data/AppLinks.kt); tabs switch, everything else opens on top.
+        deepLinks.collect { target ->
+            val tab = Tab.entries.firstOrNull { it.route == target }
+            if (tab != null) nav.openTab(tab) else runCatching { controller.navigate(target) }
+        }
     }
 
     val currentTab = Tab.entries.firstOrNull { it.route == route }
-        ?: if (route?.startsWith("place") == true) Tab.EXPLORE else null
+        ?: when {
+            route?.startsWith("place") == true || route?.startsWith("agent") == true -> Tab.EXPLORE
+            route?.startsWith("search") == true -> Tab.SEARCH
+            route in setOf("settings", "translate", "privacy") || route?.startsWith("overlay-connect") == true -> Tab.PROFILE
+            else -> null
+        }
 
     NavigationSuiteScaffold(
         navigationSuiteItems = {
@@ -118,7 +134,7 @@ fun AppRoot(deepLinks: Flow<String>) {
                     selected = selected,
                     onClick = { nav.openTab(tab) },
                     icon = { Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null) },
-                    label = { Text(tab.label) },
+                    label = { Text(t(tab.label)) },
                 )
             }
         },
@@ -134,12 +150,24 @@ fun AppRoot(deepLinks: Flow<String>) {
             composable(Tab.EXPLORE.route) { ExploreScreen(nav) }
             composable(Tab.MAP.route) { MapScreen(nav) }
             composable(Tab.SEARCH.route) { SearchScreen(nav) }
+            composable("search?q={q}", arguments = listOf(navArgument("q") { type = NavType.StringType; nullable = true })) { e -> SearchScreen(nav, initialQuery = e.arguments?.getString("q")) }
             composable(Tab.LISTS.route) { ListsScreen(nav) }
             composable(Tab.PROFILE.route) { ProfileScreen(nav) }
-            composable("banner/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
+            composable("banner/{id}?markDone={markDone}", arguments = listOf(navArgument("id") { type = NavType.StringType }, navArgument("markDone") { type = NavType.StringType; nullable = true })) { e ->
                 val id = e.arguments?.getString("id").orEmpty()
-                BannerDetailScreen(bannerId = id, nav = nav, showBack = true, onBack = { nav.back() })
+                BannerDetailScreen(bannerId = id, nav = nav, showBack = true, onBack = { nav.back() }, markDone = e.arguments?.getString("markDone") == "1")
             }
+            composable("agent/{name}", arguments = listOf(navArgument("name") { type = NavType.StringType })) { e ->
+                org.openbanners.app.ui.explore.AgentScreen(agent = e.arguments?.getString("name").orEmpty(), nav = nav)
+            }
+            composable("settings") { org.openbanners.app.ui.profile.SettingsScreen(nav) }
+            composable("translate") { org.openbanners.app.ui.profile.TranslationEditorScreen(nav) }
+            composable("privacy") { org.openbanners.app.ui.profile.PrivacyScreen(nav) }
+            composable("overlay-connect?action={action}&challenge={challenge}&state={state}", arguments = listOf(
+                navArgument("action") { type = NavType.StringType; nullable = true },
+                navArgument("challenge") { type = NavType.StringType; nullable = true },
+                navArgument("state") { type = NavType.StringType; nullable = true },
+            )) { e -> org.openbanners.app.ui.profile.OverlayConnectScreen(nav, e.arguments?.getString("action"), e.arguments?.getString("challenge"), e.arguments?.getString("state")) }
             composable("route/{id}", arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
                 org.openbanners.app.ui.detail.RouteScreen(bannerId = e.arguments?.getString("id").orEmpty(), nav = nav)
             }

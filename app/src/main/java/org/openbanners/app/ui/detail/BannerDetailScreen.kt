@@ -110,13 +110,20 @@ import org.openbanners.app.ui.AppNav
 import org.openbanners.app.ui.components.BannerPicture
 import org.openbanners.app.ui.components.EmptyState
 import org.openbanners.app.ui.theme.isDarkTheme
+import org.openbanners.app.data.BannerFacts
+import org.openbanners.app.data.Step
+import org.openbanners.app.i18n.t
+import org.openbanners.app.i18n.tn
+import androidx.compose.material.icons.outlined.ZoomOutMap
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.LinearProgressIndicator
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack: () -> Unit) {
+fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack: () -> Unit, markDone: Boolean = false) {
     val context = LocalContext.current
     val c = context.container
-    val vm: BannerDetailViewModel = viewModel(key = "banner:$bannerId") { BannerDetailViewModel(c, bannerId) }
+    val vm: BannerDetailViewModel = viewModel(key = "banner:$bannerId") { BannerDetailViewModel(c, bannerId, markDone) }
     val s by vm.state.collectAsStateWithLifecycle()
     val auth by c.auth.state.collectAsStateWithLifecycle()
     val theme by c.settings.theme.collectAsStateWithLifecycle()
@@ -125,7 +132,9 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
     val listState = rememberLazyListState()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val expanded = remember { mutableStateOf(setOf<Int>()) }
+    var openAdding by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    var art by remember { mutableStateOf(false) }
     val overlayInstalled = remember {
         runCatching { context.packageManager.getPackageInfo("org.openbanners.overlay", 0); true }.getOrDefault(false)
     }
@@ -136,6 +145,17 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
     val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 1 } }
     val title = s.summary?.title ?: s.detail?.title ?: ""
 
+    // "No, enter them one by one": open every mission with a waypoint still without an answer.
+    val showOpen: () -> Unit = {
+        s.detail?.let { d ->
+            val open = BannerFacts.slots(d.orderedMissions, s.passphrases).filter { !it.live && !it.pending }.map { it.missionIndex }.toSet()
+            expanded.value = expanded.value + open
+            openAdding = true
+            val firstOffset = missionItemOffset(s, auth.signedIn)
+            open.minOrNull()?.let { scope.launch { listState.animateScrollToItem(firstOffset + it) } }
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -145,16 +165,18 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                     }
                 },
                 navigationIcon = {
-                    if (showBack) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                    if (showBack) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) }
                 },
                 actions = {
-                    IconButton(onClick = { nav.share(title, BannerLinks.bannerPage(bannerId)) }) { Icon(Icons.Outlined.Share, "Share") }
+                    IconButton(onClick = { nav.share(title, BannerLinks.bannerPage(bannerId)) }) { Icon(Icons.Outlined.Share, t("Share")) }
                     Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "More") }
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, t("More options")) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text("Open on openbanners.org") }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
+                            if (s.detail != null) DropdownMenuItem(text = { Text(t("Enlarge banner artwork")) }, leadingIcon = { Icon(Icons.Outlined.ZoomOutMap, null) },
+                                onClick = { menu = false; art = true })
+                            DropdownMenuItem(text = { Text(t("Open on openbanners.org")) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
                                 onClick = { menu = false; nav.openCustomTab(android.net.Uri.parse(BannerLinks.bannerPage(bannerId))) })
-                            DropdownMenuItem(text = { Text("View on Bannergress") }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
+                            DropdownMenuItem(text = { Text(t("Open Bannergress banner page")) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
                                 onClick = { menu = false; nav.openCustomTab(android.net.Uri.parse(BannerLinks.bannergressPage(bannerId))) })
                         }
                     }
@@ -172,8 +194,8 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 when {
                     s.loading -> CircularProgressIndicator()
-                    s.notFound -> EmptyState("Banner not found", "The link may be mistyped, or the banner was removed from Bannergress.", Icons.Outlined.ErrorOutline)
-                    else -> EmptyState("Couldn't load this banner", s.error, action = "Retry", onAction = { vm.refresh() })
+                    s.notFound -> EmptyState(t("Banner not found"), t("The link may be mistyped, or the banner was removed from Bannergress."), Icons.Outlined.ErrorOutline)
+                    else -> EmptyState(t("Couldn't load this banner."), s.error, action = t("Retry"), onAction = { vm.refresh() })
                 }
             }
             return@Scaffold
@@ -182,9 +204,27 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
             LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 32.dp), modifier = Modifier.fillMaxSize()) {
                 item(key = "hero") {
                     Column(Modifier.padding(horizontal = 16.dp)) {
-                        summary?.let { BannerPicture(it) }
+                        summary?.let {
+                            Box(Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = detail != null) { art = true }) {
+                                BannerPicture(it)
+                                if (detail != null) Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f), modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp)) {
+                                    Icon(Icons.Outlined.ZoomOutMap, t("Enlarge banner artwork"), Modifier.padding(6.dp).size(18.dp))
+                                }
+                            }
+                        }
                         Spacer(Modifier.height(14.dp))
                         Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                        detail?.let { d ->
+                            val authors = BannerFacts.authors(d.orderedMissions)
+                            if (authors.isNotEmpty()) FlowRow(verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 2.dp)) {
+                                Icon(Icons.Outlined.Person, null, Modifier.size(16.dp).align(Alignment.CenterVertically), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                authors.forEach { a ->
+                                    val color = when (a.faction.lowercase()) { "enlightened" -> androidx.compose.ui.graphics.Color(0xFF2EBD59); "resistance" -> androidx.compose.ui.graphics.Color(0xFF2D8EF5); else -> MaterialTheme.colorScheme.primary }
+                                    Text(a.name, style = MaterialTheme.typography.bodyMedium, color = color, fontWeight = FontWeight.Medium,
+                                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { nav.openAgent(a.name) }.padding(horizontal = 2.dp, vertical = 2.dp))
+                                }
+                            }
+                        }
                         val address = summary?.formattedAddress
                         if (address != null) {
                             Row(
@@ -198,21 +238,22 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                         }
                     }
                 }
+                if (s.markDone != MarkDone.IDLE) item(key = "markDone") { MarkDoneCard(s.markDone, vm, nav, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
                 item(key = "stats") { StatsGrid(s, Modifier.padding(16.dp)) }
                 item(key = "warnings") { Warnings(s, Modifier.padding(horizontal = 16.dp)) }
                 item(key = "actions") {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (auth.signedIn) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                ListChip("To do", Icons.Outlined.BookmarkAdd, s.listType == ListType.TODO, s.listBusy) { vm.setList(ListType.TODO) }
-                                ListChip("Done", Icons.Outlined.CheckCircle, s.listType == ListType.DONE, s.listBusy) { vm.setList(ListType.DONE) }
-                                ListChip("Hide", Icons.Outlined.VisibilityOff, s.listType == ListType.HIDDEN, s.listBusy) { vm.setList(ListType.HIDDEN) }
+                                ListChip(t("To do"), Icons.Outlined.BookmarkAdd, s.listType == ListType.TODO, s.listBusy) { vm.setList(ListType.TODO) }
+                                ListChip(t("Done"), Icons.Outlined.CheckCircle, s.listType == ListType.DONE, s.listBusy) { vm.setList(ListType.DONE) }
+                                ListChip(t("Hide"), Icons.Outlined.VisibilityOff, s.listType == ListType.HIDDEN, s.listBusy) { vm.setList(ListType.HIDDEN) }
                             }
                         } else {
                             Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Sign in with Bannergress to keep To do and Done lists.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                                    TextButton(onClick = { nav.signIn() }) { Text("Sign in") }
+                                    Text(t("Sign in with Bannergress to keep To do and Done lists."), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                    TextButton(onClick = { nav.signIn() }) { Text(t("Sign in")) }
                                 }
                             }
                         }
@@ -221,12 +262,12 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                             val lng = summary?.startLongitude
                             if (lat != null && lng != null) {
                                 FilledTonalButton(onClick = { nav.openExternal(BannerLinks.walkingDirections(lat, lng)) }) {
-                                    Icon(Icons.Outlined.Directions, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Directions to start")
+                                    Icon(Icons.Outlined.Directions, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(t("Navigate"))
                                 }
                             }
                             if (overlayInstalled) {
                                 OutlinedButton(onClick = { nav.openExternal(BannerLinks.overlayStart(bannerId)) }) {
-                                    Icon(Icons.Outlined.Layers, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Start with Overlay")
+                                    Icon(Icons.Outlined.Layers, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(t("Start with Overlay"))
                                 }
                             }
                         }
@@ -246,7 +287,7 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                                 ) {
                                     Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Outlined.Map, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
-                                        Text("Open route map", style = MaterialTheme.typography.labelLarge)
+                                        Text(t("Route map"), style = MaterialTheme.typography.labelLarge)
                                     }
                                 }
                             }
@@ -260,10 +301,12 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                     item(key = "note") { NoteCard(s.note, s.noteSaving, onSave = vm::saveNote, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
                 }
                 if (detail != null) {
-                    val ppCount = detail.orderedMissions.sumOf { m -> m.steps.count { it.isPassphrase } }
-                    if (ppCount > 0) item(key = "pp") { PassphraseSummary(ppCount, s.passphrases, s.passphraseError, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+                    if (BannerFacts.hasAnyPassphraseStep(detail.orderedMissions)) item(key = "pp") {
+                        PassphrasePanel(detail, s.passphrases, s.passphraseError, s.passphraseBusy, auth.signedIn, vm, onSignIn = { nav.signIn() }, onShowOpen = showOpen,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    }
                     item(key = "missionsHeader") {
-                        Text("Missions", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp))
+                        Text(t("Missions"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp))
                     }
                     itemsIndexed(detail.orderedMissions, key = { i, m -> "m$i" + (m.id ?: "") }) { index, mission ->
                         MissionCard(
@@ -271,13 +314,16 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                             mission = mission,
                             expanded = index in expanded.value,
                             onToggle = { expanded.value = if (index in expanded.value) expanded.value - index else expanded.value + index },
-                            passphrases = s.passphrases,
-                            signedIn = auth.signedIn,
                             nav = nav,
-                            onVote = vm::vote,
-                            onSuggest = { step, text -> mission.id?.let { vm.suggest(it, step, text) } },
+                            overlayLink = if (overlayInstalled) BannerLinks.overlayMission(bannerId, index + 1) else null,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
-                        )
+                        ) { stepIndex, step ->
+                            if (step.isPassphrase && mission.id != null) WaypointAnswer(
+                                missionId = mission.id, missionIndex = index, stepIndex = stepIndex, deleted = BannerFacts.isDeletedPassphraseStep(step),
+                                listing = s.passphrases, signedIn = auth.signedIn, busy = s.passphraseBusy, filledIds = s.filledIds, vm = vm, detail = detail,
+                                onSignIn = { nav.signIn() }, startOpen = openAdding,
+                            )
+                        }
                     }
                 } else if (s.loading) {
                     item(key = "loadingMissions") { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
@@ -285,16 +331,45 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
             }
         }
     }
+    if (art && s.detail != null) ArtViewer(s.detail!!) { art = false }
+    if (s.donePrompt && s.detail != null) DonePrompt(s.detail!!, s.passphrases, s.filledIds, s.passphraseBusy, vm, onOneByOne = showOpen)
 }
 
-/** LazyColumn index of the first mission card (for "tap a marker -> show that mission"). */
+/** LazyColumn index of the first mission card. */
 private fun missionItemOffset(s: DetailState, signedIn: Boolean): Int {
     val d = s.detail ?: return 0
     var n = 5 // hero, stats, warnings, actions, map
+    if (s.markDone != MarkDone.IDLE) n++
     if (!d.description.isNullOrBlank()) n++
     if (signedIn) n++
-    if (d.orderedMissions.any { m -> m.steps.any { it.isPassphrase } }) n++
+    if (BannerFacts.hasAnyPassphraseStep(d.orderedMissions)) n++
     return n + 1 // missions header
+}
+
+@Composable
+private fun MarkDoneCard(state: MarkDone, vm: BannerDetailViewModel, nav: AppNav, modifier: Modifier) {
+    Surface(shape = RoundedCornerShape(16.dp), color = if (state == MarkDone.ERROR) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer, modifier = modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            Text(
+                when (state) {
+                    MarkDone.WORKING -> t("Marking this banner as done…")
+                    MarkDone.NEEDS_AUTH -> t("Sign in with Bannergress to mark this banner as done.")
+                    MarkDone.DONE -> t("Marked as done.")
+                    MarkDone.ERROR -> t("Couldn't mark this banner as done.")
+                    MarkDone.IDLE -> ""
+                }, style = MaterialTheme.typography.bodyMedium,
+            )
+            if (state == MarkDone.WORKING) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                when (state) {
+                    MarkDone.NEEDS_AUTH -> { TextButton(onClick = { nav.signIn() }) { Text(t("Sign in")) }; TextButton(onClick = { vm.cancelMarkDone() }) { Text(t("Cancel")) } }
+                    MarkDone.ERROR -> { TextButton(onClick = { vm.retryMarkDone() }) { Text(t("Retry")) }; TextButton(onClick = { vm.cancelMarkDone() }) { Text(t("Cancel")) } }
+                    MarkDone.DONE -> TextButton(onClick = { vm.cancelMarkDone() }) { Text(t("Close")) }
+                    else -> Unit
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -304,7 +379,7 @@ private fun ListChip(label: String, icon: ImageVector, selected: Boolean, busy: 
         onClick = onClick,
         enabled = !busy,
         label = { Text(label) },
-        leadingIcon = { Icon(if (selected && label == "To do") Icons.Outlined.BookmarkAdded else icon, null, Modifier.size(FilterChipDefaults.IconSize)) },
+        leadingIcon = { Icon(if (selected && icon == Icons.Outlined.BookmarkAdd) Icons.Outlined.BookmarkAdded else icon, null, Modifier.size(FilterChipDefaults.IconSize)) },
     )
 }
 
@@ -315,27 +390,38 @@ private fun StatsGrid(s: DetailState, modifier: Modifier) {
     val sum = s.summary ?: return
     val missions = d?.orderedMissions.orEmpty()
     val stats = buildList {
-        add("Missions" to sum.numberOfMissions.toString())
-        add("Distance" to Format.distance(sum.lengthMeters))
-        Format.missionsPerKm(sum.numberOfMissions, sum.lengthMeters)?.let { add("Per km" to it) }
+        add(t("Missions") to sum.numberOfMissions.toString())
+        add(t("Distance") to Format.distance(sum.lengthMeters))
+        Format.missionsPerKm(sum.numberOfMissions, sum.lengthMeters)?.let { add(t("Missions / km") to it) }
         if (d != null) {
-            val total = missions.mapNotNull { it.averageDurationMilliseconds?.takeIf { ms -> ms > 0 } }
-            if (total.size == missions.size && total.isNotEmpty()) Format.duration(total.sum())?.let { add("Est. time" to it) }
-            val types = missions.mapNotNull { it.type }.distinct()
-            add("Order" to if (types.size > 1) "Mixed" else Format.missionOrder(types.firstOrNull() ?: d.type))
-            add("Waypoints" to missions.sumOf { it.steps.size }.toString())
-            add("Unique portals" to missions.flatMap { m -> m.steps.mapNotNull { it.poi?.id } }.distinct().size.toString())
+            add(t("Est. time") to (BannerFacts.totalDurationMs(missions, sum.numberOfMissions)?.let { Format.duration(it) } ?: "?"))
+            BannerFacts.startToFinishMeters(missions)?.let { add(t("Start to finish") to Format.distanceAway(it)) }
+            val types = BannerFacts.missionTypes(missions)
+            add(t("Order") to if (types.size > 1) t("Mixed") else Format.missionOrder(types.firstOrNull()?.first ?: d.type))
+            add(t("Waypoints") to missions.sumOf { it.steps.size }.toString())
+            val (portals, hidden) = BannerFacts.uniquePortals(missions)
+            add(t("Unique portals") to (portals.toString() + if (hidden) "+" else ""))
+            BannerFacts.lastChecked(missions, sum.numberOfMissions)?.let { add(t("Last checked") to BannerFacts.longDate(it)) }
         }
-        if (sum.numberOfDisabledMissions > 0) add("Offline" to sum.numberOfDisabledMissions.toString())
+        if (sum.numberOfDisabledMissions > 0) add(t("Offline") to sum.numberOfDisabledMissions.toString())
     }
-    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 4) {
-        stats.forEach { (label, value) ->
-            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.weight(1f).widthIn(min = 76.dp)) {
-                Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                    Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Column(modifier) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 4) {
+            stats.forEach { (label, value) ->
+                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.weight(1f).widthIn(min = 76.dp)) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
+        }
+        if (d != null) {
+            val actions = BannerFacts.actionCounts(missions)
+            if (actions.isNotEmpty()) Text(
+                actions.joinToString(" · ") { (k, n) -> "$n× " + Format.objective(if (k == "hidden") "hidden" else k) },
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
+            )
         }
     }
 }
@@ -344,25 +430,29 @@ private fun StatsGrid(s: DetailState, modifier: Modifier) {
 private fun Warnings(s: DetailState, modifier: Modifier) {
     val sum = s.summary ?: return
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (s.fromCache && s.detail != null && s.refreshing.not() && s.loading.not() && s.message == null) Unit
-        if (sum.numberOfDisabledMissions > 0) Notice(Icons.Outlined.WarningAmber, "${sum.numberOfDisabledMissions} missions are offline",
-            "The banner can't be fully completed until these missions are back.")
-        sum.warning?.takeIf { it.isNotBlank() }?.let { Notice(Icons.Outlined.WarningAmber, "Bannergress warning", it) }
-        sum.plannedOfflineDate?.let { Notice(Icons.Outlined.Event, "Goes offline on ${it.take(10)}", "The author has planned to take this banner down.") }
-        if (sum.eventStartDate != null) Notice(Icons.Outlined.Event, "Event banner", "This banner was made for an event (${sum.eventStartDate.take(10)}${sum.eventEndDate?.let { " – " + it.take(10) } ?: ""}).")
-        if (sum.numberOfSubmittedMissions > 0) Notice(Icons.Outlined.Event, "Not live yet", "Submitted, but not live in Ingress yet.")
+        if (sum.numberOfDisabledMissions > 0) Notice(Icons.Outlined.WarningAmber, tn("{count} mission is offline", "{count} missions are offline", sum.numberOfDisabledMissions),
+            t("The banner can't be fully completed until these missions are back."))
+        sum.warning?.takeIf { it.isNotBlank() }?.let { Notice(Icons.Outlined.WarningAmber, t("Bannergress warning"), it) }
+        sum.plannedOfflineDate?.let { date ->
+            val tone = BannerFacts.plannedOfflineTone(date)
+            Notice(Icons.Outlined.Event, t("Goes offline on {date}", "date" to BannerFacts.longDate(date)), if (tone == "bad") t("This date has passed.") else t("The author has planned to take this banner down."), error = tone == "bad")
+        }
+        if (sum.eventStartDate != null) Notice(Icons.Outlined.Event, t("Event banner"), BannerFacts.formatEvent(sum.eventStartDate, sum.eventEndDate))
+        if (sum.numberOfSubmittedMissions > 0) Notice(Icons.Outlined.Event, t("Not live yet"), t("Submitted, but not live in Ingress yet."))
     }
 }
 
 @Composable
-private fun Notice(icon: ImageVector, title: String, body: String) {
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.fillMaxWidth()) {
+private fun Notice(icon: ImageVector, title: String, body: String, error: Boolean = false) {
+    val bg = if (error) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.tertiaryContainer
+    val fg = if (error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onTertiaryContainer
+    Surface(shape = RoundedCornerShape(16.dp), color = bg, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(12.dp)) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
+            Icon(icon, null, tint = fg)
             Spacer(Modifier.width(10.dp))
             Column {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
-                Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                Text(title, style = MaterialTheme.typography.titleSmall, color = fg)
+                Text(body, style = MaterialTheme.typography.bodySmall, color = fg)
             }
         }
     }
@@ -372,10 +462,11 @@ private fun Notice(icon: ImageVector, title: String, body: String) {
 private fun About(text: String, modifier: Modifier) {
     var open by rememberSaveable { mutableStateOf(false) }
     Column(modifier.animateContentSize()) {
-        Text("About", style = MaterialTheme.typography.titleMedium)
+        Text(t("Banner description"), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(4.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium, maxLines = if (open) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis)
-        if (text.length > 180 || text.count { it == '\n' } > 3) TextButton(onClick = { open = !open }, contentPadding = PaddingValues(0.dp)) { Text(if (open) "Show less" else "Read more") }
+        val long = text.length > 280 || org.openbanners.app.ui.components.SimpleMarkdown.parse(text).size > 2
+        org.openbanners.app.ui.components.MarkdownText(if (open || text.length <= 280) text else text.take(280).substringBeforeLast(' ') + " …", maxBlocks = if (open) Int.MAX_VALUE else 2)
+        if (long) TextButton(onClick = { open = !open }, contentPadding = PaddingValues(0.dp)) { Text(if (open) t("Show less") else t("Read more")) }
     }
 }
 
@@ -386,44 +477,24 @@ private fun NoteCard(note: String?, saving: Boolean, onSave: (String) -> Unit, m
     Card(modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.padding(14.dp).animateContentSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Your note", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                if (!editing) IconButton(onClick = { editing = true }) { Icon(Icons.Outlined.Edit, "Edit note") }
+                Column(Modifier.weight(1f)) {
+                    Text(t("My notes"), style = MaterialTheme.typography.titleSmall)
+                    Text(t("Only you can see these."), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (!editing) IconButton(onClick = { editing = true }) { Icon(Icons.Outlined.Edit, t("Edit")) }
             }
             if (editing) {
-                OutlinedTextField(value = text, onValueChange = { if (it.length <= 10000) text = it }, modifier = Modifier.fillMaxWidth(), minLines = 3, placeholder = { Text("Only you can see this") })
+                OutlinedTextField(value = text, onValueChange = { if (it.length <= 10000) text = it }, modifier = Modifier.fillMaxWidth(), minLines = 3, placeholder = { Text(t("Add a private note")) })
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { editing = false; text = note.orEmpty() }) { Text("Cancel") }
-                    Button(onClick = { onSave(text); editing = false }, enabled = !saving) { Text("Save") }
+                    TextButton(onClick = { editing = false; text = note.orEmpty() }) { Text(t("Cancel")) }
+                    Button(onClick = { onSave(text); editing = false }, enabled = !saving) { Text(if (saving) t("Saving…") else t("Save")) }
                 }
             } else {
                 Text(
-                    when { note == null -> "Loading…"; note.isBlank() -> "No note yet. Only you can see your notes."; else -> note },
+                    when { note == null -> t("Loading…"); note.isBlank() -> t("Add a private note"); else -> note },
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (note.isNullOrBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PassphraseSummary(count: Int, listing: PassphraseListing?, error: String?, modifier: Modifier) {
-    val known = listing?.answers?.filter { it.isLive && it.answer != null }?.map { it.missionId to it.stepIndex }?.distinct()?.size ?: 0
-    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = modifier.fillMaxWidth()) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.Key, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-            Spacer(Modifier.width(10.dp))
-            Column {
-                Text(if (count == 1) "1 passphrase" else "$count passphrases", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                Text(
-                    when {
-                        listing?.isBlocked == true -> "The author asked not to publish passphrases for this banner."
-                        error != null -> error
-                        listing == null -> "Loading answers…"
-                        known == 0 -> "No answers known yet. Look around on site."
-                        else -> "$known of $count known. Open a mission to see them."
-                    },
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.clickable { editing = true },
                 )
             }
         }
@@ -436,12 +507,10 @@ private fun MissionCard(
     mission: Mission,
     expanded: Boolean,
     onToggle: () -> Unit,
-    passphrases: PassphraseListing?,
-    signedIn: Boolean,
     nav: AppNav,
-    onVote: (Long, String?) -> Unit,
-    onSuggest: (Int, String) -> Unit,
+    overlayLink: String?,
     modifier: Modifier,
+    stepExtra: @Composable (Int, Step) -> Unit,
 ) {
     val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
     val ppSteps = mission.steps.count { it.isPassphrase }
@@ -454,17 +523,17 @@ private fun MissionCard(
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(mission.title ?: "Mission ${index + 1}", style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(mission.title ?: t("Mission {number}", "number" to index + 1), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val bits = buildList {
-                    add("${mission.steps.size} waypoints")
+                    add(tn("{count} waypoint", "{count} waypoints", mission.steps.size))
                     mission.lengthMeters?.let { add(Format.distance(it)) }
-                    if (mission.type == "anyOrder") add("any order")
-                    if (ppSteps > 0) add(if (ppSteps == 1) "passphrase" else "$ppSteps passphrases")
-                    if (mission.isOffline) add("offline")
+                    if (mission.type == "anyOrder") add(t("Any order"))
+                    if (ppSteps > 0) add(if (ppSteps == 1) t("Passphrase") else t("Passphrases") + " ($ppSteps)")
+                    if (mission.isOffline) add(t("Offline"))
                 }
                 Text(bits.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Icon(Icons.Outlined.ExpandMore, if (expanded) "Collapse" else "Expand", Modifier.rotate(rotation))
+            Icon(Icons.Outlined.ExpandMore, if (expanded) t("Collapse") else t("Expand"), Modifier.rotate(rotation))
         }
         AnimatedVisibility(expanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
@@ -479,91 +548,29 @@ private fun MissionCard(
                     ) {
                         Text("${stepIndex + 1}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(26.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(poi?.title ?: "Hidden waypoint", style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(poi?.title ?: t("Hidden waypoint"), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                textDecoration = if (poi?.type == "unavailable") androidx.compose.ui.text.style.TextDecoration.LineThrough else null)
                             Text(
-                                Format.objective(step.objective) + if (poi?.type == "unavailable") " · no longer in Ingress" else "",
+                                Format.objective(step.objective) + if (poi?.type == "unavailable") " " + t("(no longer in Ingress)") else "",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (step.isPassphrase) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        if (poi?.hasLocation == true) Icon(Icons.Outlined.Place, "Open in maps", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (poi?.hasLocation == true) Icon(Icons.Outlined.Place, t("Open in maps app"), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (step.isPassphrase) {
-                        PassphraseStep(
-                            answers = passphrases?.answersFor(mission.id, stepIndex).orEmpty(),
-                            blocked = passphrases?.isBlocked == true,
-                            signedIn = signedIn,
-                            onVote = onVote,
-                            onSuggest = { text -> onSuggest(stepIndex, text) },
-                            onSignIn = { nav.signIn() },
-                        )
-                    }
+                    stepExtra(stepIndex, step)
                 }
                 mission.id?.let { id ->
-                    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End) {
+                    FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End) {
+                        overlayLink?.let { link ->
+                            TextButton(onClick = { nav.openExternal(link) }) {
+                                Icon(Icons.Outlined.Layers, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(t("Start with Overlay from here"))
+                            }
+                        }
                         TextButton(onClick = { nav.openExternal(BannerLinks.ingressMission(id)) }) {
-                            Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Open in Ingress")
+                            Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(t("Open in Ingress"))
                         }
                     }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PassphraseStep(
-    answers: List<PassphraseAnswer>,
-    blocked: Boolean,
-    signedIn: Boolean,
-    onVote: (Long, String?) -> Unit,
-    onSuggest: (String) -> Unit,
-    onSignIn: () -> Unit,
-) {
-    var suggesting by remember { mutableStateOf(false) }
-    var text by remember { mutableStateOf("") }
-    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().padding(start = 26.dp, bottom = 6.dp)) {
-        Column(Modifier.padding(10.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (blocked) {
-                Text("The author asked not to publish passphrases.", style = MaterialTheme.typography.bodySmall)
-                return@Column
-            }
-            val visible = answers.filter { it.answer != null }
-            if (visible.isEmpty()) Text("No answer known yet", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            visible.forEach { a ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(a.answer!!, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        val meta = buildList {
-                            add(when { a.source == "author" -> "From the author"; a.kind == "number" -> "Mission number"; else -> "Suggested" })
-                            if (!a.isLive) add("in review")
-                            if (a.confirms > 0) add("${a.confirms} confirmed")
-                            if (a.wrongs > 0) add("${a.wrongs} say it's wrong")
-                        }
-                        Text(meta.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if (signedIn && a.isLive && !a.mine) {
-                        IconToggleButton(checked = a.myVote == "confirm", onCheckedChange = { onVote(a.id, if (it) "confirm" else null) }) {
-                            Icon(Icons.Outlined.ThumbUp, "It's right", tint = if (a.myVote == "confirm") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        IconToggleButton(checked = a.myVote == "wrong", onCheckedChange = { onVote(a.id, if (it) "wrong" else null); if (it) suggesting = true }) {
-                            Icon(Icons.Outlined.ThumbDown, "It's wrong", tint = if (a.myVote == "wrong") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
-            if (signedIn) {
-                if (suggesting) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(value = text, onValueChange = { text = it.take(200) }, singleLine = true, placeholder = { Text(if (visible.isEmpty()) "The answer" else "The right answer") }, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { if (text.isNotBlank()) { onSuggest(text.trim()); text = ""; suggesting = false } }) { Text("Save") }
-                    }
-                } else {
-                    TextButton(onClick = { suggesting = true }, contentPadding = PaddingValues(horizontal = 0.dp)) { Text(if (visible.isEmpty()) "Add answer" else "Suggest a different answer") }
-                }
-            } else if (visible.isEmpty()) {
-                TextButton(onClick = onSignIn, contentPadding = PaddingValues(horizontal = 0.dp)) {
-                    Icon(Icons.Outlined.Login, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Sign in to add the answer")
                 }
             }
         }

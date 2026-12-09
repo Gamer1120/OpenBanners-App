@@ -5,13 +5,27 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.openbanners.app.AppContainer
+import org.openbanners.app.data.AnswerInput
 import org.openbanners.app.data.ApiException
 import org.openbanners.app.data.BannerDetail
+import org.openbanners.app.data.BannerFacts
 import org.openbanners.app.data.BannerSummary
 import org.openbanners.app.data.ListType
+import org.openbanners.app.data.PassphraseBodies
 import org.openbanners.app.data.PassphraseListing
+import org.openbanners.app.data.authorAction
+import org.openbanners.app.data.saveUserSettings
+import org.openbanners.app.data.submitAnswers
+import org.openbanners.app.data.userSettings
+import org.openbanners.app.data.withdrawAnswers
+import org.openbanners.app.i18n.t
+
+/** /banner/{id}?markDone=1 (the Overlay's "Close and mark as done"): idle | working | needs-auth | done | error. */
+enum class MarkDone { IDLE, WORKING, NEEDS_AUTH, DONE, ERROR }
 
 data class DetailState(
     val summary: BannerSummary? = null,
@@ -25,13 +39,18 @@ data class DetailState(
     val listBusy: Boolean = false,
     val passphrases: PassphraseListing? = null,
     val passphraseError: String? = null,
+    val passphraseBusy: Boolean = false,
+    /** Ids just filled in as mission numbers (Undo). */
+    val filledIds: List<Long>? = null,
     val note: String? = null,
     val noteSaving: Boolean = false,
     val message: String? = null,
+    val donePrompt: Boolean = false,
+    val markDone: MarkDone = MarkDone.IDLE,
 )
 
-class BannerDetailViewModel(private val c: AppContainer, private val id: String) : ViewModel() {
-    private val _state = MutableStateFlow(DetailState())
+class BannerDetailViewModel(private val c: AppContainer, private val id: String, markDoneLink: Boolean = false) : ViewModel() {
+    private val _state = MutableStateFlow(DetailState(markDone = if (markDoneLink) MarkDone.WORKING else MarkDone.IDLE))
     val state: StateFlow<DetailState> = _state
 
     init {
@@ -42,6 +61,13 @@ class BannerDetailViewModel(private val c: AppContainer, private val id: String)
             load(refresh = false)
         }
         viewModelScope.launch { c.repo.listTypeOf(id).collectLatest { lt -> _state.value = _state.value.copy(listType = lt) } }
+        viewModelScope.launch {
+            // A sign-in finishes a pending "mark as done", and reloads answers/notes with the account.
+            c.auth.state.map { it.signedIn }.distinctUntilChanged().collect { signedIn ->
+                if (_state.value.markDone == MarkDone.WORKING || _state.value.markDone == MarkDone.NEEDS_AUTH) runMarkDone()
+                if (signedIn) _state.value.detail?.let { loadExtras(it, force = true) }
+            }
+        }
     }
 
     fun refresh() = viewModelScope.launch { load(refresh = true) }
@@ -57,16 +83,16 @@ class BannerDetailViewModel(private val c: AppContainer, private val id: String)
             _state.value = _state.value.copy(
                 loading = false, refreshing = false,
                 notFound = (e as? ApiException)?.status == 404,
-                error = if (_state.value.detail == null) (e.message ?: "Couldn't load this banner.") else null,
-                message = if (_state.value.detail != null) "Offline: showing the saved copy." else null,
+                error = if (_state.value.detail == null) (e.message ?: t("Couldn't load this banner.")) else null,
+                message = if (_state.value.detail != null) t("Offline: showing the saved copy.") else null,
             )
             _state.value.detail?.let { loadExtras(it) }
         }
     }
 
-    private suspend fun loadExtras(detail: BannerDetail) {
+    private suspend fun loadExtras(detail: BannerDetail, force: Boolean = false) {
         val signedIn = c.auth.state.value.signedIn
-        if (detail.orderedMissions.any { m -> m.steps.any { it.isPassphrase } }) {
+        if (BannerFacts.hasAnyPassphraseStep(detail.orderedMissions)) {
             try {
                 _state.value = _state.value.copy(passphrases = c.openBanners.passphrases(id), passphraseError = null)
             } catch (e: Exception) {
@@ -74,10 +100,28 @@ class BannerDetailViewModel(private val c: AppContainer, private val id: String)
                 _state.value = _state.value.copy(passphraseError = e.message)
             }
         }
-        if (signedIn && _state.value.note == null) {
+        if (signedIn && (_state.value.note == null || force)) {
             runCatching { c.openBanners.note(id) }.onSuccess { _state.value = _state.value.copy(note = it.note?.text ?: "") }
         }
     }
+
+    private fun runMarkDone() {
+        if (!c.auth.state.value.signedIn) { _state.value = _state.value.copy(markDone = MarkDone.NEEDS_AUTH); return }
+        _state.value = _state.value.copy(markDone = MarkDone.WORKING)
+        viewModelScope.launch {
+            try {
+                if (_state.value.listType != ListType.DONE) c.repo.setListType(id, ListType.DONE)
+                _state.value = _state.value.copy(markDone = MarkDone.DONE, message = t("Marked as done."))
+                maybeAskAfterDone()
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _state.value = _state.value.copy(markDone = MarkDone.ERROR)
+            }
+        }
+    }
+
+    fun retryMarkDone() = runMarkDone()
+    fun cancelMarkDone() { _state.value = _state.value.copy(markDone = MarkDone.IDLE) }
 
     fun setList(target: ListType) {
         val current = _state.value.listType
@@ -87,15 +131,35 @@ class BannerDetailViewModel(private val c: AppContainer, private val id: String)
             try {
                 c.repo.setListType(id, next)
                 _state.value = _state.value.copy(listBusy = false, message = when (next) {
-                    ListType.TODO -> "Added to To do"
-                    ListType.DONE -> "Marked as done"
-                    ListType.HIDDEN -> "Hidden from lists"
-                    ListType.NONE -> "Removed from your lists"
+                    ListType.TODO -> t("Added to To do")
+                    ListType.DONE -> t("Marked as done.")
+                    ListType.HIDDEN -> t("Hidden from lists")
+                    ListType.NONE -> t("Removed from your lists")
                 })
+                if (next == ListType.DONE) maybeAskAfterDone()
             } catch (e: Exception) {
-                _state.value = _state.value.copy(listBusy = false, message = e.message ?: "Couldn't change the list.")
+                _state.value = _state.value.copy(listBusy = false, message = e.message ?: t("Couldn't change the list."))
             }
         }
+    }
+
+    /** PassphraseDonePrompt: right after Done, while answers are missing, ask whether they were the mission numbers. */
+    private suspend fun maybeAskAfterDone() {
+        val s = _state.value
+        val d = s.detail ?: return
+        val pass = s.passphrases ?: return
+        if (pass.isBlocked || pass.viewer?.isAuthor == true) return
+        val missing = BannerFacts.slots(d.orderedMissions, pass).any { !it.live && !it.pending }
+        if (!missing) return
+        val ask = runCatching { c.openBanners.userSettings().askAfterDone }.getOrDefault(true)
+        if (ask) _state.value = _state.value.copy(donePrompt = true)
+    }
+
+    fun closeDonePrompt() { _state.value = _state.value.copy(donePrompt = false) }
+
+    fun neverAskAfterDone() {
+        _state.value = _state.value.copy(donePrompt = false)
+        viewModelScope.launch { runCatching { c.openBanners.saveUserSettings(askAfterDone = false) } }
     }
 
     fun vote(answerId: Long, vote: String?) = viewModelScope.launch {
@@ -106,22 +170,65 @@ class BannerDetailViewModel(private val c: AppContainer, private val id: String)
         }
     }
 
-    fun suggest(missionId: String, stepIndex: Int, text: String) = viewModelScope.launch {
+    /** One typed answer; the mission number is sent as kind "number" (live after a moderator's look). */
+    fun suggest(missionId: String, missionIndex: Int, stepIndex: Int, text: String, onDone: (isNumber: Boolean) -> Unit = {}) = viewModelScope.launch {
+        val isNumber = text.trim() == (missionIndex + 1).toString()
         try {
-            c.openBanners.submitAnswer(id, missionId, stepIndex, text)
-            _state.value = _state.value.copy(passphrases = c.openBanners.passphrases(id), message = "Thanks! Your answer is in review.")
+            val (listing, _) = c.openBanners.submitAnswers(id, listOf(AnswerInput(missionId, stepIndex, if (isNumber) "number" else "text", if (isNumber) null else text.trim())))
+            val author = listing.viewer?.isAuthor == true
+            _state.value = _state.value.copy(passphrases = listing, message = if (isNumber) null else if (author) t("Thanks! Your answer is visible now.") else t("Thanks! Your answer is in review."))
+            onDone(isNumber)
         } catch (e: Exception) {
             _state.value = _state.value.copy(message = e.message)
         }
     }
 
+    /** "Yes, use the mission numbers" for the given waypoints. */
+    fun fillMissionNumbers(slots: List<BannerFacts.Slot>, fromPrompt: Boolean = false) = viewModelScope.launch {
+        if (slots.isEmpty()) return@launch
+        _state.value = _state.value.copy(passphraseBusy = true)
+        try {
+            val (listing, ids) = c.openBanners.submitAnswers(id, slots.map { AnswerInput(it.missionId, it.stepIndex, "number") })
+            _state.value = _state.value.copy(passphrases = listing, passphraseBusy = false, filledIds = ids, donePrompt = if (fromPrompt) true else _state.value.donePrompt)
+        } catch (e: Exception) {
+            _state.value = _state.value.copy(passphraseBusy = false, message = e.message)
+        }
+    }
+
+    /** Take back your own answers (Undo / Take back). */
+    fun takeBack(ids: List<Long>) = viewModelScope.launch {
+        if (ids.isEmpty()) return@launch
+        _state.value = _state.value.copy(passphraseBusy = true)
+        try {
+            _state.value = _state.value.copy(passphrases = c.openBanners.withdrawAnswers(id, ids), passphraseBusy = false, filledIds = null)
+        } catch (e: Exception) {
+            _state.value = _state.value.copy(passphraseBusy = false, message = e.message)
+        }
+    }
+
+    fun clearFilled() { _state.value = _state.value.copy(filledIds = null) }
+
+    /** Author tools: publish/delete one answer, don't publish (banner/all), allow again. */
+    fun author(body: String) = viewModelScope.launch {
+        try {
+            _state.value = _state.value.copy(passphrases = c.openBanners.authorAction(id, body))
+        } catch (e: Exception) {
+            _state.value = _state.value.copy(message = e.message)
+        }
+    }
+
+    fun approve(answerId: Long) = author(PassphraseBodies.approve(answerId))
+    fun deleteAnswer(answerId: Long) = author(PassphraseBodies.delete(answerId))
+    fun objectTo(scope: String) = author(PassphraseBodies.objectTo(scope))
+    fun unblock(scope: String) = author(PassphraseBodies.unblock(scope))
+
     fun saveNote(text: String) = viewModelScope.launch {
         _state.value = _state.value.copy(noteSaving = true)
         try {
             val saved = c.openBanners.saveNote(id, text)
-            _state.value = _state.value.copy(note = saved.note?.text ?: text, noteSaving = false, message = "Note saved")
+            _state.value = _state.value.copy(note = saved.note?.text ?: text, noteSaving = false, message = t("Note saved"))
         } catch (e: Exception) {
-            _state.value = _state.value.copy(noteSaving = false, message = e.message ?: "Couldn't save the note.")
+            _state.value = _state.value.copy(noteSaving = false, message = e.message ?: t("Couldn't save the note."))
         }
     }
 

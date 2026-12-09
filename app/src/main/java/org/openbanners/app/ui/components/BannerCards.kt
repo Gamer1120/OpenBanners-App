@@ -1,5 +1,7 @@
 package org.openbanners.app.ui.components
 
+import org.openbanners.app.i18n.t
+import org.openbanners.app.i18n.tn
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +26,7 @@ import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.BookmarkAdded
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -31,6 +34,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,9 +81,9 @@ fun BannerPicture(banner: BannerSummary, modifier: Modifier = Modifier, maxRowsS
 @Composable
 fun ListTypeBadge(listType: String?, modifier: Modifier = Modifier) {
     val (icon, label) = when (ListType.fromApi(listType)) {
-        ListType.TODO -> Icons.Outlined.BookmarkAdded to "To do"
-        ListType.DONE -> Icons.Outlined.CheckCircle to "Done"
-        ListType.HIDDEN -> Icons.Outlined.VisibilityOff to "Hidden"
+        ListType.TODO -> Icons.Outlined.BookmarkAdded to t("To do")
+        ListType.DONE -> Icons.Outlined.CheckCircle to t("Done")
+        ListType.HIDDEN -> Icons.Outlined.VisibilityOff to t("Hidden")
         else -> return
     }
     Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = modifier) {
@@ -135,10 +140,10 @@ fun BannerCard(
             }
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                StatLine(Icons.Outlined.Flag, "${banner.numberOfMissions} missions")
+                StatLine(Icons.Outlined.Flag, tn("{count} mission", "{count} missions", banner.numberOfMissions))
                 StatLine(Icons.Outlined.Route, Format.distance(banner.lengthMeters))
-                distanceMeters?.let { StatLine(Icons.Outlined.Place, Format.distanceAway(it) + " away") }
-                if (banner.numberOfDisabledMissions > 0) StatLine(Icons.Outlined.WarningAmber, "${banner.numberOfDisabledMissions} offline")
+                distanceMeters?.let { StatLine(Icons.Outlined.Place, t("{distance} away", "distance" to Format.distanceAway(it))) }
+                if (banner.numberOfDisabledMissions > 0) StatLine(Icons.Outlined.WarningAmber, t("{count} offline", "count" to banner.numberOfDisabledMissions))
             }
         }
     }
@@ -146,7 +151,7 @@ fun BannerCard(
 
 /** Compact row (map sheet, lists on small heights). */
 @Composable
-fun BannerRow(banner: BannerSummary, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, distanceMeters: Double? = null) {
+fun BannerRow(banner: BannerSummary, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, distanceMeters: Double? = null, onListType: ((ListType) -> Unit)? = null) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
@@ -167,6 +172,22 @@ fun BannerRow(banner: BannerSummary, onClick: () -> Unit, modifier: Modifier = M
                 }
             }
             ListTypeBadge(banner.listType)
+            if (onListType != null) RowListActions(ListType.fromApi(banner.listType), onListType)
+        }
+    }
+}
+
+/** To do / Done / Hide on a compact row (website BannergressListActions): same call as the banner page. */
+@Composable
+private fun RowListActions(current: ListType?, onListType: (ListType) -> Unit) {
+    var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.foundation.layout.Box {
+        androidx.compose.material3.IconButton(onClick = { open = true }) { Icon(androidx.compose.material.icons.Icons.Outlined.MoreVert, t("List banners")) }
+        androidx.compose.material3.DropdownMenu(open, onDismissRequest = { open = false }) {
+            listOf(ListType.TODO to t("To do"), ListType.DONE to t("Done"), ListType.HIDDEN to t("Hide")).forEach { (lt, label) ->
+                androidx.compose.material3.DropdownMenuItem(text = { Text(label) }, onClick = { open = false; onListType(if (current == lt) ListType.NONE else lt) },
+                    trailingIcon = { if (current == lt) Icon(Icons.Outlined.CheckCircle, null, tint = MaterialTheme.colorScheme.primary) })
+            }
         }
     }
 }

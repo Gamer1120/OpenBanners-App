@@ -1,6 +1,7 @@
 package org.openbanners.app.data
 
 import java.net.URI
+import org.openbanners.app.i18n.t
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -37,7 +38,11 @@ object BannerLinks {
     fun walkingDirections(lat: Double, lng: Double) =
         "https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=walking"
 
-    fun overlayStart(id: String) = "openbanners-overlay://banner/" + encodeSegment(id) + "?start=1"
+    /** Same link as the website's buildOverlayStartLink: origin is where "Close and mark as done" comes back to (/banner/<id>?markDone=1). */
+    /** "Start with Overlay from here" (Overlay v49+): openbanners-overlay://mission/{bannerId}/{n}?start=1&origin=… */
+    fun overlayMission(id: String, missionNumber: Int) = "openbanners-overlay://mission/" + encodeSegment(id) + "/" + missionNumber + "?start=1&origin=" + enc(SITE)
+
+    fun overlayStart(id: String) = "openbanners-overlay://banner/" + encodeSegment(id) + "?start=1&origin=" + enc(SITE)
 
     /**
      * Banner id from an openbanners.org or bannergress.com banner link:
@@ -73,7 +78,7 @@ object Format {
     fun duration(millis: Long?): String? {
         if (millis == null || millis <= 0) return null
         val minutes = (millis / 60000.0).roundToInt().coerceAtLeast(1)
-        return if (minutes < 60) "$minutes min" else "${minutes / 60}h ${minutes % 60}m"
+        return if (minutes < 60) "$minutes min" else "${minutes / 60} h ${minutes % 60} min"
     }
 
     fun missionsPerKm(missions: Int, meters: Long?): String? {
@@ -90,22 +95,22 @@ object Format {
     }
 
     fun objective(objective: String?): String = when (objective) {
-        "hack" -> "Hack"
-        "captureOrUpgrade" -> "Capture or upgrade"
-        "createLink" -> "Create link"
-        "createField" -> "Create field"
-        "installMod" -> "Install mod"
-        "takePhoto" -> "Take photo"
-        "viewWaypoint" -> "View waypoint"
-        "enterPassphrase" -> "Enter passphrase"
-        null -> "Visit"
+        "hack" -> t("Hack")
+        "captureOrUpgrade" -> t("Capture or upgrade")
+        "createLink" -> t("Create link")
+        "createField" -> t("Create field")
+        "installMod" -> t("Install mod")
+        "takePhoto" -> t("Take photo")
+        "viewWaypoint" -> t("View waypoint")
+        "enterPassphrase" -> t("Enter passphrase")
+        "hidden", null -> t("Hidden")
         else -> objective
     }
 
     fun missionOrder(type: String?): String = when (type) {
-        "sequential" -> "In order"
-        "anyOrder" -> "Any order"
-        "hidden" -> "Hidden"
+        "sequential" -> t("In sequence")
+        "anyOrder" -> t("Any order")
+        "hidden" -> t("Hidden")
         null -> "–"
         else -> type
     }
