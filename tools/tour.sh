@@ -37,6 +37,24 @@ phone() {
   $ADB shell am start -a android.intent.action.VIEW -d "https://openbanners.org/banner/amsterdam-1600s-3e92"; sleep 9; $E shot phone-deeplink; log deeplink
 }
 
+detail2() {
+  $ADB shell am force-stop org.openbanners.app
+  $ADB shell am start -a android.intent.action.VIEW -d "https://openbanners.org/banner/amsterdam-1600s-3e92"; sleep 9
+  swipe 540 1700 540 700 500; sleep 2
+  $E tap_text "Open route map"; sleep 10; $E shot phone-route; log route
+  $E tap_text "1"; sleep 2; $E shot phone-route-mission; log routemission
+  $ADB shell input keyevent 4; sleep 3
+  swipe 540 1900 540 300 500; sleep 1; swipe 540 1900 540 300 500; sleep 2
+  $E tap_text "~waypoints"; sleep 3; $E shot phone-mission-expanded; log expanded
+}
+
+signin() {
+  $ADB shell am force-stop org.openbanners.app; $ADB shell am start -n org.openbanners.app/.MainActivity; sleep 6
+  tap 978 2236; sleep 3; $E shot phone-you; log you
+  $E tap_text "Sign in with Bannergress"; sleep 12; $E shot phone-signin-customtab; log signin
+  $ADB shell input keyevent 4; sleep 2
+}
+
 fold() {
   $ADB shell wm size 1968x2184; $ADB shell wm density 356; sleep 3
   $ADB shell am force-stop org.openbanners.app; $ADB shell am start -n org.openbanners.app/.MainActivity; sleep 8

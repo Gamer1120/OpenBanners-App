@@ -240,6 +240,7 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                                 RouteMap(detail, dark, Modifier.fillMaxSize(), interactive = false)
                                 Box(Modifier.fillMaxSize().clickable { nav.openRoute(bannerId) })
                                 Surface(
+                                    onClick = { nav.openRoute(bannerId) },
                                     shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                     modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
                                 ) {
