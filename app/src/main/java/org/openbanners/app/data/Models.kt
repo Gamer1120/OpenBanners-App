@@ -1,0 +1,202 @@
+package org.openbanners.app.data
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+
+/** One banner as /bnrs lists it (no missions). */
+@Serializable
+data class BannerSummary(
+    val id: String,
+    val title: String? = null,
+    val formattedAddress: String? = null,
+    val lengthMeters: Long? = null,
+    val numberOfMissions: Int = 0,
+    val numberOfDisabledMissions: Int = 0,
+    val numberOfSubmittedMissions: Int = 0,
+    val picture: String? = null,
+    val startLatitude: Double? = null,
+    val startLongitude: Double? = null,
+    val startPlaceId: String? = null,
+    val width: Int? = null,
+    val listType: String? = null,
+    val type: String? = null,
+    val warning: String? = null,
+    val plannedOfflineDate: String? = null,
+    val eventStartDate: String? = null,
+    val eventEndDate: String? = null,
+)
+
+/** /bnrs/<id>: the banner with its missions (keyed "0", "1", … in banner order). */
+@Serializable
+data class BannerDetail(
+    val id: String,
+    val title: String? = null,
+    val description: String? = null,
+    val formattedAddress: String? = null,
+    val lengthMeters: Long? = null,
+    val numberOfMissions: Int = 0,
+    val numberOfDisabledMissions: Int = 0,
+    val numberOfSubmittedMissions: Int = 0,
+    val picture: String? = null,
+    val startLatitude: Double? = null,
+    val startLongitude: Double? = null,
+    val startPlaceId: String? = null,
+    val width: Int? = null,
+    val type: String? = null,
+    val owner: Boolean = false,
+    val listType: String? = null,
+    val warning: String? = null,
+    val plannedOfflineDate: String? = null,
+    val eventStartDate: String? = null,
+    val eventEndDate: String? = null,
+    val missions: Map<String, Mission> = emptyMap(),
+) {
+    /** Missions in banner order (the map keys are their positions). */
+    val orderedMissions: List<Mission>
+        get() = missions.entries.sortedBy { it.key.toIntOrNull() ?: Int.MAX_VALUE }.map { it.value }
+
+    fun toSummary() = BannerSummary(
+        id = id, title = title, formattedAddress = formattedAddress, lengthMeters = lengthMeters,
+        numberOfMissions = numberOfMissions, numberOfDisabledMissions = numberOfDisabledMissions,
+        numberOfSubmittedMissions = numberOfSubmittedMissions, picture = picture, startLatitude = startLatitude,
+        startLongitude = startLongitude, startPlaceId = startPlaceId, width = width, listType = listType, type = type,
+        warning = warning, plannedOfflineDate = plannedOfflineDate, eventStartDate = eventStartDate, eventEndDate = eventEndDate,
+    )
+}
+
+@Serializable
+data class Mission(
+    val id: String? = null,
+    val title: String? = null,
+    val description: String? = null,
+    val picture: String? = null,
+    val type: String? = null,
+    val status: String? = null,
+    val lengthMeters: Long? = null,
+    val averageDurationMilliseconds: Long? = null,
+    val latestUpdateStatus: String? = null,
+    val steps: List<Step> = emptyList(),
+) {
+    val isOffline: Boolean get() = status != null && status != "published"
+}
+
+@Serializable
+data class Step(
+    val objective: String? = null,
+    val poi: Poi? = null,
+) {
+    val isPassphrase: Boolean get() = objective == "enterPassphrase"
+}
+
+@Serializable
+data class Poi(
+    val id: String? = null,
+    val title: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val picture: String? = null,
+    val type: String? = null,
+) {
+    val hasLocation: Boolean get() = latitude != null && longitude != null && type != "unavailable"
+}
+
+@Serializable
+data class Place(
+    val id: String,
+    val longName: String? = null,
+    val shortName: String? = null,
+    val formattedAddress: String? = null,
+    val numberOfBanners: Int = 0,
+    val type: String? = null,
+    val boundaryMinLatitude: Double? = null,
+    val boundaryMaxLatitude: Double? = null,
+    val boundaryMinLongitude: Double? = null,
+    val boundaryMaxLongitude: Double? = null,
+) {
+    val name: String get() = longName ?: shortName ?: formattedAddress ?: id
+}
+
+@Serializable
+data class BannergressUser(val agent: Agent? = null) {
+    @Serializable
+    data class Agent(val name: String? = null)
+}
+
+@Serializable
+data class TokenResponse(
+    val access_token: String,
+    val refresh_token: String? = null,
+    val expires_in: Long? = null,
+    val refresh_expires_in: Long? = null,
+    val id_token: String? = null,
+)
+
+/** Answer list of the OpenBanners passphrase service (/_openbanners/passphrases/v1/banners/<id>). */
+@Serializable
+data class PassphraseListing(
+    val bannerId: String? = null,
+    val blocked: JsonElement? = null,
+    val pendingDays: Int = 30,
+    val viewer: Viewer? = null,
+    val answers: List<PassphraseAnswer> = emptyList(),
+) {
+    @Serializable
+    data class Viewer(val agent: String? = null, val isAuthor: Boolean = false)
+
+    val isBlocked: Boolean get() = blocked != null && blocked.toString() != "null"
+
+    fun answersFor(missionId: String?, stepIndex: Int): List<PassphraseAnswer> =
+        answers.filter { it.missionId == missionId && it.stepIndex == stepIndex }
+}
+
+@Serializable
+data class PassphraseAnswer(
+    val id: Long,
+    val missionId: String? = null,
+    val missionIndex: Int = 0,
+    val stepIndex: Int = 0,
+    val poiId: String? = null,
+    val kind: String? = null,
+    val source: String? = null,
+    val status: String? = null,
+    val answer: String? = null,
+    val submittedAt: String? = null,
+    val visibleAt: String? = null,
+    val confirms: Int = 0,
+    val wrongs: Int = 0,
+    val myVote: String? = null,
+    val mine: Boolean = false,
+    val reviewed: Boolean = false,
+    val withdrawable: Boolean = false,
+) {
+    val isLive: Boolean get() = status == "live"
+}
+
+@Serializable
+data class NoteResponse(val note: Note? = null) {
+    @Serializable
+    data class Note(val text: String = "", val updatedAt: String? = null)
+}
+
+/** Bannergress list types, same names the API uses. */
+enum class ListType(val api: String) {
+    TODO("todo"), DONE("done"), HIDDEN("blacklist"), NONE("none");
+
+    companion object {
+        fun fromApi(value: String?): ListType? = when (value) {
+            "todo" -> TODO
+            "done" -> DONE
+            "blacklist", "hide" -> HIDDEN
+            "none" -> NONE
+            else -> null
+        }
+    }
+}
+
+val ApiJson = Json {
+    ignoreUnknownKeys = true
+    coerceInputValues = true
+    explicitNulls = false
+    isLenient = true
+}
