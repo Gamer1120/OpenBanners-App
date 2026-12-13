@@ -1,6 +1,8 @@
-• Banner pages with Overview, Missions and Map tabs, like openbanners.org
-• Route maps in the mission colours, with clustered starts, waypoints and Navigate for every portal
-• Map with To do / Done colours, filter chips and walking times
-• All countries, place lists and missions per km on banner cards
+• Home: your country, province and city, then banners near you as you scroll
+• Banner pages with Overview, Missions and Map tabs
+• Route maps in mission colours, with Navigate per portal
+• Map with To do / Done colours and a Filters button within reach
+• Search as you type; list search covers the whole list
 • Start with Overlay on every banner page
-• Fixes: dark status bar in dark mode, a freeze on very large banners
+• Clear offline messages; Sign out asks first
+• Fixes: blank map after going back, status bar icons in dark mode
