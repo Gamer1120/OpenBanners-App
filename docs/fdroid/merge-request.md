@@ -82,7 +82,7 @@ dependency-info block is disabled for APKs.
 * [x] An AuthorName must be added. It doesn't need to be the real name.
 * [ ] External repos are added as git submodules instead of srclibs. You can update git submodules without opening an MR in this repo and the submodule is covered by our scanner. _Not applicable: no external repos, submodules or srclibs._
 * [x] Enable [Reproducible Builds](https://f-droid.org/docs/Reproducible_Builds). We'll use your signature for improved security/reliability, also allowing users to switch between different channels. Do note that if you don't enable reproducible build then the apk will be signed with our key so you can't enable it later. If you can't enable this, please add the reasons here.
-* [ ] Setup abi split if the APK is large and the splitted ones can be much smaller. _Not yet: it's one universal APK (23.7 MB), the same as the GitHub release. About 20 MB of that is libwebrtc for the four ABIs (about 5 MB each), so per-ABI APKs would be around 8-9 MB. If you'd like the split, I can add it upstream (with per-ABI versionCodes and per-ABI release APKs so the build stays reproducible)._
+* [ ] Setup abi split if the APK is large and the splitted ones can be much smaller. _Not yet: it's one universal APK (23 MB), the same as the GitHub release. Almost all of the native part is libwebrtc; the CI report shows per-ABI sizes of 7.1-8.5 MB. If you'd like the split, I can add it upstream (with per-ABI versionCodes and per-ABI release APKs so the build stays reproducible)._
 * [x] Only the latest versions should be kept in the metadata before it's merged. If you update the metadata, please replace the old versions with the new ones.
 * [x] Don't add any disabled versions in the metadata.
 * [x] The `commit` field should be the full hash. Please don't use tag or branch in commit.
@@ -90,7 +90,7 @@ dependency-info block is disabled for APKs.
 ### Pipeline
 
 * [x] All pipelines should pass.
-* [x] All warnings and errors in the Reports tab should be fixed or explained.
+* [x] All warnings and errors in the Reports tab should be fixed or explained. _Only info/minor items: the permissions (location for "banners near you" and the map, internet for the Bannergress API and openbanners.org), the ABI sizes (see the ABI split note above), the R8 marker, the signing key and the reproducible-build APK._
 * [x] F-Droid CI runners are under GitLab's FOSS program, so there's no need for you to pay for any CI time. If Gitlab starts asking for phone numbers or credit cards don't submit anything, just leave a note in the MR so we know we need to trigger the CI.
 
 ---------------------

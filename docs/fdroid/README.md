@@ -55,7 +55,8 @@ Merge request: https://gitlab.com/fdroid/fdroiddata/-/merge_requests/62115 (fork
 (new apps must have been maintained for more than 6 months). Reopened the same day: the reviewer waived the rule
 because the author already maintains OpenBanners Overlay on F-Droid. Updated to v6 (full commit hash, as fdroiddata
 requires) with the "App inclusion" template filled in. fdroiddata's CI runs `fdroid rewritemeta`: run it on the
-recipe before copying it over (it rewraps long lines).
+recipe before copying it over (it rewraps long lines). The trailing space after `Binaries:` with the URL on the next
+line is rewritemeta's own output for a long URL: keep it, or the rewritemeta CI job fails.
 
 ## Submitting
 
