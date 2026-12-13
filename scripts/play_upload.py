@@ -78,7 +78,22 @@ def main(argv=None):
             return 0
         behavior = playlib.CANCEL_IN_REVIEW_AND_SUBMIT if args.cancel_review else playlib.ERROR_IF_IN_REVIEW
         try:
-            play.edit_commit(edit, behavior)
+            try:
+                play.edit_commit(edit, behavior)
+            except playlib.PlayError as e:
+                # A new app that has never been published ("draft app") only takes draft releases from the API.
+                # Upload it as a draft; the first release is rolled out (and sent for review) in Play Console.
+                if args.status == "draft" or "status draft may be created on draft app" not in str(e.message):
+                    raise
+                play.track_update(edit, args.track, [{"name": str(version_code), "versionCodes": [str(version_code)],
+                                                      "status": "draft", "releaseNotes": notes}])
+                play.edit_commit(edit, behavior)
+                args.status = "draft"
+                msg = (f"The app has never been published, so Play only accepts draft releases: {args.track} = "
+                       f"v{version_code} is a draft. Roll it out once in Play Console (Test and release → the track → "
+                       "Edit release → Next → Save and publish); later tags upload as usual.")
+                print(f"::warning::{msg}")
+                playlib.write_summary(f"## Google Play upload\n\n:information_source: {msg}")
             committed = True
         except playlib.PlayError as e:
             if e.changes_in_review:
