@@ -12,7 +12,7 @@ It uses the banner data from Bannergress. Everything the website does is in the 
 • Mission Day planner: put missions from one or more banners in your own order and share the plan
 • Banner Together: compare To do, Done and Hidden lists with friends in a live room, end-to-end encrypted
 • Banner Rerouter: make a new route out of the portals of existing banners
-• Light and dark theme, 15 languages, works offline with the banners you've seen
+• Light and dark theme, 16 languages, works offline with the banners you've seen
 
 OpenBanners is open source and free, without ads or tracking.
 

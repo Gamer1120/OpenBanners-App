@@ -97,13 +97,17 @@ the app. Deploy the website before testers install.
   - **App activity → Other user-generated content:** notes, Mission Day plans, passphrase answers, synced settings.
     Collected **Yes**, shared **No**, not ephemeral, optional, for app functionality only.
   - **Personal info → User IDs:** the Bannergress agent name, needed for the account features. Same answers.
-- Not collected:
-  - **Location:** used on the device for "near you" and the map; never sent to OpenBanners. Search sends only the
-    map area.
-  - No device IDs, no crash logs, no analytics, no ads.
-- No data is shared with third parties. Bannergress is the service the user signs in to.
+  - **Location → Approximate location and Precise location:** "Closest first" (Home, Search, lists) sends the
+    phone's coordinates to the Bannergress API to sort banners by distance. Play counts anything that leaves the
+    device as collected, even when it goes straight to another service. Collected **Yes**; shared **No** (the user
+    asked for banners near them, from the service the app is a front-end for); processed ephemerally **No** (we can't
+    vouch for Bannergress's logs); **optional** (everything works without location); purpose **App functionality**.
+- Not collected: no device IDs, no crash logs, no analytics, no ads. To do / Done / Hide go to the user's own
+  Bannergress account at their request; Banner Together lists travel end-to-end encrypted between the people in
+  the room.
+- No data is shared with third parties for any other purpose.
 
 ### Permissions
 
 - Location: foreground only (`ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION`), so no background location
-  declaration is needed.
+  declaration is needed. No foreground service, no `AD_ID` permission (Advertising ID: No).
