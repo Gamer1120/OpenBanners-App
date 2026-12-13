@@ -209,3 +209,26 @@ fun clusterMarker(context: Context, todo: Int, done: Int, none: Int): BitmapDraw
     c.drawText(count.toString(), mid, mid - (p.descent() + p.ascent()) / 2, p)
     return BitmapDrawable(context.resources, bmp)
 }
+
+/** Checkered flag (Material "sports_score", the website's FINISH_FLAG_SVG) on a black disc with a white border, 22 dp. */
+fun finishMarker(context: Context): BitmapDrawable {
+    val density = context.resources.displayMetrics.density
+    val size = (22 * density).toInt()
+    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    val mid = size / 2f
+    p.color = 0xFFFFFFFF.toInt()
+    c.drawCircle(mid, mid, mid, p)
+    p.color = 0xFF111111.toInt()
+    c.drawCircle(mid, mid, mid - 2.5f * density, p)
+    val flag = androidx.core.graphics.PathParser.createPathFromPathData(
+        "M11 6H9V4h2v2zm4-2h-2v2h2V4zM9 14h2v-2H9v2zm10-4V8h-2v2h2zm0 4v-2h-2v2h2zm-6 0h2v-2h-2v2zm6-10h-2v2h2V4zm-6 4V6h-2v2h2zM7 10V8h2V6H7V4H5v16h2v-8h2v-2H7zm8 2h2v-2h-2v2zm-4-2v2h2v-2h-2zM9 8v2h2V8H9zm4 2h2V8h-2v2zm2-4v2h2V6h-2z"
+    )
+    val scale = 13 * density / 24f
+    c.translate(mid - 12 * scale, mid - 12 * scale)
+    c.scale(scale, scale)
+    p.color = 0xFFFFFFFF.toInt()
+    c.drawPath(flag, p)
+    return BitmapDrawable(context.resources, bmp)
+}

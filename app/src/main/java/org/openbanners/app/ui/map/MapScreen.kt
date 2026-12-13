@@ -148,7 +148,8 @@ class MapViewModel(private val c: AppContainer) : ViewModel() {
         if (route.value?.first == id) return
         routeJob = viewModelScope.launch {
             val d = c.repo.cachedDetail(id) ?: runCatching { c.repo.fetchDetail(id) }.getOrNull() ?: return@launch
-            route.value = id to d.orderedMissions.map { m -> m.steps.mapNotNull { s -> s.poi?.takeIf { it.hasLocation }?.let { it.latitude!! to it.longitude!! } } }.filter { it.isNotEmpty() }
+            // Missions without a located portal stay as empty lists, so numbers and colours match the mission order.
+            route.value = id to d.orderedMissions.map { m -> m.steps.mapNotNull { s -> s.poi?.takeIf { it.hasLocation }?.let { it.latitude!! to it.longitude!! } } }
         }
     }
 }
@@ -182,8 +183,6 @@ fun MapScreen(nav: AppNav) {
     val layers = remember { mutableStateOf(FolderOverlay() to FolderOverlay()) }
     val route by vm.route.collectAsStateWithLifecycle()
     LaunchedEffect(selectedId) { vm.loadRoute(selectedId) }
-    val secondary = MaterialTheme.colorScheme.secondary.toArgb()
-    val tertiaryRoute = MaterialTheme.colorScheme.tertiary.toArgb()
     val myLocation = remember { mutableStateOf<MyLocationNewOverlay?>(null) }
     val sheet = rememberBottomSheetScaffoldState()
     val listState = rememberLazyListState()
@@ -245,14 +244,28 @@ fun MapScreen(nav: AppNav) {
                 update = { mv ->
                     val (routeOverlay, markers) = layers.value
                     routeOverlay.items.clear()
-                    route?.takeIf { it.first == selectedId }?.second?.forEachIndexed { i, pts ->
+                    // Website DiscoveryMap RouteLayer: dark casing under the whole walk, each mission in its
+                    // rainbow colour (missionColors: hsl(i*300/n, 80%, 42%)), dashed white hops between missions.
+                    val density = context.resources.displayMetrics.density
+                    val missionsRoute = route?.takeIf { it.first == selectedId }?.second.orEmpty()
+                    val colors = missionsRoute.indices.map { i -> androidx.compose.ui.graphics.Color.hsl(org.openbanners.app.planner.MissionPlans.missionHue(i + 1, missionsRoute.size), 0.8f, 0.42f).toArgb() }
+                    fun line(pts: List<Pair<Double, Double>>, color: Int, widthDp: Float, dashed: Boolean = false) =
                         routeOverlay.add(org.osmdroid.views.overlay.Polyline(mv).apply {
                             setPoints(pts.map { GeoPoint(it.first, it.second) })
-                            outlinePaint.color = if (i % 2 == 0) secondary else tertiaryRoute
-                            outlinePaint.strokeWidth = 4f * context.resources.displayMetrics.density
+                            outlinePaint.color = color
+                            outlinePaint.strokeWidth = widthDp * density
                             outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
+                            outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
+                            if (dashed) outlinePaint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(3 * density, 6 * density), 0f)
                             setOnClickListener { _, _, _ -> false }
                         })
+                    val walk = missionsRoute.flatten()
+                    if (walk.size > 1) line(walk, 0x8C0B0F12.toInt(), 8f)
+                    missionsRoute.forEachIndexed { i, pts -> if (pts.size > 1) line(pts, (colors[i] and 0x00FFFFFF) or 0xF2000000.toInt(), 4f) }
+                    missionsRoute.forEachIndexed { i, pts ->
+                        val next = missionsRoute.getOrNull(i + 1)?.firstOrNull()
+                        val last = pts.lastOrNull()
+                        if (next != null && last != null) line(listOf(last, next), 0x99FFFFFF.toInt(), 2f, dashed = true)
                     }
                     markers.items.clear()
                     // Website DiscoveryMap: status dots, nearby dots merged into a count bubble
@@ -310,6 +323,29 @@ fun MapScreen(nav: AppNav) {
                             icon = statusDotMarker(context, MapStatusColors.of(b.listType), selected = true)
                             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                             setOnMarkerClickListener { _, _ -> vm.selected.value = null; true }
+                        })
+                    }
+                    // Numbered mission starts (mission 1 green) and the checkered finish, above the dots.
+                    missionsRoute.indices.reversed().forEach { i ->
+                        val start = missionsRoute[i].firstOrNull() ?: return@forEach
+                        markers.add(Marker(mv).apply {
+                            position = GeoPoint(start.first, start.second)
+                            icon = if (i == 0) labelMarker(context, "1", 0xFF1E8E4E.toInt(), 0xFFFFFFFF.toInt(), 22f)
+                                else labelMarker(context, (i + 1).toString(), 0xFFFFFFFF.toInt(), 0xFF1B1B1F.toInt(), 22f, stroke = colors[i])
+                            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                            infoWindow = null
+                            setOnMarkerClickListener { _, _ -> false }
+                        })
+                    }
+                    walk.lastOrNull()?.let { end ->
+                        // Beside the marker when the last portal is also a mission start (website isOnStartMarker).
+                        val shifted = missionsRoute.any { m -> m.firstOrNull()?.let { kotlin.math.abs(it.first - end.first) < 0.00015 && kotlin.math.abs(it.second - end.second) < 0.00015 } == true }
+                        markers.add(Marker(mv).apply {
+                            position = GeoPoint(end.first, end.second)
+                            icon = finishMarker(context)
+                            if (shifted) setAnchor(-3f / 22f, 25f / 22f) else setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                            infoWindow = null
+                            setOnMarkerClickListener { _, _ -> false }
                         })
                     }
                 },

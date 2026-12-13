@@ -140,7 +140,8 @@ data class PlanMission(
 
 object MissionPlans {
     private val PUNCTUATION = listOf(":", ",", "|", " - ", "–", "—")
-    private val LEADING = Regex("(?U)^[\\s:,|–—-]+")
+    // No (?U): Android's regex engine rejects it (the app crashed on first use); \p{Z} covers the Unicode spaces.
+    private val LEADING = Regex("^[\\s\\p{Z}:,|–—-]+")
 
     /** The part of the titles all missions share ("MD 2026: Paris,"), cut at a word break. */
     fun sharedTitlePrefix(titles: List<String>): String {
