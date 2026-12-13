@@ -39,8 +39,8 @@ def release_notes(version_code):
 
 
 def gradle_version_code():
-    with open(os.path.join(REPO_ROOT, "app", "build.gradle")) as f:
-        return int(re.search(r"versionCode\s+(\d+)", f.read()).group(1))
+    with open(os.path.join(REPO_ROOT, "app", "build.gradle.kts")) as f:
+        return int(re.search(r"versionCode\s*=\s*(\d+)", f.read()).group(1))
 
 
 def main(argv=None):
@@ -68,7 +68,7 @@ def main(argv=None):
             version_code = expected
             print(f"Bundle {version_code} is already in Play's library; using it as it is.")
         if version_code != expected:
-            raise SystemExit(f"AAB versionCode {version_code} != app/build.gradle versionCode {expected}")
+            raise SystemExit(f"AAB versionCode {version_code} != app/build.gradle.kts versionCode {expected}")
         notes = release_notes(version_code)
         play.track_update(edit, args.track, [{"name": str(version_code), "versionCodes": [str(version_code)],
                                               "status": args.status, "releaseNotes": notes}])
