@@ -40,6 +40,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import org.openbanners.app.data.BannerLinks
 import org.openbanners.app.planner.PlanScreen
 import org.openbanners.app.planner.PlannerStartScreen
 import org.openbanners.app.container
@@ -131,6 +132,9 @@ class AppNav(private val controller: NavHostController, private val context: Con
             if (fallback != null) openExternal(fallback) else Toast.makeText(context, t("No app can open this link."), Toast.LENGTH_SHORT).show()
         }
     }
+
+    fun openDirections(lat: Double, lng: Double) =
+        openExternal(BannerLinks.walkingDirections(lat, lng), fallback = BannerLinks.webDirections(lat, lng))
 
     fun share(title: String, url: String) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url).putExtra(Intent.EXTRA_SUBJECT, title)

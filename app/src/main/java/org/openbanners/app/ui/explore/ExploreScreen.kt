@@ -43,6 +43,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -172,10 +175,12 @@ fun ExploreScreen(nav: AppNav) {
                                 Column(Modifier.weight(1f)) {
                                     Text(t("New to OpenBanners?"), style = MaterialTheme.typography.titleMedium)
                                     Text(t("Find, plan and walk Ingress mission banners, using the banner data from Bannergress. Sign in with your Bannergress account to keep your To do and Done lists."), style = MaterialTheme.typography.bodyMedium)
+                                    var overlayDownload by remember { mutableStateOf(false) }
+                                    if (overlayDownload) org.openbanners.app.ui.detail.OverlayDownloadDialog(onOpen = { nav.openExternal(it) }, onDismiss = { overlayDownload = false })
                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         TextButton(onClick = { nav.openTab(org.openbanners.app.ui.Tab.MAP) }) { Text(t("Banner map")) }
                                         TextButton(onClick = { nav.open("planner") }) { Text(t("Mission Day planner")) }
-                                        TextButton(onClick = { nav.openExternal("https://play.google.com/store/apps/details?id=org.openbanners.overlay") }) { Text(t("Overlay app for Android")) }
+                                        TextButton(onClick = { overlayDownload = true }) { Text(t("Overlay app for Android")) }
                                     }
                                 }
                                 IconButton(onClick = { c.settings.dismissIntro() }) { Icon(Icons.Outlined.Close, t("Close")) }

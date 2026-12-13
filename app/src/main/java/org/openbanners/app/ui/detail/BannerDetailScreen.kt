@@ -297,7 +297,7 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                             val lat = summary?.startLatitude
                             val lng = summary?.startLongitude
                             ActionTile(Icons.Outlined.Directions, t("Navigate to Start Point"), Modifier.weight(1f), enabled = lat != null && lng != null) {
-                                if (lat != null && lng != null) nav.openExternal(BannerLinks.walkingDirections(lat, lng))
+                                if (lat != null && lng != null) nav.openDirections(lat, lng)
                             }
                             // Always offered, as on the website on Android; without the Overlay app it offers the download.
                             ActionTile(Icons.Outlined.Layers, t("Start with Overlay"), Modifier.weight(1f)) {
@@ -702,7 +702,7 @@ private fun isOverlayInstalled(context: android.content.Context) =
 
 /** Where to get the OpenBanners Overlay (website OverlayDownloadDialog). */
 @Composable
-private fun OverlayDownloadDialog(onOpen: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun OverlayDownloadDialog(onOpen: (String) -> Unit, onDismiss: () -> Unit) {
     val options = listOf(
         Triple(t("Install it from Google Play like any other app. Updates arrive automatically."), t("Open in Google Play"), "https://play.google.com/store/apps/details?id=org.openbanners.overlay"),
         Triple(t("Updates can reach F-Droid a few days later."), t("Open in F-Droid"), "https://f-droid.org/packages/org.openbanners.overlay/"),

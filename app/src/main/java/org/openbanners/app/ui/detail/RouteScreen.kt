@@ -110,7 +110,7 @@ fun RouteMapPanel(detail: org.openbanners.app.data.BannerDetail, dark: Boolean, 
                         TextButton(onClick = { picked = null }) { Text(t("Close")) }
                         // To this mission's first portal (website: the mission's "Open in maps app").
                         m.steps.firstNotNullOfOrNull { s -> s.poi?.takeIf { it.hasLocation } }?.let { start ->
-                            TextButton(onClick = { nav.openExternal(BannerLinks.walkingDirections(start.latitude!!, start.longitude!!)) }) {
+                            TextButton(onClick = { nav.openDirections(start.latitude!!, start.longitude!!) }) {
                                 Icon(Icons.Outlined.Directions, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(t("Navigate"))
                             }
                         }
@@ -143,9 +143,6 @@ fun RouteMapPanel(detail: org.openbanners.app.data.BannerDetail, dark: Boolean, 
                         TextButton(onClick = { portal = null }) { Text(t("Close")) }
                         TextButton(onClick = { nav.openExternal(BannerLinks.geo(p.latitude, p.longitude, p.title)) }) {
                             Icon(Icons.Outlined.Place, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(t("Open in maps app"))
-                        }
-                        TextButton(onClick = { nav.openExternal(BannerLinks.walkingDirections(p.latitude, p.longitude)) }) {
-                            Icon(Icons.Outlined.Directions, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(t("Navigate"))
                         }
                     }
                 }

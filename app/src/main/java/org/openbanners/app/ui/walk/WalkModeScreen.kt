@@ -77,7 +77,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.openbanners.app.container
-import org.openbanners.app.data.BannerLinks
 import org.openbanners.app.data.Format
 import org.openbanners.app.i18n.t
 import org.openbanners.app.ui.AppNav
@@ -385,7 +384,7 @@ private fun WalkContent(
                 }
                 Box(Modifier.height(NAV_SLOT), contentAlignment = Alignment.Center) {
                     if (navigate != null) {
-                        FilledTonalButton(onClick = { nav.openExternal(BannerLinks.walkingDirections(navigate.start.latitude, navigate.start.longitude)) }) {
+                        FilledTonalButton(onClick = { nav.openDirections(navigate.start.latitude, navigate.start.longitude) }) {
                             Icon(Icons.Outlined.Navigation, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
                             Text(t("Navigate · {distance}", "distance" to Format.distanceAway(navigate.distance)))
                         }

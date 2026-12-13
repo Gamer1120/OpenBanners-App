@@ -1,0 +1,3 @@
+• Navigate buttons open your own maps app (Google Maps, OsmAnd, Organic Maps and others)
+• "Download OpenBanners Overlay" now offers Google Play, F-Droid and GitHub
+• The Source code link points to the app's own repository

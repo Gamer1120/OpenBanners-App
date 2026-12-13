@@ -355,7 +355,7 @@ private fun GuiderMap(
                             }
                             Text(step.title, style = MaterialTheme.typography.titleSmall)
                             TextButton(onClick = {
-                                nav.openExternal("https://www.google.com/maps/dir/?api=1&destination=" + step.latitude + "," + step.longitude)
+                                nav.openDirections(step.latitude, step.longitude)
                             }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
                                 Icon(Icons.Outlined.Directions, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(t("Navigate to portal"))
                             }

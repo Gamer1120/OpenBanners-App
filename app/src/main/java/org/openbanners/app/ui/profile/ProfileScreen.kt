@@ -189,9 +189,13 @@ fun ProfileScreen(nav: AppNav) {
             item { NavRow(Icons.Outlined.Settings, t("Settings"), t("Language, sync between devices, your data, passphrases")) { nav.open("settings") } }
             item { NavRow(Icons.Outlined.Translate, t("Translation editor"), t("Suggest better translations for OpenBanners. A moderator checks every suggestion before everyone sees it.")) { nav.open("translate") } }
             item { NavRow(Icons.Outlined.PrivacyTip, t("Privacy"), null) { nav.open("privacy") } }
-            if (!overlayInstalled) item { NavRow(Icons.Outlined.Layers, t("Download OpenBanners Overlay"), t("Overlay app for Android")) { nav.openExternal("https://play.google.com/store/apps/details?id=org.openbanners.overlay", fallback = "https://github.com/Gamer1120/OpenBanners-overlay/releases/latest") } }
+            if (!overlayInstalled) item {
+                var overlayDownload by remember { mutableStateOf(false) }
+                if (overlayDownload) org.openbanners.app.ui.detail.OverlayDownloadDialog(onOpen = { nav.openExternal(it) }, onDismiss = { overlayDownload = false })
+                NavRow(Icons.Outlined.Layers, t("Download OpenBanners Overlay"), t("Overlay app for Android")) { overlayDownload = true }
+            }
             item { NavRow(Icons.Outlined.Forum, t("Join on Telegram"), null) { telegram = true } }
-            item { NavRow(Icons.Outlined.Code, t("Source code"), "github.com/Gamer1120/OpenBanners") { nav.openExternal("https://github.com/Gamer1120/OpenBanners") } }
+            item { NavRow(Icons.Outlined.Code, t("Source code"), "github.com/Gamer1120/OpenBanners-App") { nav.openExternal("https://github.com/Gamer1120/OpenBanners-App") } }
             item {
                 if (telegram) TelegramJoinDialog(nav) { telegram = false }
                 Text(t("This app is not associated with Bannergress, Ingress and/or Niantic. It is an alternative, open-source front-end for Bannergress's back-end."),

@@ -35,7 +35,11 @@ object BannerLinks {
     fun geo(lat: Double, lng: Double, label: String?): String =
         "geo:$lat,$lng?q=$lat,$lng(" + enc(label ?: "") + ")"
 
-    fun walkingDirections(lat: Double, lng: Double) =
+    /** Directions in the user's own maps app (Google Maps, OsmAnd, Organic Maps, ...). */
+    fun walkingDirections(lat: Double, lng: Double) = "geo:$lat,$lng?q=$lat,$lng"
+
+    /** Web fallback for [walkingDirections], when no app handles geo: links. */
+    fun webDirections(lat: Double, lng: Double) =
         "https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=walking"
 
     /** Same link as the website's buildOverlayStartLink: origin is where "Close and mark as done" comes back to (/banner/<id>?markDone=1). */
