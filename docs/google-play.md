@@ -60,7 +60,9 @@ forgets local settings.
 
 `https://openbanners.org/.well-known/assetlinks.json` must list, for `org.openbanners.app`:
 - the OpenBanners key above;
-- the Play app signing key: Play Console → Test and release → App integrity → App signing, SHA-256;
+- the Play app signing key (Play Console → Protected by Play → App signing), SHA-256
+  `E5:A3:DA:E5:7F:8D:71:D8:C3:00:BA:78:34:FD:10:C2:88:F3:B9:62:E0:79:99:0B:40:4A:79:8A:DD:F2:F9:EF`
+  (generated at the first upload, 2026-12-13);
 - the test key `42:ED:88:…:CA:27`, already there, which can stay for local test builds.
 
 Without the right fingerprint the sign-in redirect (`https://openbanners.org/app/signin`) opens the browser instead of
