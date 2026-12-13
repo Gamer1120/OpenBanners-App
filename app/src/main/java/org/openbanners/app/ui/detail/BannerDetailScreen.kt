@@ -28,17 +28,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import org.openbanners.app.ui.map.missionColors
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.MyLocation
-import androidx.compose.material.icons.outlined.BookmarkAdd
-import androidx.compose.material.icons.outlined.BookmarkAdded
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Directions
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ExpandLess
@@ -52,7 +53,6 @@ import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Event
@@ -65,8 +65,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -141,9 +139,9 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
     var openAdding by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var art by remember { mutableStateOf(false) }
-    val overlayInstalled = remember {
-        runCatching { context.packageManager.getPackageInfo("org.openbanners.overlay", 0); true }.getOrDefault(false)
-    }
+    val overlayInstalled = remember { isOverlayInstalled(context) }
+    val overlayDownload = remember { mutableStateOf(false) }
+    if (overlayDownload.value) OverlayDownloadDialog(onOpen = { nav.openExternal(it) }, onDismiss = { overlayDownload.value = false })
 
     LaunchedEffect(s.message) {
         s.message?.let { snackbar.showSnackbar(it); vm.messageShown() }
@@ -255,10 +253,10 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                 item(key = "actions") {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (auth.signedIn) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                ListChip(t("To do"), Icons.Outlined.BookmarkAdd, s.listType == ListType.TODO, s.listBusy) { vm.setList(ListType.TODO) }
-                                ListChip(t("Done"), Icons.Outlined.CheckCircle, s.listType == ListType.DONE, s.listBusy) { vm.setList(ListType.DONE) }
-                                ListChip(t("Hide"), Icons.Outlined.VisibilityOff, s.listType == ListType.HIDDEN, s.listBusy) { vm.setList(ListType.HIDDEN) }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                for (type in listOf(ListType.TODO, ListType.DONE, ListType.HIDDEN)) {
+                                    ListButton(type, s.listType == type, s.listBusy, Modifier.weight(1f)) { vm.setList(type) }
+                                }
                             }
                         } else {
                             Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
@@ -273,20 +271,14 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                             val lng = summary?.startLongitude
                             if (lat != null && lng != null) {
                                 FilledTonalButton(onClick = { nav.openExternal(BannerLinks.walkingDirections(lat, lng)) }) {
-                                    Icon(Icons.Outlined.Directions, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(t("Navigate"))
+                                    Icon(Icons.Outlined.Directions, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(t("Navigate to Start Point"))
                                 }
                             }
-                            if (overlayInstalled) {
-                                OutlinedButton(onClick = { nav.openExternal(BannerLinks.overlayStart(bannerId)) }) {
-                                    Icon(Icons.Outlined.Layers, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(t("Start with Overlay"))
-                                }
-                            }
-                            // Walk mode for everyone in the app (the website offers it on iPhone instead of the Overlay).
-                            OutlinedButton(onClick = { nav.openWalk(bannerId) }) {
-                                Icon(Icons.AutoMirrored.Outlined.DirectionsWalk, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(t("Start walk mode"))
-                            }
-                            OutlinedButton(onClick = { nav.openGuider(bannerId) }) {
-                                Icon(Icons.Outlined.Explore, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("BannerGuider")
+                            // Always offered, as on the website on Android; without the Overlay app it offers the download.
+                            OutlinedButton(onClick = {
+                                if (isOverlayInstalled(context)) nav.openExternal(BannerLinks.overlayStart(bannerId)) else overlayDownload.value = true
+                            }) {
+                                Icon(Icons.Outlined.Layers, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(t("Start with Overlay"))
                             }
                         }
                     }
@@ -393,14 +385,35 @@ private fun MarkDoneCard(state: MarkDone, vm: BannerDetailViewModel, nav: AppNav
 }
 
 @Composable
-private fun ListChip(label: String, icon: ImageVector, selected: Boolean, busy: Boolean, onClick: () -> Unit) {
-    FilterChip(
-        selected = selected,
+private fun ListButton(type: ListType, active: Boolean, busy: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    // Website BannergressListActions (horizontal): three equal buttons, no icons, bold labels. Dark: each tinted in its
+    // list's colour, solid when on that list. Light: neutral outlines (pill-shaped), the list's colour when on it.
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    data class Look(val text: Long, val bg: Long, val border: Long)
+    val (activeLook, idleLook) = when (type) {
+        ListType.TODO -> Look(0xFF2F2200, 0xFFF2B63D, 0x80FFD67A) to Look(0xFFF6D48A, 0x704A320A, 0x47FFD67A)
+        ListType.DONE -> Look(0xFFEFFFE7, 0xFF2F6A38, 0x66A7FFAA) to Look(0xFFD5F6D5, 0x6B162818, 0x3DA7FFAA)
+        else -> Look(0xFFFFF1F1, 0xFF7A2B2B, 0x6BFFAAAA) to Look(0xFFFFD6D6, 0x6B2E1616, 0x3DFFAAAA)
+    }
+    val label = when (type) { ListType.TODO -> t("To do"); ListType.DONE -> t("Done"); else -> t("Hide") }
+    val text: Color; val bg: Color; val border: Color
+    if (active) { text = Color(activeLook.text); bg = Color(activeLook.bg); border = Color(activeLook.border) }
+    else if (dark) { text = Color(idleLook.text); bg = Color(idleLook.bg); border = Color(idleLook.border) }
+    else { text = MaterialTheme.colorScheme.onSurface; bg = Color.Transparent; border = MaterialTheme.colorScheme.outline }
+    val shape = if (dark) RoundedCornerShape(14.dp) else RoundedCornerShape(40.dp)
+    Surface(
         onClick = onClick,
         enabled = !busy,
-        label = { Text(label) },
-        leadingIcon = { Icon(if (selected && icon == Icons.Outlined.BookmarkAdd) Icons.Outlined.BookmarkAdded else icon, null, Modifier.size(FilterChipDefaults.IconSize)) },
-    )
+        shape = shape,
+        color = bg,
+        contentColor = text,
+        border = androidx.compose.foundation.BorderStroke(1.dp, border),
+        modifier = modifier.heightIn(min = 44.dp).alpha(if (busy) 0.8f else 1f).semantics { selected = active },
+    ) {
+        Box(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+            Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = if (dark) FontWeight.ExtraBold else FontWeight.SemiBold, maxLines = 1)
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -598,4 +611,35 @@ private fun MissionCard(
             }
         }
     }
+}
+
+private fun isOverlayInstalled(context: android.content.Context) =
+    runCatching { context.packageManager.getPackageInfo("org.openbanners.overlay", 0); true }.getOrDefault(false)
+
+/** Where to get the OpenBanners Overlay (website OverlayDownloadDialog). */
+@Composable
+private fun OverlayDownloadDialog(onOpen: (String) -> Unit, onDismiss: () -> Unit) {
+    val options = listOf(
+        Triple(t("Install it from Google Play like any other app. Updates arrive automatically."), t("Open in Google Play"), "https://play.google.com/store/apps/details?id=org.openbanners.overlay"),
+        Triple(t("Updates can reach F-Droid a few days later."), t("Open in F-Droid"), "https://f-droid.org/packages/org.openbanners.overlay/"),
+        Triple(t("The newest version as an APK file, to install yourself."), t("Download the latest release"), "https://github.com/Gamer1120/OpenBanners-overlay/releases/latest"),
+    )
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.Layers, null) },
+        title = { Text(t("Download OpenBanners Overlay")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                options.forEachIndexed { i, (body, label, url) ->
+                    Column {
+                        Text(body, style = MaterialTheme.typography.bodyMedium)
+                        Spacer(Modifier.height(6.dp))
+                        val go = { onOpen(url); onDismiss() }
+                        if (i == 0) FilledTonalButton(onClick = go) { Text(label) } else OutlinedButton(onClick = go) { Text(label) }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(t("Close")) } },
+    )
 }
