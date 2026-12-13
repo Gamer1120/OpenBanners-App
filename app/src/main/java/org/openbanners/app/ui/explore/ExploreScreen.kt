@@ -123,7 +123,6 @@ fun ExploreScreen(nav: AppNav) {
     val city by c.settings.city.collectAsStateWithLifecycle()
     val introDismissed by c.settings.introDismissed.collectAsStateWithLifecycle()
     val filters by c.settings.filters.collectAsStateWithLifecycle()
-    val viewMode by c.settings.viewMode.collectAsStateWithLifecycle()
     val auth by c.auth.state.collectAsStateWithLifecycle()
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         if (result.values.any { it }) vm.locate(context)
@@ -143,7 +142,6 @@ fun ExploreScreen(nav: AppNav) {
                 onOpen = open,
                 selectedId = selected,
                 here = here ?: city?.center(),
-                viewMode = viewMode,
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = 24.dp),
                 emptyTitle = if (here == null && city == null) t("Banners near you") else t("No banners found near you."),
                 header = {
@@ -225,7 +223,7 @@ fun ExploreScreen(nav: AppNav) {
                         ListControls(
                             sort = BannerSort.CLOSEST, sorts = listOf(BannerSort.CLOSEST), onSort = {},
                             filters = filters, onFilters = vm.near::setFilters, signedIn = auth.signedIn,
-                            viewMode = viewMode, onViewMode = { c.settings.setViewMode(it) },
+                           
                         )
                     }
                 },

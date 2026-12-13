@@ -94,7 +94,6 @@ fun PlaceScreen(placeId: String, nav: AppNav) {
     val place by vm.place.collectAsStateWithLifecycle()
     val children by vm.children.collectAsStateWithLifecycle()
     val filters by c.settings.filters.collectAsStateWithLifecycle()
-    val viewMode by c.settings.viewMode.collectAsStateWithLifecycle()
     val auth by c.auth.state.collectAsStateWithLifecycle()
     val nf = remember { NumberFormat.getIntegerInstance() }
     var placeFilter by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
@@ -121,7 +120,6 @@ fun PlaceScreen(placeId: String, nav: AppNav) {
                 onLoadMore = { vm.browse.feed.loadMore() },
                 onOpen = open,
                 selectedId = selected,
-                viewMode = viewMode,
                 emptyTitle = t("No banners found."),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = 24.dp),
                 header = {
@@ -146,7 +144,7 @@ fun PlaceScreen(placeId: String, nav: AppNav) {
                         ListControls(
                             sort = sort, sorts = browseSorts(placeId), onSort = vm.browse::setSort,
                             filters = filters, onFilters = vm.browse::setFilters, signedIn = auth.signedIn,
-                            viewMode = viewMode, onViewMode = { c.settings.setViewMode(it) },
+                           
                             modifier = Modifier.padding(bottom = 4.dp),
                             trailing = {
                                 place?.let { Text(tn("{count} banner", "{count} banners", it.numberOfBanners, "count" to nf.format(it.numberOfBanners)), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 14.dp)) }
@@ -174,7 +172,6 @@ fun AgentScreen(agent: String, nav: AppNav) {
     val feed by vm.browse.feed.state.collectAsStateWithLifecycle()
     val sort by vm.browse.sort.collectAsStateWithLifecycle()
     val filters by c.settings.filters.collectAsStateWithLifecycle()
-    val viewMode by c.settings.viewMode.collectAsStateWithLifecycle()
     val auth by c.auth.state.collectAsStateWithLifecycle()
     BannerListDetail(nav) { open, selected ->
         val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
@@ -193,7 +190,7 @@ fun AgentScreen(agent: String, nav: AppNav) {
                 state = feed,
                 onRefresh = { vm.browse.reload(refresh = true) },
                 onLoadMore = { vm.browse.feed.loadMore() },
-                onOpen = open, selectedId = selected, viewMode = viewMode,
+                onOpen = open, selectedId = selected,
                 emptyTitle = t("No banners found."),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = 24.dp),
                 header = {
@@ -202,7 +199,7 @@ fun AgentScreen(agent: String, nav: AppNav) {
                         ListControls(
                             sort = sort, sorts = browseSorts(search = false), onSort = vm.browse::setSort,
                             filters = filters, onFilters = vm.browse::setFilters, signedIn = auth.signedIn,
-                            viewMode = viewMode, onViewMode = { c.settings.setViewMode(it) },
+                           
                         )
                     }
                 },

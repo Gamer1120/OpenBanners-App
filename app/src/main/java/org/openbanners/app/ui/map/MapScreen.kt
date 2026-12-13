@@ -279,15 +279,11 @@ fun MapScreen(nav: AppNav) {
                 Modifier.statusBarsPadding().padding(12.dp).align(Alignment.TopStart),
                 horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
-                val active = effectiveFilters.activeCount()
+                val active = effectiveFilters.activeCount() + (if (online) 0 else 1)
                 FilterChip(
                     selected = active > 0, onClick = { filterSheet = true },
                     label = { Text(if (active > 0) t("Filters ({count})", "count" to active) else t("Map filters")) },
                     leadingIcon = { Icon(Icons.Outlined.FilterList, null, Modifier.size(18.dp)) },
-                    colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                )
-                FilterChip(
-                    selected = online, onClick = { vm.setOnline(!online) }, label = { Text(t("Online")) },
                     colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                 )
                 if (tooFar) Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
@@ -369,7 +365,7 @@ fun MapScreen(nav: AppNav) {
         ) { map(Modifier.fillMaxSize()) }
     }
     LaunchedEffect(selectedId, banners) { if (selectedId != null && banners.none { it.id == selectedId }) vm.selected.value = null }
-    if (filterSheet) MapFilterSheet(mapFilters, auth.signedIn, onDismiss = { filterSheet = false }) { context.container.settings.setMapFilters(it) }
+    if (filterSheet) MapFilterSheet(mapFilters, auth.signedIn, showOffline = !online, onShowOffline = { vm.setOnline(!it) }, onDismiss = { filterSheet = false }) { context.container.settings.setMapFilters(it) }
 }
 
 private fun report(mv: MapView, vm: MapViewModel) {
@@ -382,18 +378,19 @@ private fun report(mv: MapView, vm: MapViewModel) {
 }
 
 
-/** The discovery map's filters (website mapFilters.js): missions, To do / Done (signed in) and length. */
+/** The discovery map's filters (website mapFilters.js): missions, To do / Done (signed in) and length; plus offline banners (hidden by default). */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun MapFilterSheet(initial: MapFilters, signedIn: Boolean, onDismiss: () -> Unit, onChange: (MapFilters) -> Unit) {
+private fun MapFilterSheet(initial: MapFilters, signedIn: Boolean, showOffline: Boolean, onShowOffline: (Boolean) -> Unit, onDismiss: () -> Unit, onChange: (MapFilters) -> Unit) {
     var f by remember { mutableStateOf(initial.normalized()) }
     fun set(n: MapFilters) { f = n.normalized(); onChange(f) }
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(t("Map filters"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                androidx.compose.material3.TextButton(onClick = { set(MapFilters(status = if (signedIn) "hideDone" else "all")) }) { Text(t("Reset")) }
+                androidx.compose.material3.TextButton(onClick = { set(MapFilters(status = if (signedIn) "hideDone" else "all")); if (showOffline) onShowOffline(false) }) { Text(t("Reset")) }
             }
+            org.openbanners.app.ui.components.SwitchRow(t("Show offline banners"), null, showOffline) { onShowOffline(it) }
             Text(t("Missions"), style = MaterialTheme.typography.titleSmall)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MapFilters.MISSION_OPTIONS.forEach { o -> FilterChip(selected = f.missions == o.id, onClick = { set(f.copy(missions = o.id)) }, label = { Text(t(o.label)) }) }

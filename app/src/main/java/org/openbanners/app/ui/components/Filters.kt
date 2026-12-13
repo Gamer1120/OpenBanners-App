@@ -18,8 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.FilterList
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.ViewList
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -50,7 +48,7 @@ import org.openbanners.app.data.BannerFilters
 import org.openbanners.app.data.BannerSort
 import org.openbanners.app.i18n.t
 
-/** Sort, Filters (n) and Wall/List: the controls row above banner lists (website: SortingButtons + BannerFilterButton + ViewModeToggle). */
+/** Sort and Filters (n): the controls row above banner lists (website: SortingButtons + BannerFilterButton). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ListControls(
@@ -60,8 +58,6 @@ fun ListControls(
     filters: BannerFilters,
     onFilters: (BannerFilters) -> Unit,
     signedIn: Boolean,
-    viewMode: String,
-    onViewMode: (String) -> Unit,
     modifier: Modifier = Modifier,
     trailing: @Composable () -> Unit = {},
 ) {
@@ -83,12 +79,6 @@ fun ListControls(
             onClick = { sheet = true },
             label = { Text(if (count > 0) t("Filters ({count})", "count" to count) else t("Filters")) },
             leadingIcon = { Icon(Icons.Outlined.FilterList, null, Modifier.size(18.dp)) },
-        )
-        FilterChip(
-            selected = viewMode == "compact",
-            onClick = { onViewMode(if (viewMode == "compact") "visual" else "compact") },
-            label = { Text(if (viewMode == "compact") t("List") else t("Wall")) },
-            leadingIcon = { Icon(if (viewMode == "compact") Icons.Outlined.ViewList else Icons.Outlined.GridView, null, Modifier.size(18.dp)) },
         )
         trailing()
     }

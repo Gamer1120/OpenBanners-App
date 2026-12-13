@@ -3,6 +3,18 @@ package org.openbanners.app.ui.components
 import org.openbanners.app.i18n.t
 import org.openbanners.app.i18n.tn
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,9 +35,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Route
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material.icons.outlined.BookmarkAdded
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -35,6 +45,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,8 +69,28 @@ fun bannerAspect(width: Int?, missions: Int): Float {
     return (cols.toFloat() / rows).coerceIn(0.6f, 6f)
 }
 
+/** Box aspect a wall tile never goes below; taller banners pan (website: BannerWall MIN_TILE_ASPECT). */
+const val MIN_TILE_ASPECT = 0.8f
+
+/** The banner's real columns / rows shape, uncapped. */
+private fun rawBannerAspect(width: Int?, missions: Int): Float {
+    val cols = (width ?: 6).coerceAtLeast(1)
+    val rows = ((missions + cols - 1) / cols).coerceAtLeast(1)
+    return cols.toFloat() / rows
+}
+
+/**
+ * [maxRowsShown]: small thumbnails, cropped to the top rows.
+ * [minAspect]: the whole banner at its own shape, but in a box no narrower than [minAspect];
+ * a taller banner pans down and back up like the website (BannerImage: 5 s down, 1 s pause,
+ * 1 s up, 1 s pause; down and up 2x / 4x slower above 250 / 500 missions).
+ */
 @Composable
-fun BannerPicture(banner: BannerSummary, modifier: Modifier = Modifier, maxRowsShown: Int? = null) {
+fun BannerPicture(banner: BannerSummary, modifier: Modifier = Modifier, maxRowsShown: Int? = null, minAspect: Float? = null) {
+    if (minAspect != null) {
+        PanningBannerPicture(banner, minAspect, modifier)
+        return
+    }
     val aspect = bannerAspect(banner.width, banner.numberOfMissions)
     val shown = if (maxRowsShown != null) aspect.coerceAtLeast((banner.width ?: 6).toFloat() / maxRowsShown) else aspect
     Box(
@@ -79,19 +111,74 @@ fun BannerPicture(banner: BannerSummary, modifier: Modifier = Modifier, maxRowsS
 }
 
 @Composable
-fun ListTypeBadge(listType: String?, modifier: Modifier = Modifier) {
-    val (icon, label) = when (ListType.fromApi(listType)) {
-        ListType.TODO -> Icons.Outlined.BookmarkAdded to t("To do")
-        ListType.DONE -> Icons.Outlined.CheckCircle to t("Done")
-        ListType.HIDDEN -> Icons.Outlined.VisibilityOff to t("Hidden")
-        else -> return
-    }
-    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = modifier) {
-        Row(Modifier.padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-            Spacer(Modifier.width(4.dp))
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+private fun PanningBannerPicture(banner: BannerSummary, minAspect: Float, modifier: Modifier) {
+    val bannerShape = rawBannerAspect(banner.width, banner.numberOfMissions)
+    // Barely-too-tall banners keep their own shape instead of panning a few pixels.
+    val boxAspect = if (bannerShape < minAspect * 0.97f) minAspect else bannerShape
+    // The picture's real shape once loaded (it can be a little off the columns x rows guess), like the website's measurePan.
+    var loadedAspect by remember(banner.picture) { mutableStateOf<Float?>(null) }
+    val aspect = loadedAspect ?: bannerShape
+    val panFraction = (1f - aspect / boxAspect).let { if (it < 0.03f) 0f else it }
+    val pan = if (panFraction > 0f) {
+        val slow = when {
+            banner.numberOfMissions > 500 -> 4
+            banner.numberOfMissions > 250 -> 2
+            else -> 1
         }
+        val down = 5000 * slow
+        val up = 1000 * slow
+        val easing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
+        rememberInfiniteTransition(label = "banner-pan").animateFloat(
+            initialValue = 0f,
+            targetValue = 0f,
+            animationSpec = infiniteRepeatable(
+                keyframes {
+                    durationMillis = down + 1000 + up + 1000
+                    0f at 0 using easing
+                    1f at down using easing
+                    1f at down + 1000 using easing
+                    0f at down + 1000 + up
+                },
+            ),
+            label = "banner-pan-offset",
+        )
+    } else null
+    Box(
+        modifier
+            .fillMaxWidth()
+            .aspectRatio(boxAspect)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+    ) {
+        AsyncImage(
+            model = BannerLinks.pictureUrl(banner.picture),
+            contentDescription = null,
+            contentScale = ContentScale.FillWidth,
+            alignment = Alignment.TopCenter,
+            onSuccess = { st -> st.result.image.let { if (it.width > 0 && it.height > 0) loadedAspect = it.width.toFloat() / it.height } },
+            modifier = Modifier
+                .fillMaxWidth()
+                .wrapContentHeight(Alignment.Top, unbounded = true)
+                .aspectRatio(aspect)
+                .graphicsLayer { if (pan != null) translationY = -pan.value * panFraction * size.height },
+        )
+    }
+}
+
+/** To do / Done / Hidden tint for a whole tile or row, like the website (m3.css --ls-*). */
+data class ListTint(val background: Color, val line: Color, val label: String)
+
+@Composable
+fun listTint(listType: String?): ListTint? {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    return when (ListType.fromApi(listType)) {
+        ListType.TODO -> if (dark) ListTint(Color(0xFF4B3410), Color(0x4DFFD67A), t("To do"))
+            else ListTint(Color(0xFFFCE7C4), Color(0x59A06A00), t("To do"))
+        ListType.DONE -> if (dark) ListTint(Color(0xFF173F26), Color(0x429AECAE), t("Done"))
+            else ListTint(Color(0xFFD6F1DC), Color(0x4D1E7A3C), t("Done"))
+        ListType.HIDDEN -> if (dark) ListTint(Color(0xFF431E1E), Color(0x3DF5A8A8), t("Hidden"))
+            else ListTint(Color(0xFFF8DCDC), Color(0x4DA02828), t("Hidden"))
+        else -> null
     }
 }
 
@@ -113,28 +200,31 @@ fun BannerCard(
     selected: Boolean = false,
     distanceMeters: Double? = null,
 ) {
+    val tint = listTint(banner.listType)
     Card(
         onClick = onClick,
-        modifier = modifier.fillMaxWidth().animateContentSize(),
+        modifier = modifier.fillMaxWidth().animateContentSize()
+            .then(if (tint != null) Modifier.semantics { stateDescription = tint.label } else Modifier),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = when {
+                selected -> MaterialTheme.colorScheme.secondaryContainer
+                tint != null -> tint.background
+                else -> MaterialTheme.colorScheme.surfaceContainerLow
+            },
         ),
+        border = tint?.let { BorderStroke(1.dp, it.line) },
     ) {
         Column(Modifier.padding(12.dp)) {
-            BannerPicture(banner, maxRowsShown = 2)
+            BannerPicture(banner, minAspect = MIN_TILE_ASPECT)
             Spacer(Modifier.height(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    banner.title ?: banner.id,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                ListTypeBadge(banner.listType, Modifier.padding(start = 8.dp))
-            }
+            Text(
+                banner.title ?: banner.id,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
             banner.formattedAddress?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -152,11 +242,18 @@ fun BannerCard(
 /** Compact row (map sheet, lists on small heights). */
 @Composable
 fun BannerRow(banner: BannerSummary, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, distanceMeters: Double? = null, onListType: ((ListType) -> Unit)? = null) {
+    val tint = listTint(banner.listType)
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
-        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = modifier.fillMaxWidth(),
+        color = when {
+            selected -> MaterialTheme.colorScheme.secondaryContainer
+            tint != null -> tint.background
+            else -> MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        border = tint?.let { BorderStroke(1.dp, it.line) },
+        modifier = modifier.fillMaxWidth()
+            .then(if (tint != null) Modifier.semantics { stateDescription = tint.label } else Modifier),
     ) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(112.dp)) { BannerPicture(banner, maxRowsShown = 2) }
@@ -171,7 +268,6 @@ fun BannerRow(banner: BannerSummary, onClick: () -> Unit, modifier: Modifier = M
                     distanceMeters?.let { StatLine(Icons.Outlined.Place, Format.distanceAway(it)) }
                 }
             }
-            ListTypeBadge(banner.listType)
             if (onListType != null) RowListActions(ListType.fromApi(banner.listType), onListType)
         }
     }

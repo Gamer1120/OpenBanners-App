@@ -100,7 +100,6 @@ fun SearchScreen(nav: AppNav, initialQuery: String? = null) {
     val places by vm.places.collectAsStateWithLifecycle()
     val recent by vm.recent.collectAsStateWithLifecycle()
     val filters by c.settings.filters.collectAsStateWithLifecycle()
-    val viewMode by c.settings.viewMode.collectAsStateWithLifecycle()
     val auth by c.auth.state.collectAsStateWithLifecycle()
     var text by rememberSaveable { mutableStateOf(initialQuery ?: submitted) }
     val focus = LocalFocusManager.current
@@ -144,7 +143,6 @@ fun SearchScreen(nav: AppNav, initialQuery: String? = null) {
                     onLoadMore = { vm.browse.feed.loadMore() },
                     onOpen = open,
                     selectedId = selected,
-                    viewMode = viewMode,
                     emptyTitle = t("No matching banners found."),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
                     header = {
@@ -159,7 +157,7 @@ fun SearchScreen(nav: AppNav, initialQuery: String? = null) {
                             ListControls(
                                 sort = sort, sorts = browseSorts(search = true), onSort = vm.browse::setSort,
                                 filters = filters, onFilters = vm.browse::setFilters, signedIn = auth.signedIn,
-                                viewMode = viewMode, onViewMode = { c.settings.setViewMode(it) },
+                               
                             )
                         }
                     },

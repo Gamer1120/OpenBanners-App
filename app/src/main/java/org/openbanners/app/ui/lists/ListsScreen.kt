@@ -3,6 +3,11 @@ package org.openbanners.app.ui.lists
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.ui.Alignment
+import org.openbanners.app.ui.components.SwitchRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,9 +19,7 @@ import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.ViewList
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -62,13 +65,13 @@ import org.openbanners.app.ui.components.fullItem
 import org.openbanners.app.ui.together.TogetherAction
 
 enum class ListTab(val label: String, val listType: ListType?) { TODO(tk("To do"), ListType.TODO), DONE(tk("Done"), ListType.DONE), HIDDEN(tk("Hidden"), ListType.HIDDEN), YOURS(tk("Yours"), null) }
-enum class StatusFilter(val label: String, val online: Boolean?) { ALL(tk("All"), null), ONLINE(tk("Online"), true), OFFLINE(tk("Offline"), false) }
 
 class ListsViewModel(private val c: AppContainer) : ViewModel() {
     val feed = PagedFeed(viewModelScope, c.repo)
     val tab = MutableStateFlow(ListTab.TODO)
     val sort = MutableStateFlow(BannerSort.ADDED_DESC)
-    val status = MutableStateFlow(StatusFilter.ALL)
+    /** Offline banners are hidden unless turned on in Filters. */
+    val showOffline = MutableStateFlow(false)
     var here: Pair<Double, Double>? = c.settings.lastLocation
 
     fun load(refresh: Boolean = false) {
@@ -81,7 +84,7 @@ class ListsViewModel(private val c: AppContainer) : ViewModel() {
             listType = t.listType,
             author = if (t == ListTab.YOURS) agent else null,
             sort = effectiveSort,
-            online = status.value.online,
+            online = if (showOffline.value) null else true,
             near = if (effectiveSort.needsLocation) here else null,
             authenticate = true,
         ), refresh)
@@ -89,7 +92,7 @@ class ListsViewModel(private val c: AppContainer) : ViewModel() {
 
     fun select(t: ListTab) { tab.value = t; load() }
     fun setSort(s: BannerSort) { sort.value = s; load() }
-    fun setStatus(s: StatusFilter) { status.value = s; load() }
+    fun setShowOffline(on: Boolean) { showOffline.value = on; load() }
 }
 
 /** Website Lists: To do / Done / Hidden / Yours from your Bannergress account (plus Banner Together, see the planner of rooms). */
@@ -103,8 +106,8 @@ fun ListsScreen(nav: AppNav) {
     val feed by vm.feed.state.collectAsStateWithLifecycle()
     val tab by vm.tab.collectAsStateWithLifecycle()
     val sort by vm.sort.collectAsStateWithLifecycle()
-    val status by vm.status.collectAsStateWithLifecycle()
-    val viewMode by c.settings.viewMode.collectAsStateWithLifecycle()
+    val showOffline by vm.showOffline.collectAsStateWithLifecycle()
+    var filterSheet by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     LaunchedEffect(auth.signedIn, auth.agent) { vm.load() }
@@ -140,7 +143,6 @@ fun ListsScreen(nav: AppNav) {
                 onOpen = open,
                 selectedId = selected,
                 here = vm.here,
-                viewMode = viewMode,
                 emptyTitle = when {
                     q.isNotEmpty() -> t("No banners on this list match your search or filter.")
                     tab == ListTab.YOURS && auth.agent == null -> t("Link your Ingress agent first")
@@ -156,7 +158,6 @@ fun ListsScreen(nav: AppNav) {
                     }
                     fullItem("filters") {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            StatusFilter.entries.forEach { f -> FilterChip(selected = f == status, onClick = { vm.setStatus(f) }, label = { Text(t(f.label)) }) }
                             Box {
                                 AssistChip(onClick = { sortMenu = true }, label = { Text(t(sort.label)) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Sort, null) })
                                 DropdownMenu(sortMenu, onDismissRequest = { sortMenu = false }) {
@@ -166,13 +167,32 @@ fun ListsScreen(nav: AppNav) {
                                     }
                                 }
                             }
-                            FilterChip(selected = viewMode == "compact", onClick = { c.settings.setViewMode(if (viewMode == "compact") "visual" else "compact") },
-                                label = { Text(if (viewMode == "compact") t("List") else t("Wall")) },
-                                leadingIcon = { Icon(if (viewMode == "compact") Icons.Outlined.ViewList else Icons.Outlined.GridView, null) })
+                            FilterChip(
+                                selected = showOffline,
+                                onClick = { filterSheet = true },
+                                label = { Text(if (showOffline) t("Filters ({count})", "count" to 1) else t("Filters")) },
+                                leadingIcon = { Icon(Icons.Outlined.FilterList, null, Modifier.size(18.dp)) },
+                            )
                         }
                     }
                 },
             )
+        }
+    }
+    if (filterSheet) ListFilterSheet(showOffline, onShowOffline = { vm.setShowOffline(it) }, onDismiss = { filterSheet = false })
+}
+
+/** Filters for your lists: only offline banners for now (hidden by default). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ListFilterSheet(showOffline: Boolean, onShowOffline: (Boolean) -> Unit, onDismiss: () -> Unit) {
+    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(t("Banner Filters"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                androidx.compose.material3.TextButton(onClick = { onShowOffline(false) }) { Text(t("Reset")) }
+            }
+            SwitchRow(t("Show offline banners"), null, showOffline) { onShowOffline(it) }
         }
     }
 }

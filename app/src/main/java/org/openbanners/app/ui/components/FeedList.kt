@@ -30,9 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.openbanners.app.data.Format
-import org.openbanners.app.container
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
 import org.openbanners.app.i18n.t
 
 /** A full-width item in a banner grid (headers, chips, notes). */
@@ -41,7 +38,7 @@ fun LazyStaggeredGridScope.fullItem(key: Any, content: @Composable () -> Unit) =
 
 /**
  * Banner list with pull-to-refresh, infinite scroll, offline note and empty/error states.
- * [viewMode] "visual": picture cards (the website's Wall: more columns on wide screens); "compact": rows (its List).
+ * Shown as the website's Wall: picture cards, more columns on wide screens.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,24 +53,17 @@ fun FeedList(
     emptyTitle: String = t("No banners found."),
     emptyBody: String? = null,
     here: Pair<Double, Double>? = null,
-    viewMode: String = "visual",
     header: (LazyStaggeredGridScope.() -> Unit)? = null,
 ) {
     val gridState = rememberLazyStaggeredGridState()
     val nearEnd by remember { derivedStateOf { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index?.let { it >= gridState.layoutInfo.totalItemsCount - 4 } ?: false } }
     LaunchedEffect(nearEnd, state.items.size) { if (nearEnd) onLoadMore() }
-    val compact = viewMode == "compact"
-    val c = androidx.compose.ui.platform.LocalContext.current.container
-    val auth by c.auth.state.collectAsStateWithLifecycle()
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val marks = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateMapOf<String, String?>() }
-    val snack = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
     PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh, modifier = modifier.fillMaxSize()) {
         LazyVerticalStaggeredGrid(
-            columns = StaggeredGridCells.Adaptive(if (compact) 420.dp else 300.dp),
+            columns = StaggeredGridCells.Adaptive(300.dp),
             state = gridState,
             contentPadding = contentPadding,
-            verticalItemSpacing = if (compact) 8.dp else 12.dp,
+            verticalItemSpacing = 12.dp,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
@@ -99,16 +89,9 @@ fun FeedList(
             if (state.loading && state.items.isEmpty() && state.efficiencyProgress == null) {
                 items(3, key = { "sk$it" }) { SkeletonCard() }
             }
-            items(state.items, key = { it.id }) { item ->
-                val banner = if (marks.containsKey(item.id)) item.copy(listType = marks[item.id]) else item
+            items(state.items, key = { it.id }) { banner ->
                 val distance = here?.let { h -> if (banner.startLatitude != null && banner.startLongitude != null) Format.haversine(h.first, h.second, banner.startLatitude, banner.startLongitude) else null }
-                if (compact) BannerRow(banner, onClick = { onOpen(banner.id) }, selected = banner.id == selectedId, distanceMeters = distance, modifier = Modifier.animateItem(),
-                    onListType = if (auth.signedIn) { lt -> scope.launch {
-                        runCatching { c.repo.setListType(banner.id, lt) }
-                            .onSuccess { marks[banner.id] = if (lt == org.openbanners.app.data.ListType.NONE) null else lt.api }
-                            .onFailure { snack.value = it.message }
-                    } } else null)
-                else BannerCard(banner, onClick = { onOpen(banner.id) }, selected = banner.id == selectedId, distanceMeters = distance, modifier = Modifier.animateItem())
+                BannerCard(banner, onClick = { onOpen(banner.id) }, selected = banner.id == selectedId, distanceMeters = distance, modifier = Modifier.animateItem())
             }
             if (!state.loading && state.items.isEmpty() && state.loaded) {
                 fullItem("empty") {
