@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import org.openbanners.app.ui.map.missionColors
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -325,9 +326,11 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                     item(key = "missionsHeader") {
                         Text(t("Missions"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp))
                     }
+                    val colors = missionColors(detail.orderedMissions.size)
                     itemsIndexed(detail.orderedMissions, key = { i, m -> "m$i" + (m.id ?: "") }) { index, mission ->
                         MissionCard(
                             index = index,
+                            color = colors[index],
                             mission = mission,
                             expanded = index in expanded.value,
                             onToggle = { expanded.value = if (index in expanded.value) expanded.value - index else expanded.value + index },
@@ -522,6 +525,7 @@ private fun NoteCard(note: String?, saving: Boolean, onSave: (String) -> Unit, m
 @Composable
 private fun MissionCard(
     index: Int,
+    color: Int,
     mission: Mission,
     expanded: Boolean,
     onToggle: () -> Unit,
@@ -534,9 +538,10 @@ private fun MissionCard(
     val ppSteps = mission.steps.count { it.isPassphrase }
     Card(modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(shape = CircleShape, color = if (mission.isOffline) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(36.dp)) {
+            // The mission's rainbow colour, as on the website's mission list and the route map (offline stays red).
+            Surface(shape = CircleShape, color = if (mission.isOffline) MaterialTheme.colorScheme.errorContainer else androidx.compose.ui.graphics.Color(color), modifier = Modifier.size(36.dp)) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text("${index + 1}", style = MaterialTheme.typography.titleSmall, color = if (mission.isOffline) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("${index + 1}", style = MaterialTheme.typography.titleSmall, color = if (mission.isOffline) MaterialTheme.colorScheme.onErrorContainer else androidx.compose.ui.graphics.Color.White)
                 }
             }
             Spacer(Modifier.width(12.dp))

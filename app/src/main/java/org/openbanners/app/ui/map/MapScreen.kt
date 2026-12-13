@@ -248,7 +248,7 @@ fun MapScreen(nav: AppNav) {
                     // rainbow colour (missionColors: hsl(i*300/n, 80%, 42%)), dashed white hops between missions.
                     val density = context.resources.displayMetrics.density
                     val missionsRoute = route?.takeIf { it.first == selectedId }?.second.orEmpty()
-                    val colors = missionsRoute.indices.map { i -> androidx.compose.ui.graphics.Color.hsl(org.openbanners.app.planner.MissionPlans.missionHue(i + 1, missionsRoute.size), 0.8f, 0.42f).toArgb() }
+                    val colors = missionColors(missionsRoute.size)
                     fun line(pts: List<Pair<Double, Double>>, color: Int, widthDp: Float, dashed: Boolean = false) =
                         routeOverlay.add(org.osmdroid.views.overlay.Polyline(mv).apply {
                             setPoints(pts.map { GeoPoint(it.first, it.second) })
@@ -330,8 +330,7 @@ fun MapScreen(nav: AppNav) {
                         val start = missionsRoute[i].firstOrNull() ?: return@forEach
                         markers.add(Marker(mv).apply {
                             position = GeoPoint(start.first, start.second)
-                            icon = if (i == 0) labelMarker(context, "1", 0xFF1E8E4E.toInt(), 0xFFFFFFFF.toInt(), 22f)
-                                else labelMarker(context, (i + 1).toString(), 0xFFFFFFFF.toInt(), 0xFF1B1B1F.toInt(), 22f, stroke = colors[i])
+                            icon = missionStartMarker(context, i, colors[i])
                             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                             infoWindow = null
                             setOnMarkerClickListener { _, _ -> false }
@@ -339,7 +338,7 @@ fun MapScreen(nav: AppNav) {
                     }
                     walk.lastOrNull()?.let { end ->
                         // Beside the marker when the last portal is also a mission start (website isOnStartMarker).
-                        val shifted = missionsRoute.any { m -> m.firstOrNull()?.let { kotlin.math.abs(it.first - end.first) < 0.00015 && kotlin.math.abs(it.second - end.second) < 0.00015 } == true }
+                        val shifted = missionsRoute.any { m -> m.firstOrNull()?.let { sameSpot(it, end) } == true }
                         markers.add(Marker(mv).apply {
                             position = GeoPoint(end.first, end.second)
                             icon = finishMarker(context)

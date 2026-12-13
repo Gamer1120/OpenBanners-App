@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
@@ -232,3 +233,17 @@ fun finishMarker(context: Context): BitmapDrawable {
     c.drawPath(flag, p)
     return BitmapDrawable(context.resources, bmp)
 }
+
+/** The banner page's mission rainbow (website missionColors): hsl(i * 300 / count, 80%, 42%), as ARGB. */
+fun missionColors(count: Int): List<Int> = List(count) { i ->
+    androidx.compose.ui.graphics.Color.hsl(Math.round(i * 300.0 / maxOf(1, count)).toFloat(), 0.8f, 0.42f).toArgb()
+}
+
+/** Numbered mission start (website .mk-num, 22 dp): white with a border in the mission's colour; mission 1 green. */
+fun missionStartMarker(context: Context, index: Int, color: Int): BitmapDrawable =
+    if (index == 0) labelMarker(context, "1", 0xFF1E8E4E.toInt(), 0xFFFFFFFF.toInt(), 22f)
+    else labelMarker(context, (index + 1).toString(), 0xFFFFFFFF.toInt(), 0xFF1B1B1F.toInt(), 22f, stroke = color)
+
+/** Within ~15 m counts as the same portal (website SAME_SPOT_DEGREES), e.g. a finish on a start marker. */
+fun sameSpot(a: Pair<Double, Double>, b: Pair<Double, Double>): Boolean =
+    kotlin.math.abs(a.first - b.first) < 0.00015 && kotlin.math.abs(a.second - b.second) < 0.00015
