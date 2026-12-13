@@ -34,8 +34,8 @@ lists only the old test key (42:ED:88:…:CA:27). Add:
 ## 3. Google Play
 - Create the app `org.openbanners.app` (needs a developer account; an organization account avoids the personal-account
   rule of a 12-tester closed test for 14 days before production).
-- Listing: copy from `fastlane/metadata/android/en-US/` (title, short and full description, screenshots). Still
-  missing: a 512×512 icon and a 1024×500 feature graphic.
+- Listing: copy from `fastlane/metadata/android/en-US/` (title, short and full description, six phone screenshots,
+  `images/icon.png` 512×512 and `images/featureGraphic.png` 1024×500, both drawn from the launcher icon).
 - Privacy policy URL: https://openbanners.org/privacy (the app shows the same page under You → Privacy).
 - Data safety (draft answers, check them): no data shared with third parties; data collected only when signed in
   and only for app functionality: user IDs (Bannergress account ID), user content (notes, plans, passphrase answers,
