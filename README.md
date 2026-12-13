@@ -32,3 +32,7 @@ Store listing (Play / F-Droid, fastlane layout): `fastlane/metadata/android/en-U
 per versionCode and phone screenshots.
 
 Screenshots: `tools/emu.sh` (headless emulator helpers).
+
+## License
+
+MIT, see [LICENSE](LICENSE).
