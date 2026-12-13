@@ -1,6 +1,7 @@
 package org.openbanners.app.ui.components
 
 import kotlinx.coroutines.CoroutineScope
+import org.openbanners.app.data.friendlyError
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -74,7 +75,7 @@ class PagedFeed(
                 topUp()
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                _state.value = _state.value.copy(loading = false, refreshing = false, error = e.message ?: t("Couldn't load banners."), loaded = true, fromCache = _state.value.items.isNotEmpty())
+                _state.value = _state.value.copy(loading = false, refreshing = false, error = friendlyError(e, t("Couldn't load banners.")), loaded = true, fromCache = _state.value.items.isNotEmpty())
             }
         }
     }
@@ -104,7 +105,7 @@ class PagedFeed(
             _state.value = FeedState(items = shown(sorted), endReached = true, loaded = true, fetched = sorted.size)
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            _state.value = FeedState(error = e.message ?: t("Couldn't load banners for this place."), loaded = true)
+            _state.value = FeedState(error = friendlyError(e, t("Couldn't load banners for this place.")), loaded = true)
         }
     }
 
@@ -140,7 +141,7 @@ class PagedFeed(
                 _state.value = _state.value.copy(items = shown(raw), loadingMore = false, endReached = end, fetched = raw.size)
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                _state.value = _state.value.copy(loadingMore = false, error = e.message)
+                _state.value = _state.value.copy(loadingMore = false, error = friendlyError(e))
             }
         }
     }

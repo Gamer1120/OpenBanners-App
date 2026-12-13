@@ -75,7 +75,7 @@ class AuthManager(context: Context, private val http: OkHttpClient) {
             }
             null
         } catch (e: Exception) {
-            t("Couldn't reach Bannergress.") + " ${e.message}"
+            friendlyError(e, t("Couldn't reach Bannergress."))
         }
     }
 

@@ -91,7 +91,8 @@ class SearchViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     fun addRecent(query: String) {
-        recent.value = (listOf(query) + recent.value.filter { !it.equals(query, ignoreCase = true) }).take(8)
+        // "Ensche" saved during a typing pause makes way for "Enschede".
+        recent.value = (listOf(query) + recent.value.filter { !query.startsWith(it, ignoreCase = true) }).take(8)
         c.settings.recentSearches = recent.value
     }
 
@@ -121,8 +122,8 @@ fun SearchScreen(nav: AppNav, initialQuery: String? = null) {
     // Recent searches once typing has paused for 1.5 s.
     LaunchedEffect(text) {
         val q = text.trim()
-        if (q.isEmpty()) { vm.clear(); return@LaunchedEffect }
-        if (q.length < MIN_QUERY_LENGTH) return@LaunchedEffect
+        // Too short (or cleared): drop the old results so they don't sit under the new text.
+        if (q.length < MIN_QUERY_LENGTH) { vm.clear(); return@LaunchedEffect }
         kotlinx.coroutines.delay(SEARCH_DEBOUNCE_MS)
         vm.submit(q, remember = false)
         kotlinx.coroutines.delay(RECENT_SEARCH_IDLE_MS - SEARCH_DEBOUNCE_MS)
@@ -151,6 +152,8 @@ fun SearchScreen(nav: AppNav, initialQuery: String? = null) {
             )
             if (submitted.isEmpty()) {
                 Column(Modifier.padding(horizontal = 16.dp)) {
+                    // Website SearchPage: a hint while the query is still under MIN_QUERY_LENGTH.
+                    if (text.isNotBlank()) Text(t("Keep typing…"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
                     if (recent.isNotEmpty()) {
                         Row { Box(Modifier.weight(1f)) { SectionTitle(t("Recent searches")) }; TextButton(onClick = { vm.clearRecent() }) { Text(t("Clear")) } }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

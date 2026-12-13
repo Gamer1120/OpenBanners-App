@@ -1,6 +1,7 @@
 package org.openbanners.app.ui.profile
 
 import android.os.Build
+import org.openbanners.app.data.friendlyError
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -114,7 +115,7 @@ fun SettingsScreen(nav: AppNav) {
 
     LaunchedEffect(auth.signedIn) {
         if (!auth.signedIn) return@LaunchedEffect
-        launch { runCatching { c.openBanners.userSettings() }.onSuccess { userSettings = it }.onFailure { userError = it.message } }
+        launch { runCatching { c.openBanners.userSettings() }.onSuccess { userSettings = it }.onFailure { userError = friendlyError(it) } }
         launch { runCatching { c.openBanners.exportStatus() }.onSuccess { nextExport = it.nextExportAt } }
         launch { runCatching { c.openBanners.overlayBackup() }.onSuccess { backup = it }.onFailure { backupError = true } }
     }
@@ -184,10 +185,19 @@ fun SettingsScreen(nav: AppNav) {
                         val off = syncStatus == SettingsSync.Status.OFF
                         Text(if (off) t("Syncing is off. Your settings stay on this device only.") else t("Your language, map filters, view, city and recent plans are saved with your Bannergress account, so they follow you to other devices where you sign in."), style = MaterialTheme.typography.bodyMedium)
                         if (syncError != null || syncStatus == SettingsSync.Status.ERROR) Text(t("Couldn't sync your settings right now. They're still saved on this device."), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                        FilledTonalButton(onClick = {
+                        var confirmRemove by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                        val run = {
                             syncError = null
-                            scope.launch { runCatching { if (off) c.sync.turnOn() else c.sync.removeFromServer() }.onFailure { syncError = it.message } }
-                        }, enabled = syncStatus != SettingsSync.Status.SYNCING, modifier = Modifier.padding(top = 8.dp)) { Text(if (off) t("Turn syncing on") else t("Remove my synced settings")) }
+                            scope.launch { runCatching { if (off) c.sync.turnOn() else c.sync.removeFromServer() }.onFailure { syncError = friendlyError(it) } }
+                        }
+                        FilledTonalButton(onClick = { if (off) run() else confirmRemove = true }, enabled = syncStatus != SettingsSync.Status.SYNCING, modifier = Modifier.padding(top = 8.dp)) { Text(if (off) t("Turn syncing on") else t("Remove my synced settings")) }
+                        if (confirmRemove) androidx.compose.material3.AlertDialog(
+                            onDismissRequest = { confirmRemove = false },
+                            title = { Text(t("Remove your synced settings?")) },
+                            text = { Text(t("This deletes them from your Bannergress account and turns syncing off. They stay on this device.")) },
+                            confirmButton = { TextButton(onClick = { confirmRemove = false; run() }) { Text(t("Remove")) } },
+                            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(t("Cancel")) } },
+                        )
                     }
                 }
             }
@@ -240,7 +250,7 @@ fun SettingsScreen(nav: AppNav) {
                             fun change(ask: Boolean? = null, block: Boolean? = null) = scope.launch {
                                 userError = null
                                 try { userSettings = c.openBanners.saveUserSettings(ask, block) } catch (e: Exception) {
-                                    userError = if ((e as? ApiException)?.code == "not_verified") t("Verify your agent name on Bannergress to use this.") else e.message
+                                    userError = if ((e as? ApiException)?.code == "not_verified") t("Verify your agent name on Bannergress to use this.") else friendlyError(e)
                                 }
                             }
                             SwitchRow(t("Ask after I mark a banner done"), t("Whether its passphrases were the mission numbers."), us.askAfterDone) { change(ask = it) }

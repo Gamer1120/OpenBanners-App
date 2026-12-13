@@ -1,6 +1,7 @@
 package org.openbanners.app.ui.map
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import org.openbanners.app.data.friendlyError
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
@@ -124,7 +125,7 @@ class MapViewModel(private val c: AppContainer) : ViewModel() {
                 error.value = null
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                error.value = e.message
+                error.value = friendlyError(e)
             } finally {
                 loading.value = false
             }
@@ -472,7 +473,7 @@ private fun MapFilterSheet(initial: MapFilters, signedIn: Boolean, showOffline: 
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(t("Map filters"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                androidx.compose.material3.TextButton(onClick = { set(MapFilters(status = if (signedIn) "hideDone" else "all")); if (showOffline) onShowOffline(false) }) { Text(t("Reset")) }
+                androidx.compose.material3.TextButton(onClick = { set(MapFilters(status = "all")); if (showOffline) onShowOffline(false) }) { Text(t("Reset")) }
             }
             org.openbanners.app.ui.components.SwitchRow(t("Show offline banners"), null, showOffline) { onShowOffline(it) }
             Text(t("Missions"), style = MaterialTheme.typography.titleSmall)

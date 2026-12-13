@@ -17,16 +17,24 @@ class PlaceStore(private val dir: File, private val api: BannergressApi) {
     suspend fun children(parentId: String): List<Place> = store("children-$parentId", api.places(parentPlaceId = parentId))
     suspend fun search(query: String): List<Place> = api.places(query = query)
 
-    suspend fun place(id: String): Place? {
-        cached("place-$id")?.firstOrNull()?.let { return it }
-        return api.place(id).also { store("place-$id", listOf(it)) }
-    }
+    suspend fun place(id: String): Place? = cachedPlace(id) { true }
 
     /** A place with its parents; places cached before parents were kept are fetched again. */
-    suspend fun withParents(id: String): Place? {
-        cached("place-$id")?.firstOrNull()?.takeIf { it.parentPlace != null || it.type == "country" }?.let { return it }
-        return api.place(id).also { store("place-$id", listOf(it)) }
+    suspend fun withParents(id: String): Place? = cachedPlace(id) { it.parentPlace != null || it.type == "country" }
+
+    /**
+     * A cached place younger than [FRESH_MS] is used as is; an older one is fetched again so banner counts
+     * don't drift apart between screens, and only used when that fails (offline).
+     */
+    private suspend fun cachedPlace(id: String, usable: (Place) -> Boolean): Place? {
+        val key = "place-$id"
+        val hit = cached(key)?.firstOrNull()?.takeIf(usable)
+        val age = withContext(Dispatchers.IO) { System.currentTimeMillis() - file(key).lastModified() }
+        if (hit != null && age in 0 until FRESH_MS) return hit
+        return try { api.place(id).also { store(key, listOf(it)) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { hit ?: throw e }
     }
+
+    private companion object { const val FRESH_MS = 60 * 60 * 1000L }
 
     /**
      * Your country / province / city: the locality of the nearest banners' start places that contains you

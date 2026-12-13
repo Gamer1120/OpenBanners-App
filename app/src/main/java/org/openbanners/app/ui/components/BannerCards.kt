@@ -270,7 +270,8 @@ fun BannerRow(banner: BannerSummary, onClick: () -> Unit, modifier: Modifier = M
                     StatLine(Icons.Outlined.Flag, "${banner.numberOfMissions}")
                     StatLine(Icons.Outlined.Route, Format.distance(banner.lengthMeters))
                     // Map cards (website BannerRow): the walk at 4.5 km/h instead of a distance.
-                    if (walkTime) banner.lengthMeters?.let { m -> StatLine(Icons.AutoMirrored.Outlined.DirectionsWalk, t("{time} walk", "time" to "~" + Format.walkMinutes(m))) }
+                    // Too long to walk in a day (e.g. 380 km): the route length above says enough.
+                    if (walkTime) banner.lengthMeters?.takeIf { it <= MAX_WALK_METERS }?.let { m -> StatLine(Icons.AutoMirrored.Outlined.DirectionsWalk, t("{time} walk", "time" to "~" + Format.walkMinutes(m))) }
                     else distanceMeters?.let { StatLine(Icons.Outlined.Place, Format.distanceAway(it)) }
                 }
             }
@@ -278,6 +279,9 @@ fun BannerRow(banner: BannerSummary, onClick: () -> Unit, modifier: Modifier = M
         }
     }
 }
+
+/** Longest route that still gets a walking time (about 10 hours at 4.5 km/h). */
+const val MAX_WALK_METERS = 45_000L
 
 /** To do / Done / Hide on a compact row (website BannergressListActions): same call as the banner page. */
 @Composable

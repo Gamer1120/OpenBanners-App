@@ -1,6 +1,7 @@
 package org.openbanners.app.ui.detail
 
 import androidx.lifecycle.ViewModel
+import org.openbanners.app.data.friendlyError
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -83,7 +84,7 @@ class BannerDetailViewModel(private val c: AppContainer, private val id: String,
             _state.value = _state.value.copy(
                 loading = false, refreshing = false,
                 notFound = (e as? ApiException)?.status == 404,
-                error = if (_state.value.detail == null) (e.message ?: t("Couldn't load this banner.")) else null,
+                error = if (_state.value.detail == null) (friendlyError(e, t("Couldn't load this banner."))) else null,
                 message = if (_state.value.detail != null) t("Offline: showing the saved copy.") else null,
             )
             _state.value.detail?.let { loadExtras(it) }
@@ -97,7 +98,7 @@ class BannerDetailViewModel(private val c: AppContainer, private val id: String,
                 _state.value = _state.value.copy(passphrases = c.openBanners.passphrases(id), passphraseError = null)
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                _state.value = _state.value.copy(passphraseError = e.message)
+                _state.value = _state.value.copy(passphraseError = friendlyError(e))
             }
         }
         if (signedIn && (_state.value.note == null || force)) {
@@ -138,7 +139,7 @@ class BannerDetailViewModel(private val c: AppContainer, private val id: String,
                 })
                 if (next == ListType.DONE) maybeAskAfterDone()
             } catch (e: Exception) {
-                _state.value = _state.value.copy(listBusy = false, message = e.message ?: t("Couldn't change the list."))
+                _state.value = _state.value.copy(listBusy = false, message = friendlyError(e, t("Couldn't change the list.")))
             }
         }
     }
@@ -166,7 +167,7 @@ class BannerDetailViewModel(private val c: AppContainer, private val id: String,
         try {
             _state.value = _state.value.copy(passphrases = c.openBanners.vote(answerId, vote))
         } catch (e: Exception) {
-            _state.value = _state.value.copy(message = e.message)
+            _state.value = _state.value.copy(message = friendlyError(e))
         }
     }
 
@@ -179,7 +180,7 @@ class BannerDetailViewModel(private val c: AppContainer, private val id: String,
             _state.value = _state.value.copy(passphrases = listing, message = if (isNumber) null else if (author) t("Thanks! Your answer is visible now.") else t("Thanks! Your answer is in review."))
             onDone(isNumber)
         } catch (e: Exception) {
-            _state.value = _state.value.copy(message = e.message)
+            _state.value = _state.value.copy(message = friendlyError(e))
         }
     }
 
@@ -191,7 +192,7 @@ class BannerDetailViewModel(private val c: AppContainer, private val id: String,
             val (listing, ids) = c.openBanners.submitAnswers(id, slots.map { AnswerInput(it.missionId, it.stepIndex, "number") })
             _state.value = _state.value.copy(passphrases = listing, passphraseBusy = false, filledIds = ids, donePrompt = if (fromPrompt) true else _state.value.donePrompt)
         } catch (e: Exception) {
-            _state.value = _state.value.copy(passphraseBusy = false, message = e.message)
+            _state.value = _state.value.copy(passphraseBusy = false, message = friendlyError(e))
         }
     }
 
@@ -202,7 +203,7 @@ class BannerDetailViewModel(private val c: AppContainer, private val id: String,
         try {
             _state.value = _state.value.copy(passphrases = c.openBanners.withdrawAnswers(id, ids), passphraseBusy = false, filledIds = null)
         } catch (e: Exception) {
-            _state.value = _state.value.copy(passphraseBusy = false, message = e.message)
+            _state.value = _state.value.copy(passphraseBusy = false, message = friendlyError(e))
         }
     }
 
@@ -213,7 +214,7 @@ class BannerDetailViewModel(private val c: AppContainer, private val id: String,
         try {
             _state.value = _state.value.copy(passphrases = c.openBanners.authorAction(id, body))
         } catch (e: Exception) {
-            _state.value = _state.value.copy(message = e.message)
+            _state.value = _state.value.copy(message = friendlyError(e))
         }
     }
 
@@ -228,7 +229,7 @@ class BannerDetailViewModel(private val c: AppContainer, private val id: String,
             val saved = c.openBanners.saveNote(id, text)
             _state.value = _state.value.copy(note = saved.note?.text ?: text, noteSaving = false, message = t("Note saved"))
         } catch (e: Exception) {
-            _state.value = _state.value.copy(noteSaving = false, message = e.message ?: t("Couldn't save the note."))
+            _state.value = _state.value.copy(noteSaving = false, message = friendlyError(e, t("Couldn't save the note.")))
         }
     }
 

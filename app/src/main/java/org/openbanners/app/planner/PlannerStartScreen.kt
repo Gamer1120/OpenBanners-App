@@ -1,6 +1,7 @@
 package org.openbanners.app.planner
 
 import androidx.compose.foundation.clickable
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -87,7 +88,9 @@ fun PlannerStartScreen(nav: AppNav) {
         if (!auth.signedIn) nav.signIn() else vm.create(banner) { id -> nav.openPlan(id) }
     }
 
-    Scaffold(topBar = {
+    val snackbar = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    Scaffold(snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) }, topBar = {
         TopAppBar(
             title = { Text(t("Mission Day planner"), fontWeight = FontWeight.SemiBold) },
             navigationIcon = { IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) } },
@@ -120,7 +123,16 @@ fun PlannerStartScreen(nav: AppNav) {
                             Text(tn("{count} mission planned", "{count} missions planned", entry.missions) + if (entry.readOnly) " · " + t("view only") else "")
                         },
                         trailingContent = {
-                            IconButton(onClick = { RecentPlans.forget(context, entry.id) }) {
+                            IconButton(onClick = {
+                                // Only the link brings a plan back, so offer Undo.
+                                val before = RecentPlans.read(context)
+                                RecentPlans.forget(context, entry.id)
+                                snackbar.currentSnackbarData?.dismiss()
+                                scope.launch {
+                                    val r = snackbar.showSnackbar(t("Removed “{title}” from your plans.", "title" to entry.title), t("Undo"), duration = androidx.compose.material3.SnackbarDuration.Long)
+                                    if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) RecentPlans.restore(context, before)
+                                }
+                            }) {
                                 Icon(Icons.Outlined.Close, t("Remove {plan} from this list", "plan" to entry.title))
                             }
                         },

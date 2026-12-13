@@ -143,7 +143,15 @@ fun ProfileScreen(nav: AppNav) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (auth.signedIn) {
                                 auth.agent?.let { a -> FilledTonalButton(onClick = { nav.openAgent(a) }) { Text(t("Your banners")) } }
-                                OutlinedButton(onClick = { c.auth.signOut(); scope.launch { c.repo.clearAccountData() } }) { Text(t("Sign out")) }
+                                var confirmSignOut by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+                                OutlinedButton(onClick = { confirmSignOut = true }) { Text(t("Sign out")) }
+                                if (confirmSignOut) androidx.compose.material3.AlertDialog(
+                                    onDismissRequest = { confirmSignOut = false },
+                                    title = { Text(t("Sign out?")) },
+                                    text = { Text(t("Your To do and Done lists stay with your Bannergress account. This device forgets them until you sign in again.")) },
+                                    confirmButton = { androidx.compose.material3.TextButton(onClick = { confirmSignOut = false; c.auth.signOut(); scope.launch { c.repo.clearAccountData() } }) { Text(t("Sign out")) } },
+                                    dismissButton = { androidx.compose.material3.TextButton(onClick = { confirmSignOut = false }) { Text(t("Cancel")) } },
+                                )
                             } else {
                                 Button(onClick = { nav.signIn() }) { Text(t("Sign in with Bannergress")) }
                             }
@@ -186,7 +194,7 @@ fun ProfileScreen(nav: AppNav) {
             item { NavRow(Icons.Outlined.Code, t("Source code"), "github.com/Gamer1120/OpenBanners") { nav.openExternal("https://github.com/Gamer1120/OpenBanners") } }
             item {
                 if (telegram) TelegramJoinDialog(nav) { telegram = false }
-                Text(t("This website is not associated with Bannergress, Ingress and/or Niantic. This website is an alternative, open-source front-end for Bannergress's back-end."),
+                Text(t("This app is not associated with Bannergress, Ingress and/or Niantic. It is an alternative, open-source front-end for Bannergress's back-end."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
                 Text(
                     "OpenBanners ${BuildConfig.VERSION_NAME} · " + tn("{count} banner saved for offline", "{count} banners saved for offline", saved) + " · " + t("Banner data from Bannergress") + " · " + t("© {osm} contributors", "osm" to "OpenStreetMap"),

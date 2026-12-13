@@ -112,6 +112,7 @@ import org.openbanners.app.data.PassphraseListing
 import org.openbanners.app.i18n.t
 import org.openbanners.app.ui.AppNav
 import org.openbanners.app.ui.components.BannerPicture
+import org.openbanners.app.ui.components.MAX_WALK_METERS
 import org.openbanners.app.ui.components.EmptyState
 import org.openbanners.app.ui.theme.isDarkTheme
 import org.openbanners.app.data.BannerFacts
@@ -313,7 +314,7 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                         }
                     }
                     item(key = "aboutSite") {
-                        Text(t("This website is not associated with Bannergress, Ingress and/or Niantic. This website is an alternative, open-source front-end for Bannergress's back-end."),
+                        Text(t("This app is not associated with Bannergress, Ingress and/or Niantic. It is an alternative, open-source front-end for Bannergress's back-end."),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
                     }
                 } else if (detail != null) {
@@ -434,10 +435,23 @@ private fun StatsGrid(s: DetailState, modifier: Modifier) {
     val sum = s.summary ?: return
     val missions = d?.orderedMissions.orEmpty()
     // Website KeyNumbers: distance, missions, time, unique portals, missions per km, order.
-    val stats = buildList {
+    val captions = mutableMapOf<String, String?>()
+    val stats = buildList<Pair<String, String>> {
         add(t("Distance") to Format.distance(sum.lengthMeters))
         add(t("Missions") to sum.numberOfMissions.toString())
-        add(t("Est. time") to (d?.let { BannerFacts.totalDurationMs(missions, sum.numberOfMissions)?.let { ms -> Format.duration(ms) } } ?: "?"))
+        // Players' average times when every mission has one, else the walk at 4.5 km/h (as on map cards).
+        val avg = d?.let { BannerFacts.totalDurationMs(missions, sum.numberOfMissions) }
+        val walkM = sum.lengthMeters?.takeIf { it in 1..MAX_WALK_METERS }
+        add(t("Est. time") to when {
+            avg != null -> Format.duration(avg) ?: "?"
+            walkM != null -> "~" + Format.walkMinutes(walkM)
+            else -> "?"
+        })
+        captions[t("Est. time")] = when {
+            avg != null -> t("Players' average")
+            walkM != null -> t("Walking at 4.5 km/h")
+            else -> null
+        }
         if (d != null) {
             val (portals, hidden) = BannerFacts.uniquePortals(missions)
             add(t("Unique portals") to (portals.toString() + if (hidden) "+" else ""))
@@ -454,6 +468,7 @@ private fun StatsGrid(s: DetailState, modifier: Modifier) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                     Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(value, style = MaterialTheme.typography.titleLarge, maxLines = 2)
+                    captions[label]?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2) }
                 }
             }
         }

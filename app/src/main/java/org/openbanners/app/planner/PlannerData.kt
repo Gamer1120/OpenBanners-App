@@ -89,6 +89,11 @@ object RecentPlans {
 
     fun forget(context: Context, planId: String) = save(context, RecentPlanList.forget(read(context), planId))
 
+    /** Puts back a list read before [forget] (the start screen's Undo). */
+    fun restore(context: Context, json: String?) {
+        if (json == null) write(context, null) else save(context, json)
+    }
+
     private fun save(context: Context, json: String) {
         prefs(context).edit().putString(KEY, json).apply()
         _changes.value++

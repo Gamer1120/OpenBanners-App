@@ -1,6 +1,7 @@
 package org.openbanners.app.ui.profile
 
 import android.content.Intent
+import org.openbanners.app.data.friendlyError
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -190,7 +191,7 @@ private fun TextLine(key: String, form: String, label: String, english: String, 
                     busy = true; error = null
                     scope.launch {
                         try { onSuggested(c.openBanners.suggestTranslation(language, key, form.ifEmpty { null }, clean)); mode = "sent" }
-                        catch (e: Exception) { if ((e as? ApiException)?.status == 401) mode = "login" else error = e.message }
+                        catch (e: Exception) { if ((e as? ApiException)?.status == 401) mode = "login" else error = friendlyError(e) }
                         busy = false
                     }
                 }, enabled = !busy && text.isNotBlank()) { Text(t("Suggest")) }
