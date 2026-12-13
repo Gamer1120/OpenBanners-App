@@ -8,20 +8,21 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
-// Signing keys live outside the repo. The release key (upload key for Play, or the F-Droid/GitHub key) is read from
-// ~/.config/openbanners-app-release-signing/keystore.properties or the OB_RELEASE_* environment variables (CI);
-// without it, release builds fall back to the local test key, and without that they are unsigned.
+// Signing keys live outside the repo, like OpenBanners Overlay. The release key is the OpenBanners key (it signs the
+// GitHub/F-Droid APKs and is the upload key for Google Play): ~/.config/openbanners-signing/keystore.properties
+// (storeFile, storePassword, keyAlias, keyPassword) or, on CI, the SIGNING_* environment variables. Without it,
+// release builds fall back to the local test key, and without that they are unsigned.
 fun signingProps(dir: String) = Properties().apply {
     val f = File(System.getProperty("user.home"), ".config/$dir/keystore.properties")
     if (f.exists()) f.inputStream().use { load(it) }
 }
 val testSigning = signingProps("openbanners-app-test-signing")
-val releaseSigning = signingProps("openbanners-app-release-signing").apply {
-    System.getenv("OB_RELEASE_STORE_FILE")?.let {
+val releaseSigning = signingProps("openbanners-signing").apply {
+    if (getProperty("storeFile") == null) System.getenv("SIGNING_STORE_FILE")?.let {
         setProperty("storeFile", it)
-        setProperty("storePassword", System.getenv("OB_RELEASE_STORE_PASSWORD") ?: "")
-        setProperty("keyAlias", System.getenv("OB_RELEASE_KEY_ALIAS") ?: "")
-        setProperty("keyPassword", System.getenv("OB_RELEASE_KEY_PASSWORD") ?: "")
+        setProperty("storePassword", System.getenv("SIGNING_STORE_PASSWORD") ?: "")
+        setProperty("keyAlias", System.getenv("SIGNING_KEY_ALIAS") ?: "")
+        setProperty("keyPassword", System.getenv("SIGNING_KEY_PASSWORD") ?: "")
     }
 }
 
@@ -33,9 +34,16 @@ android {
         applicationId = "org.openbanners.app"
         minSdk = 26
         targetSdk = 36
+        // Release = tag vN with versionCode N (Overlay's scheme); the version shown is the same number.
         versionCode = 3
-        versionName = "0.3"
+        versionName = versionCode.toString()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // F-Droid rejects the Google dependency-info block in APKs; the AAB keeps it for Play's SDK Index.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = true
     }
 
     signingConfigs {

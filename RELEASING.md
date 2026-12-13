@@ -1,68 +1,68 @@
 # Releasing OpenBanners for Android
 
-State on 2026-12-13: version 0.3 (versionCode 3). The app matches openbanners.org screen by screen (see
-FEATURES.md, "Side-by-side check"). The release build (R8, shrunk) runs on the emulator as the `staging` variant. The
-store listing is in `fastlane/metadata/android/en-US/`. What is left needs your accounts or your decisions.
+Releases work like OpenBanners Overlay: the same OpenBanners signing key, the same GitHub workflows and Play scripts.
+The details for Google Play are in [docs/google-play.md](docs/google-play.md).
 
-## 1. Release key (decision: who keeps it)
-Recommended: **Play App Signing**. Google keeps the app signing key and you keep only an upload key, which can be
-reset if you lose it. GitHub/F-Droid APKs are then signed with a different key (see 4 and 5).
+State on 2026-12-13: versionCode 3, not released yet. The app matches openbanners.org screen by screen (see
+FEATURES.md, "Side-by-side check"). The store listing and screenshots are in `fastlane/metadata/android/en-US/`.
 
-Make the upload key once, outside the repo:
-```
-keytool -genkeypair -v -keystore ~/.config/openbanners-app-release-signing/upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000
-```
-and `~/.config/openbanners-app-release-signing/keystore.properties`:
-```
-storeFile=C:/Users/<you>/.config/openbanners-app-release-signing/upload.jks
-storePassword=…
-keyAlias=upload
-keyPassword=…
-```
-Then `./gradlew :app:bundleRelease` gives `app/build/outputs/bundle/release/app-release.aab` for Play, and
-`:app:assembleRelease` gives a signed APK. Back the keystore and passwords up somewhere other than this laptop.
+## Every release
 
-## 2. App Links: add the release fingerprints to openbanners.org (needed, or sign-in breaks)
-The sign-in redirect (`https://openbanners.org/app/signin`) and every openbanners.org link only open the app when
-`public/.well-known/assetlinks.json` (website repo) lists the SHA-256 of the key that signed the installed app. It now
-lists only the old test key (42:ED:88:…:CA:27). Add:
-- the **app signing key** SHA-256 from Play Console → Test and release → App integrity (with Play App Signing), and
-- the SHA-256 of the key you sign GitHub APKs with, and later F-Droid's, if those differ.
+1. Raise `versionCode` in `app/build.gradle.kts`. The version shown in the app is the same number ("OpenBanners v3").
+2. Write `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (at most 500 characters: it becomes the
+   Play release notes).
+3. Commit, then `git tag vN && git push origin main vN`.
+4. The **Release** workflow builds the signed APK + AAB, publishes the GitHub release
+   (`OpenBanners-App-vN.apk` / `.aab`) and uploads the AAB to Play's testing track.
+5. The **Promote to production** workflow moves the newest tested version to production the next night, once the app
+   has production access and releases go to open testing (see docs/google-play.md).
 
-`keytool -list -v -keystore upload.jks` shows a key's SHA-256. Deploy the website before the app reaches users.
+Every push to `main` and every pull request runs **App PR CI**: an unsigned release build plus the unit tests.
 
-## 3. Google Play
-- Create the app `org.openbanners.app` (needs a developer account; an organization account avoids the personal-account
-  rule of a 12-tester closed test for 14 days before production).
-- Listing: copy from `fastlane/metadata/android/en-US/` (title, short and full description, six phone screenshots,
-  `images/icon.png` 512×512 and `images/featureGraphic.png` 1024×500, both drawn from the launcher icon).
-- Privacy policy URL: https://openbanners.org/privacy (the app shows the same page under You → Privacy).
-- Data safety (draft answers, check them): no data shared with third parties; data collected only when signed in
-  and only for app functionality: user IDs (Bannergress account ID), user content (notes, plans, passphrase answers,
-  synced settings), sent encrypted in transit, deletable on request (GitHub issue) or in Settings. Approximate and
-  precise location are used on the device only (banners near you, map), not sent to OpenBanners. No ads, no analytics.
-- Content rating questionnaire: no violence, no user-to-user chat (Banner Together compares lists, it has no messages).
-- Start with **closed testing** (the beta in the plan), then production.
+## One-time setup (needs your accounts)
 
-## 4. GitHub releases
-`:app:assembleRelease` signed with your key → attach `app-release.apk` to a GitHub release with the changelog from
-`fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. The website's Overlay download dialog already links to
-GitHub releases the same way.
+1. **GitHub secrets** (Settings → Secrets and variables → Actions), from `~/.config/openbanners-signing/` on the
+   machine that has the Overlay setup:
+   - `SIGNING_KEYSTORE_BASE64`: `base64 -w0 <keystore>.jks`;
+   - `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`;
+   - `PLAY_SERVICE_ACCOUNT_JSON`.
 
-## 5. F-Droid
-The fastlane metadata is in the layout F-Droid reads. F-Droid builds from source and signs with its own key (add its
-SHA-256 to assetlinks.json too). Watch out: `io.getstream:stream-webrtc-android` (Banner Together live rooms) ships prebuilt
-native WebRTC libraries, which F-Droid may not accept. If they object, a flavor without live rooms (snapshot invite
-links still work) is the way out.
+   Without the signing secrets the Release workflow fails. Without the Play secret it skips the Play upload and the
+   nightly promotion stays quiet.
+2. **Local release builds:** the same `~/.config/openbanners-signing/keystore.properties` as Overlay (`storeFile`,
+   `storePassword`, `keyAlias`, `keyPassword`). Without it, release builds use the local test key, or stay unsigned.
+3. **Play Console:**
+   - Create the app `org.openbanners.app` (Maps & Navigation).
+   - Fill in the store listing and the app content forms; the answers are in docs/google-play.md.
+   - Give the Overlay service account access to this app.
+   - Upload the first AAB by hand, from the v3 GitHub release, to **closed testing**.
+   - Start the closed test: 12 testers for 14 days, then apply for production. After that, set the repo variable
+     `PLAY_TRACK=beta`, as Overlay does.
+4. **openbanners.org `assetlinks.json`:** add the OpenBanners key (`35:ED:71:…:7D:58`) and Play's app signing key
+   for this app (Play Console → App integrity). On 2026-12-13 the live file lists only the test key `42:ED:88:…`.
+   Deploy the way the website's AGENTS.md says: push to `main`, wait for the Docker image workflow, let Watchtower
+   update the server, then check `https://openbanners.org/.well-known/assetlinks.json`. Do this before testers
+   install, or the sign-in redirect won't open the app.
+5. **Website notice:** `tools/website-android-app-notice.patch` adds an "OpenBanners for Android" card for Android
+   browsers (apply with `git am` in the website repo; not pushed anywhere). It stays hidden until
+   `ANDROID_APP_LIVE = true` in `src/components/AndroidAppNotice.jsx`. Turn it on once the Play listing is public.
 
-## 6. Tell website visitors
-`tools/website-android-app-notice.patch` is a commit for the website repo (apply with `git am`; tests included and passing, not pushed anywhere): a dismissible "OpenBanners for Android, Get the app"
-card on the home page for Android browsers (not WebViews), linking to the Play Store. It is off: set
-`ANDROID_APP_LIVE = true` in `src/components/AndroidAppNotice.jsx` once the Play listing is public. People with the
-app installed don't see the site for openbanners.org links anyway (App Links).
+## F-Droid (later)
+
+The fastlane metadata is in the layout F-Droid reads. The APK doesn't include the dependency-info block, as in
+Overlay. Like Overlay, F-Droid could build the tag reproducibly (JDK 21, the same as the Release workflow) and
+publish our signed APK. Then F-Droid and GitHub installs can update each other.
+
+One thing to watch: `io.getstream:stream-webrtc-android` (Banner Together live rooms) ships prebuilt native WebRTC
+libraries, which F-Droid may not accept. If they object, the way out is a flavor without live rooms; snapshot invite
+links still work without them. Overlay's `docs/fdroid/` has the recipe and the merge request steps.
 
 ## Not tested live (on purpose)
-Anything that writes to a real account: To do/Done/Hide, notes, passphrase votes and suggestions, planner edits,
-settings sync, Overlay backup, translation suggestions, Banner Together with other people. Do these once with a
-test account (or your own, knowingly) before the closed test. They use the website's request code and are covered
-by unit tests against a mock server.
+
+Anything that writes to a real account:
+- To do / Done / Hide, notes, passphrase votes and suggestions;
+- planner edits, settings sync, the Overlay backup, translation suggestions;
+- Banner Together with other people.
+
+Try these once with a test account before the closed test. They use the website's request code, and unit tests
+cover them against a mock server.

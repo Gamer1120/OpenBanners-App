@@ -1,0 +1,29 @@
+name: App PR CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]  # most changes land on main directly
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test unsigned Android app
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+          problem-matcher: true
+      # The GitHub-hosted Ubuntu runner includes Android SDK 37.0.
+      - name: Build unsigned release APK and run JVM tests
+        run: ./gradlew --no-daemon assembleRelease testReleaseUnitTest

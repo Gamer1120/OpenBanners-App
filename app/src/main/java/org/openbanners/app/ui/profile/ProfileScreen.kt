@@ -197,7 +197,7 @@ fun ProfileScreen(nav: AppNav) {
                 Text(t("This app is not associated with Bannergress, Ingress and/or Niantic. It is an alternative, open-source front-end for Bannergress's back-end."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
                 Text(
-                    "OpenBanners ${BuildConfig.VERSION_NAME} · " + tn("{count} banner saved for offline", "{count} banners saved for offline", saved) + " · " + t("Banner data from Bannergress") + " · " + t("© {osm} contributors", "osm" to "OpenStreetMap"),
+                    "OpenBanners v${BuildConfig.VERSION_NAME} · " + tn("{count} banner saved for offline", "{count} banners saved for offline", saved) + " · " + t("Banner data from Bannergress") + " · " + t("© {osm} contributors", "osm" to "OpenStreetMap"),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp),
                 )
             }
