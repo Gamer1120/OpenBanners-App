@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Route
+import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.Card
@@ -192,6 +193,7 @@ fun StatLine(icon: ImageVector, text: String) {
 }
 
 /** A banner in a list: picture on top, title, place and key numbers. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun BannerCard(
     banner: BannerSummary,
@@ -229,9 +231,11 @@ fun BannerCard(
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            // Website wall card: missions, length, missions per km (walking icon), then distance and offline count.
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 StatLine(Icons.Outlined.Flag, tn("{count} mission", "{count} missions", banner.numberOfMissions))
                 StatLine(Icons.Outlined.Route, Format.distance(banner.lengthMeters))
+                Format.missionsPerKm(banner.numberOfMissions, banner.lengthMeters)?.let { StatLine(Icons.AutoMirrored.Outlined.DirectionsWalk, "$it/km") }
                 distanceMeters?.let { StatLine(Icons.Outlined.Place, t("{distance} away", "distance" to Format.distanceAway(it))) }
                 if (banner.numberOfDisabledMissions > 0) StatLine(Icons.Outlined.WarningAmber, t("{count} offline", "count" to banner.numberOfDisabledMissions))
             }

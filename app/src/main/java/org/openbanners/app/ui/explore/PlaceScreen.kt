@@ -17,6 +17,20 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.outlined.LocationCity
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -53,7 +67,7 @@ import org.openbanners.app.ui.components.fullItem
 import java.text.NumberFormat
 
 class PlaceViewModel(private val c: AppContainer, val placeId: String) : ViewModel() {
-    val browse = BrowseFeed(viewModelScope, c, BannerSort.CREATED_DESC) { if (placeId == ALL_COUNTRIES) null else BannerQuery(placeId = placeId) }
+    val browse = BrowseFeed(viewModelScope, c, BannerSort.CREATED_DESC) { if (placeId == ALL_COUNTRIES) BannerQuery() else BannerQuery(placeId = placeId) }
     val place = MutableStateFlow<Place?>(null)
     val children = MutableStateFlow<List<Place>>(emptyList())
 
@@ -96,8 +110,6 @@ fun PlaceScreen(placeId: String, nav: AppNav) {
     val filters by c.settings.filters.collectAsStateWithLifecycle()
     val auth by c.auth.state.collectAsStateWithLifecycle()
     val nf = remember { NumberFormat.getIntegerInstance() }
-    var placeFilter by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
-    val shownChildren = children.filter { placeFilter.isBlank() || it.name.contains(placeFilter.trim(), ignoreCase = true) }
 
     BannerListDetail(nav) { open, selected ->
         val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
@@ -123,32 +135,32 @@ fun PlaceScreen(placeId: String, nav: AppNav) {
                 emptyTitle = t("No banners found."),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = 24.dp),
                 header = {
-                    if (placeId == ALL_COUNTRIES || children.size > 12) fullItem("placeFilter") {
-                        androidx.compose.material3.OutlinedTextField(placeFilter, { placeFilter = it }, Modifier.fillMaxWidth(), singleLine = true,
-                            placeholder = { Text(if (placeId == ALL_COUNTRIES) t("Find a country") else t("Find a place")) },
-                            leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.Search, null) })
+                    // Website BrowsingPage: "123,180 banners in 159 countries" / "N banners · address" under the title.
+                    fullItem("summary") {
+                        val text = if (placeId == ALL_COUNTRIES) {
+                            if (children.isEmpty()) "" else tn("{banners} banners in {count} country", "{banners} banners in {count} countries", children.size,
+                                "banners" to nf.format(children.sumOf { it.numberOfBanners.toLong() }))
+                        } else place?.let { p ->
+                            tn("{count} banner", "{count} banners", p.numberOfBanners, "count" to nf.format(p.numberOfBanners)) +
+                                (p.formattedAddress?.takeIf { it.isNotBlank() && it != p.name }?.let { " · $it" } ?: "")
+                        } ?: ""
+                        if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 12.dp))
                     }
-                    if (placeId == ALL_COUNTRIES) fullItem("all") {
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (shownChildren.isEmpty() && placeFilter.isNotBlank()) Text(t("No countries match “{filter}”.", "filter" to placeFilter))
-                            shownChildren.forEach { p -> AssistChip(onClick = { nav.openPlace(p.id) }, label = { Text("${flag(p.shortName)} ${p.name} · ${nf.format(p.numberOfBanners)}") }) }
-                        }
-                    } else if (children.isNotEmpty()) fullItem("children") {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
-                            items(shownChildren, key = { it.id }) { p ->
-                                AssistChip(onClick = { nav.openPlace(p.id) }, label = { Text("${flag(p.shortName).takeIf { p.type == "country" } ?: ""} ${p.name} · ${nf.format(p.numberOfBanners)}".trim()) })
-                            }
-                        }
+                    if (children.isNotEmpty()) fullItem("cloud") {
+                        PlaceCloud(
+                            places = children,
+                            countries = placeId == ALL_COUNTRIES,
+                            heading = when { placeId == ALL_COUNTRIES -> t("Countries"); place?.type == "country" -> t("Regions and cities"); else -> t("Places") },
+                            onOpen = { nav.openPlace(it.id) },
+                            modifier = Modifier.padding(bottom = 16.dp),
+                        )
                     }
-                    if (placeId != ALL_COUNTRIES) fullItem("filters") {
+                    fullItem("filters") {
                         ListControls(
                             sort = sort, sorts = browseSorts(placeId), onSort = vm.browse::setSort,
                             filters = filters, onFilters = vm.browse::setFilters, signedIn = auth.signedIn,
                            
                             modifier = Modifier.padding(bottom = 4.dp),
-                            trailing = {
-                                place?.let { Text(tn("{count} banner", "{count} banners", it.numberOfBanners, "count" to nf.format(it.numberOfBanners)), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 14.dp)) }
-                            },
                         )
                     }
                 },
@@ -204,6 +216,102 @@ fun AgentScreen(agent: String, nav: AppNav) {
                     }
                 },
             )
+        }
+    }
+}
+
+/**
+ * Website PlaceCloud: heading with the count, a filter field when there are more than 8 places, the places as chips
+ * (biggest first) folded to 5 rows with a fade, and "Show all N" / "Show fewer".
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PlaceCloud(places: List<Place>, countries: Boolean, heading: String, onOpen: (Place) -> Unit, modifier: Modifier = Modifier) {
+    val nf = remember { NumberFormat.getIntegerInstance() }
+    var filter by androidx.compose.runtime.saveable.rememberSaveable(places.size) { androidx.compose.runtime.mutableStateOf("") }
+    var expanded by androidx.compose.runtime.saveable.rememberSaveable(places.size) { androidx.compose.runtime.mutableStateOf(false) }
+    var overflows by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val sorted = remember(places) { places.sortedByDescending { it.numberOfBanners } }
+    val needle = filter.trim()
+    val shown = if (needle.isEmpty()) sorted else sorted.filter { p ->
+        listOfNotNull(p.formattedAddress, p.name, p.shortName).joinToString(" ").contains(needle, ignoreCase = true)
+    }
+    val folded = needle.isEmpty() && !expanded
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val capPx = with(density) { (5 * 32 + 4 * 8).dp.roundToPx() }
+    Column(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(heading, style = MaterialTheme.typography.titleMedium)
+            Text(" " + places.size, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        }
+        if (places.size > 8) {
+            androidx.compose.material3.OutlinedTextField(
+                filter, { filter = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp), singleLine = true,
+                placeholder = { Text(if (countries) t("Find a country") else t("Find a place")) },
+                leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+            )
+        }
+        Box {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .clipToBounds()
+                    .layout { measurable, constraints ->
+                        // Measure every row, show at most 5 while folded.
+                        val p = measurable.measure(constraints.copy(maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+                        val over = p.height > capPx
+                        if (folded && over != overflows) overflows = over
+                        val h = if (folded) minOf(p.height, capPx) else p.height
+                        layout(p.width, h) { p.place(0, 0) }
+                    },
+            ) {
+                shown.forEach { p -> PlaceChip(p, countries, nf, onOpen) }
+            }
+            if (folded && overflows) Box(
+                Modifier.matchParentSize().background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        0f to Color.Transparent, 0.8f to Color.Transparent, 1f to MaterialTheme.colorScheme.surface,
+                    ),
+                ),
+            )
+        }
+        if (needle.isNotEmpty() && shown.isEmpty()) {
+            Text(if (countries) t("No countries match “{filter}”.", "filter" to needle) else t("No places match “{filter}”.", "filter" to needle),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (needle.isEmpty() && (expanded || overflows)) {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center) {
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text(when {
+                        expanded -> t("Show fewer")
+                        countries -> tn("Show all {count} country", "Show all {count} countries", sorted.size)
+                        else -> tn("Show all {count} place", "Show all {count} places", sorted.size)
+                    })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlaceChip(p: Place, countries: Boolean, nf: NumberFormat, onOpen: (Place) -> Unit) {
+    Surface(
+        onClick = { onOpen(p) },
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = Color.Transparent,
+        modifier = Modifier.height(32.dp).semantics(mergeDescendants = true) {},
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val f = if (countries || p.type == "country") flag(p.shortName) else ""
+            when {
+                f.isNotEmpty() -> Text(f)
+                p.type == "locality" -> Icon(Icons.Outlined.LocationCity, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                else -> Icon(Icons.Outlined.Place, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(p.name, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            Text(nf.format(p.numberOfBanners), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
