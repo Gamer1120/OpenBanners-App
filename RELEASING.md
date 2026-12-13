@@ -56,7 +56,7 @@ native WebRTC libraries, which F-Droid may not accept. If they object, a flavor 
 links still work) is the way out.
 
 ## 6. Tell website visitors
-The website repo has a local branch `android-app-notice` (not pushed): a dismissible "OpenBanners for Android, Get the app"
+`tools/website-android-app-notice.patch` is a commit for the website repo (apply with `git am`; tests included and passing, not pushed anywhere): a dismissible "OpenBanners for Android, Get the app"
 card on the home page for Android browsers (not WebViews), linking to the Play Store. It is off: set
 `ANDROID_APP_LIVE = true` in `src/components/AndroidAppNotice.jsx` once the Play listing is public. People with the
 app installed don't see the site for openbanners.org links anyway (App Links).

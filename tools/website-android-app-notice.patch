@@ -1,0 +1,161 @@
+From 8924ae8db04cfdbc65e8da3963c2eaa19e61ca69 Mon Sep 17 00:00:00 2001
+From: Gamer1120 <michaelkoopmantest@gmail.com>
+Date: Sun, 13 Dec 2026 12:50:50 +0100
+Subject: [PATCH] Home: OpenBanners for Android card for Android browsers (off
+ until the app is on Play)
+
+Dismissible card linking to the Play Store, not shown in WebViews, on iOS or desktop.
+ANDROID_APP_LIVE turns it on once the listing is public.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/components/AndroidAppNotice.jsx      | 68 ++++++++++++++++++++++++
+ src/components/AndroidAppNotice.test.jsx | 40 ++++++++++++++
+ src/components/BannersStartPage.jsx      |  2 +
+ 3 files changed, 110 insertions(+)
+ create mode 100644 src/components/AndroidAppNotice.jsx
+ create mode 100644 src/components/AndroidAppNotice.test.jsx
+
+diff --git a/src/components/AndroidAppNotice.jsx b/src/components/AndroidAppNotice.jsx
+new file mode 100644
+index 0000000..c4f4992
+--- /dev/null
++++ b/src/components/AndroidAppNotice.jsx
+@@ -0,0 +1,68 @@
++import React, { useState } from "react";
++import { Close } from "@mui/icons-material";
++import { t } from "../i18n";
++
++// The native OpenBanners app for Android (Gamer1120/OpenBanners-App, org.openbanners.app).
++// Off until the app is in the Play Store, so the site never links to a page that doesn't exist yet.
++export const ANDROID_APP_LIVE = false;
++export const ANDROID_APP_PLAY_URL = "https://play.google.com/store/apps/details?id=org.openbanners.app";
++export const ANDROID_APP_DISMISSED_STORAGE_KEY = "openbanners:android-app-notice-dismissed";
++
++// Android phones and tablets in a real browser. Not in WebViews (the old WebView app, in-app
++// browsers: "; wv)"), where a store link or App Link may not open, and not on desktop or iOS.
++export function shouldOfferAndroidApp({
++  live = ANDROID_APP_LIVE,
++  userAgent = typeof navigator === "undefined" ? "" : navigator.userAgent ?? "",
++  storage = typeof window === "undefined" ? null : window.localStorage,
++} = {}) {
++  if (!live) {
++    return false;
++  }
++  const ua = String(userAgent || "");
++  if (!/Android/i.test(ua) || /; wv\)/.test(ua)) {
++    return false;
++  }
++  try {
++    return !storage?.getItem(ANDROID_APP_DISMISSED_STORAGE_KEY);
++  } catch {
++    return true;
++  }
++}
++
++// Home ("/"): tells Android visitors there is a native app. People who have it installed don't
++// see the site for openbanners.org links at all (App Links open the app). Dismissible for good.
++export default function AndroidAppNotice({ live, userAgent }) {
++  const [visible, setVisible] = useState(() => shouldOfferAndroidApp({ live, userAgent }));
++
++  if (!visible) {
++    return null;
++  }
++
++  const dismiss = () => {
++    setVisible(false);
++    try {
++      window.localStorage.setItem(ANDROID_APP_DISMISSED_STORAGE_KEY, "1");
++    } catch {
++      // Private mode: it just comes back next time.
++    }
++  };
++
++  return (
++    <section className="start-intro" aria-labelledby="android-app-title">
++      <div className="start-intro-text">
++        <h2 id="android-app-title">{t("OpenBanners for Android")}</h2>
++        <p className="small">
++          {t("Everything on this website, as an app for your phone: banners near you, the map, your lists, passphrases and the planner.")}
++        </p>
++        <div className="start-intro-links small">
++          <a href={ANDROID_APP_PLAY_URL} target="_blank" rel="noopener noreferrer">
++            {t("Get the app")}
++          </a>
++        </div>
++      </div>
++      <button type="button" className="icon-btn sl start-intro-close" aria-label={t("Close")} onClick={dismiss}>
++        <Close />
++      </button>
++    </section>
++  );
++}
+diff --git a/src/components/AndroidAppNotice.test.jsx b/src/components/AndroidAppNotice.test.jsx
+new file mode 100644
+index 0000000..921456c
+--- /dev/null
++++ b/src/components/AndroidAppNotice.test.jsx
+@@ -0,0 +1,40 @@
++import React from "react";
++import { render, screen } from "@testing-library/react";
++import userEvent from "@testing-library/user-event";
++import { beforeEach, describe, expect, it } from "vitest";
++import AndroidAppNotice, {
++  ANDROID_APP_DISMISSED_STORAGE_KEY,
++  ANDROID_APP_PLAY_URL,
++  shouldOfferAndroidApp,
++} from "./AndroidAppNotice";
++
++const CHROME_ANDROID = "Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Mobile Safari/537.36";
++const WEBVIEW = "Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 Chrome/129.0 Mobile Safari/537.36";
++const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1";
++const DESKTOP = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/129.0 Safari/537.36";
++
++describe("Android app notice", () => {
++  beforeEach(() => window.localStorage.clear());
++
++  it("is off until the app is live", () => {
++    expect(shouldOfferAndroidApp({ live: false, userAgent: CHROME_ANDROID })).toBe(false);
++  });
++
++  it("is only for Android browsers, not WebViews, iOS or desktop", () => {
++    expect(shouldOfferAndroidApp({ live: true, userAgent: CHROME_ANDROID })).toBe(true);
++    expect(shouldOfferAndroidApp({ live: true, userAgent: WEBVIEW })).toBe(false);
++    expect(shouldOfferAndroidApp({ live: true, userAgent: IPHONE })).toBe(false);
++    expect(shouldOfferAndroidApp({ live: true, userAgent: DESKTOP })).toBe(false);
++  });
++
++  it("links to the Play Store and stays away once closed", async () => {
++    render(<AndroidAppNotice live userAgent={CHROME_ANDROID} />);
++    expect(screen.getByRole("heading", { name: "OpenBanners for Android" })).toBeInTheDocument();
++    expect(screen.getByRole("link", { name: "Get the app" })).toHaveAttribute("href", ANDROID_APP_PLAY_URL);
++
++    await userEvent.click(screen.getByRole("button", { name: "Close" }));
++    expect(screen.queryByRole("heading", { name: "OpenBanners for Android" })).toBeNull();
++    expect(window.localStorage.getItem(ANDROID_APP_DISMISSED_STORAGE_KEY)).toBe("1");
++    expect(shouldOfferAndroidApp({ live: true, userAgent: CHROME_ANDROID })).toBe(false);
++  });
++});
+diff --git a/src/components/BannersStartPage.jsx b/src/components/BannersStartPage.jsx
+index 7be1f08..c1438c7 100644
+--- a/src/components/BannersStartPage.jsx
++++ b/src/components/BannersStartPage.jsx
+@@ -11,6 +11,7 @@ import {
+ } from "@mui/icons-material";
+ import BannerWall from "./BannerWall";
+ import AboutNotice from "./AboutNotice";
++import AndroidAppNotice from "./AndroidAppNotice";
+ import FirstVisitIntro from "./FirstVisitIntro";
+ import {
+   forgetNearbyLocationUse,
+@@ -252,6 +253,7 @@ export default function BannersStartPage() {
+         </p>
+       </header>
+ 
++      <AndroidAppNotice />
+       <FirstVisitIntro />
+ 
+       {hasLocation ? (
+-- 
+2.45.1.windows.1
+
