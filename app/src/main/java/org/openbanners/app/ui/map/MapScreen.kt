@@ -42,9 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -352,38 +350,27 @@ fun MapScreen(nav: AppNav) {
                     }
                 },
             )
-            // Website filter bar: "Filters" (with the number on), then status, distance and missions; each opens the sheet.
-            Column(Modifier.statusBarsPadding().padding(top = 12.dp).align(Alignment.TopStart).fillMaxWidth().padding(end = 64.dp)) {
+            // Only the Filters chip on top; it opens the sheet with status, distance and missions.
+            Column(Modifier.statusBarsPadding().padding(top = 12.dp).align(Alignment.TopStart).padding(horizontal = 12.dp)) {
                 val active = effectiveFilters.activeCount() + (if (online) 0 else 1)
-                val chipColors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    FilterChip(
-                        selected = active > 0, onClick = { filterSheet = true },
-                        label = { Text(if (active > 0) active.toString() else t("Filters")) },
-                        leadingIcon = { Icon(Icons.Outlined.FilterList, null, Modifier.size(18.dp)) },
-                        colors = chipColors,
-                    )
-                    listOf(
-                        effectiveFilters.statusLabel() to effectiveFilters.statusActive,
-                        effectiveFilters.distanceLabel() to effectiveFilters.distanceActive,
-                        effectiveFilters.missionsLabel() to effectiveFilters.missionsActive,
-                    ).forEach { (label, on) ->
-                        FilterChip(
-                            selected = on, onClick = { filterSheet = true }, label = { Text(t(label)) },
-                            trailingIcon = { Icon(Icons.Outlined.ArrowDropDown, null, Modifier.size(18.dp)) },
-                            colors = chipColors,
-                        )
-                    }
-                }
-                if (tooFar) Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.padding(start = 12.dp, top = 4.dp)) {
+                FilterChip(
+                    selected = active > 0, onClick = { filterSheet = true },
+                    label = { Text(if (active > 0) active.toString() else t("Filters")) },
+                    leadingIcon = { Icon(Icons.Outlined.FilterList, null, Modifier.size(18.dp)) },
+                    colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+                )
+                if (tooFar) Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.padding(top = 4.dp)) {
                     Text(t("Zoom in to see banners"), Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
                 }
             }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().statusBarsPadding().align(Alignment.TopCenter))
-            Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Location and layers at the bottom, within thumb reach, just above the banner sheet's peek.
+            Column(
+                Modifier.align(Alignment.BottomEnd).padding(12.dp)
+                    .padding(bottom = if (wide) 0.dp else if (selectedId != null) 210.dp else 96.dp)
+                    .let { if (wide) it.navigationBarsPadding() else it },
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 SmallFloatingActionButton(
                     onClick = { if (DeviceLocation.granted(context)) locate() else permission.launch(DeviceLocation.permissions) },
                 ) { Icon(Icons.Outlined.MyLocation, t("Near me")) }

@@ -43,7 +43,7 @@ and for pages of other sites (Bannergress, Google Maps, GitHub).
 | Discovery map: banners in view, closest first, banner rows | osmdroid map with the website's status dots (To do / Done / other colours) and count clusters that zoom in until they split; draggable sheet / side panel; cards show length, missions and ~walk time (4.5 km/h) | ✅ |
 | My location | Location FAB + blue dot | ✅ |
 | Map layers (Dark, OpenStreetMap, Streets, Satellite) | Map layers menu with the same four layers (+ Automatic) | ✅ |
-| Map filters (missions, km, online) | Website filter bar: Filters · status · distance · missions chips on the map, each opening the filter sheet | ✅ |
+| Map filters (missions, km, online) | One Filters chip on the map (shows how many are on), opening the filter sheet with status, distance and missions; location and layer buttons at the bottom right (app choice) | ✅ |
 | Route preview of the selected banner | Rainbow route (one colour per mission, dark casing, grey connectors), numbered starts and finish flag | ✅ |
 
 ## Banner page (`/banner/:id`)
