@@ -63,7 +63,7 @@ fun RouteScreen(bannerId: String, nav: AppNav) {
         if (detail == null) {
             CircularProgressIndicator(Modifier.align(Alignment.Center))
         } else {
-            RouteMap(detail, isDarkTheme(theme), Modifier.fillMaxSize(), onMissionClick = { picked = it })
+            RouteMap(detail, isDarkTheme(theme), Modifier.fillMaxSize(), selectedMission = picked ?: -1, onMissionClick = { picked = it })
         }
         FilledTonalIconButton(onClick = { nav.back() }, modifier = Modifier.statusBarsPadding().padding(12.dp)) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back"))

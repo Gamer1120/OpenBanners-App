@@ -240,9 +240,106 @@ fun missionColors(count: Int): List<Int> = List(count) { i ->
 }
 
 /** Numbered mission start (website .mk-num, 22 dp): white with a border in the mission's colour; mission 1 green. */
-fun missionStartMarker(context: Context, index: Int, color: Int): BitmapDrawable =
-    if (index == 0) labelMarker(context, "1", 0xFF1E8E4E.toInt(), 0xFFFFFFFF.toInt(), 22f)
-    else labelMarker(context, (index + 1).toString(), 0xFFFFFFFF.toInt(), 0xFF1B1B1F.toInt(), 22f, stroke = color)
+fun missionStartMarker(context: Context, index: Int, color: Int, selected: Boolean = false): BitmapDrawable = when {
+    // Selected (.sel): 1.35x, filled with the mission's colour.
+    selected -> labelMarker(context, (index + 1).toString(), color, 0xFFFFFFFF.toInt(), 30f)
+    index == 0 -> labelMarker(context, "1", 0xFF1E8E4E.toInt(), 0xFFFFFFFF.toInt(), 22f)
+    else -> labelMarker(context, (index + 1).toString(), 0xFFFFFFFF.toInt(), 0xFF1B1B1F.toInt(), 22f, stroke = color)
+}
+
+/** A waypoint dot: the mission's colour with a white ring (website CircleMarker radius 4; .mk-wp 9 px when selected). */
+fun waypointMarker(context: Context, color: Int, selected: Boolean = false): BitmapDrawable {
+    val density = context.resources.displayMetrics.density
+    val dotDp = if (selected) 9f else 8f
+    val size = ((dotDp + 3f) * density).toInt()
+    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    p.color = 0xFFFFFFFF.toInt()
+    c.drawCircle(size / 2f, size / 2f, size / 2f, p)
+    p.color = color
+    c.drawCircle(size / 2f, size / 2f, dotDp / 2f * density, p)
+    return BitmapDrawable(context.resources, bmp)
+}
+
+private fun badgeShape(c: Canvas, p: Paint, rect: RectF, density: Float, fill: Int, border: Int, text: Int, label: String, textSp: Float) {
+    val r = rect.height() / 2
+    p.style = Paint.Style.FILL
+    p.color = border
+    c.drawRoundRect(rect, r, r, p)
+    val inset = 2.5f * density
+    val inner = RectF(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset)
+    p.color = fill
+    c.drawRoundRect(inner, r - inset, r - inset, p)
+    p.color = text
+    p.typeface = Typeface.DEFAULT_BOLD
+    p.textAlign = Paint.Align.CENTER
+    p.textSize = textSp * density
+    c.drawText(label, rect.centerX(), rect.centerY() - (p.descent() + p.ascent()) / 2, p)
+}
+
+/** Badge layout of a stacked start marker: 20 dp badges, 18 dp apart; 44 dp wide when it has a range badge. */
+object StackLayout {
+    const val BADGE_DP = 20f
+    const val STEP_DP = 18f
+    const val TOP_ANCHOR_DP = 10f
+    fun widthDp(hasRange: Boolean) = if (hasRange) 44f else 22f
+    fun heightDp(badges: Int) = 22f + (badges - 1) * STEP_DP
+}
+
+/**
+ * Several missions start at this portal: every number stacked in one marker, mission order downwards
+ * (website .mk-stack); a run of 3+ is one range badge. [badges]: label, colour, first mission?, selected?
+ */
+fun stackMarker(context: Context, badges: List<StackBadge>): BitmapDrawable {
+    val density = context.resources.displayMetrics.density
+    val hasRange = badges.any { it.range }
+    val w = (StackLayout.widthDp(hasRange) * density).toInt()
+    val h = (StackLayout.heightDp(badges.size) * density).toInt()
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    fun draw(i: Int, b: StackBadge) {
+        val bw = (if (b.range) w / density - 2 else StackLayout.BADGE_DP) * density
+        val top = (1 + i * StackLayout.STEP_DP) * density
+        val rect = RectF(w / 2f - bw / 2, top, w / 2f + bw / 2, top + StackLayout.BADGE_DP * density)
+        when {
+            b.selected -> badgeShape(c, p, rect, density, b.color, b.color, 0xFFFFFFFF.toInt(), b.label, 10f)
+            b.first -> badgeShape(c, p, rect, density, 0xFF1E8E4E.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), b.label, 10f)
+            else -> badgeShape(c, p, rect, density, 0xFFFFFFFF.toInt(), b.color, 0xFF1B1B1F.toInt(), b.label, 10f)
+        }
+    }
+    badges.forEachIndexed { i, b -> if (!b.selected) draw(i, b) }
+    badges.forEachIndexed { i, b -> if (b.selected) draw(i, b) }
+    return BitmapDrawable(context.resources, bmp)
+}
+
+data class StackBadge(val label: String, val color: Int, val first: Boolean, val selected: Boolean, val range: Boolean)
+
+/** Width in dp of a start cluster pill for [label] (website createClusterIcon). */
+fun clusterPillWidthDp(label: String) = maxOf(30f, 12f + label.length * 7f)
+
+/** Start markers that would overlap at this zoom: one pill with their numbers ("12–40"), drawn as a little stack. */
+fun startClusterMarker(context: Context, label: String, color: Int, hasFirst: Boolean): BitmapDrawable {
+    val density = context.resources.displayMetrics.density
+    val w = (clusterPillWidthDp(label) * density).toInt()
+    val h = (26 * density).toInt()
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    val border = if (hasFirst) 0xFFFFFFFF.toInt() else color
+    // The pill "underneath": an outline 3 dp lower.
+    val under = RectF(1 * density, 4 * density, w - 1 * density, 25 * density)
+    p.color = if (hasFirst) 0xFF1E8E4E.toInt() else color
+    c.drawRoundRect(under, under.height() / 2, under.height() / 2, p)
+    p.color = 0xD9FFFFFF.toInt()
+    val underIn = RectF(under.left + density, under.top + density, under.right - density, under.bottom - density)
+    c.drawRoundRect(underIn, underIn.height() / 2, underIn.height() / 2, p)
+    val top = RectF(0f, 0f, w.toFloat(), 22 * density)
+    if (hasFirst) badgeShape(c, p, top, density, 0xFF1E8E4E.toInt(), border, 0xFFFFFFFF.toInt(), label, 11f)
+    else badgeShape(c, p, top, density, 0xFFFFFFFF.toInt(), border, 0xFF1B1B1F.toInt(), label, 11f)
+    return BitmapDrawable(context.resources, bmp)
+}
 
 /** Within ~15 m counts as the same portal (website SAME_SPOT_DEGREES), e.g. a finish on a start marker. */
 fun sameSpot(a: Pair<Double, Double>, b: Pair<Double, Double>): Boolean =
