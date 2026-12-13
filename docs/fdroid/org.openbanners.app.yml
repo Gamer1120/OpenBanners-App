@@ -22,9 +22,9 @@ Repo: https://github.com/Gamer1120/OpenBanners-App.git
 Binaries: https://github.com/Gamer1120/OpenBanners-App/releases/download/v%v/OpenBanners-App-v%v.apk
 
 Builds:
-  - versionName: '3'
-    versionCode: 3
-    commit: v3
+  - versionName: '4'
+    versionCode: 4
+    commit: v4
     subdir: app
     gradle:
       - yes
@@ -33,5 +33,5 @@ AllowedAPKSigningKeys: 35ed7171439ea00b47e556005dc6dafcef71fdf53843bcf1ea5a3319c
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+$
-CurrentVersion: '3'
-CurrentVersionCode: 3
+CurrentVersion: '4'
+CurrentVersionCode: 4

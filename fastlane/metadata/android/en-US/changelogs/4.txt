@@ -1,0 +1,2 @@
+• OpenBanners is now free software under the MIT license, on its way to F-Droid
+• No other changes since version 3
