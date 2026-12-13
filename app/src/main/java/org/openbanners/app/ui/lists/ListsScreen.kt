@@ -39,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -72,6 +73,8 @@ class ListsViewModel(private val c: AppContainer) : ViewModel() {
     val sort = MutableStateFlow(BannerSort.ADDED_DESC)
     /** Offline banners are hidden unless turned on in Filters. */
     val showOffline = MutableStateFlow(false)
+    /** "Search this list": sent to Bannergress with the list (website ListsPage), so it covers the whole list, not just the loaded page. */
+    val query = MutableStateFlow("")
     var here: Pair<Double, Double>? = c.settings.lastLocation
 
     fun load(refresh: Boolean = false) {
@@ -82,6 +85,7 @@ class ListsViewModel(private val c: AppContainer) : ViewModel() {
         if (t == ListTab.YOURS && agent == null) return
         feed.load(BannerQuery(
             listType = t.listType,
+            query = query.value.ifBlank { null },
             author = if (t == ListTab.YOURS) agent else null,
             sort = effectiveSort,
             online = if (showOffline.value) null else true,
@@ -93,6 +97,7 @@ class ListsViewModel(private val c: AppContainer) : ViewModel() {
     fun select(t: ListTab) { tab.value = t; load() }
     fun setSort(s: BannerSort) { sort.value = s; load() }
     fun setShowOffline(on: Boolean) { showOffline.value = on; load() }
+    fun setQuery(q: String) { if (q != query.value) { query.value = q; load() } }
 }
 
 /** Website Lists: To do / Done / Hidden / Yours from your Bannergress account (plus Banner Together, see the planner of rooms). */
@@ -109,8 +114,14 @@ fun ListsScreen(nav: AppNav) {
     val showOffline by vm.showOffline.collectAsStateWithLifecycle()
     var filterSheet by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf(vm.query.value) }
     LaunchedEffect(auth.signedIn, auth.agent) { vm.load() }
+    // Website ListsPage: searches 300 ms after the last key.
+    LaunchedEffect(query) {
+        val q = query.trim()
+        if (q.isNotEmpty()) kotlinx.coroutines.delay(org.openbanners.app.ui.search.SEARCH_DEBOUNCE_MS)
+        vm.setQuery(q)
+    }
 
     if (!auth.signedIn) {
         Scaffold(topBar = { TopAppBar(title = { Text(t("Your lists"), fontWeight = FontWeight.SemiBold) }, actions = { TogetherAction(nav) }) }) { p ->
@@ -134,8 +145,8 @@ fun ListsScreen(nav: AppNav) {
                 }
             }
         }) { padding ->
-            val q = query.trim().lowercase()
-            val shown = if (q.isEmpty()) feed else feed.copy(items = feed.items.filter { (it.title ?: "").lowercase().contains(q) || (it.formattedAddress ?: "").lowercase().contains(q) })
+            val q = query.trim()
+            val shown = feed
             FeedList(
                 state = shown,
                 onRefresh = { vm.load(refresh = true) },

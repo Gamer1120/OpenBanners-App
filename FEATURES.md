@@ -34,7 +34,7 @@ and for pages of other sites (Bannergress, Google Maps, GitHub).
 ## Search
 | Website | App | Status |
 |---|---|---|
-| `/search/:query` banners + places | Search tab: banners (paged, sort, filters) + place chips | ✅ |
+| `/search/:query` banners + places, search as you type | Search tab: banners (paged, sort, filters) + place chips; searches from 2 characters, 300 ms after the last key (website timings) | ✅ |
 | Recent searches | Kept on device, clearable | ✅ |
 
 ## Map (`/map`)
@@ -78,6 +78,7 @@ and for pages of other sites (Bannergress, Google Maps, GitHub).
 |---|---|---|
 | To do / Done / Hidden / Yours | Tabs (signed in) | ✅ |
 | Sort, status filter, Wall/List | ✅ | ✅ |
+| Search this list | Sent to Bannergress with the list, like the website, so it covers the whole list (it used to filter only the loaded page) | ✅ |
 | Banner Together (`/lists/together`, `/lists/together/:place`, `…/live/:room`, old `/together/…`) | Lists → Together and You tab: place search, live rooms (create / join / rejoin, share lists, share while offline, group comparison presets + custom alternatives, matching banners with sort and offline filter), snapshot invite links (guest view, copy result link). Same invite format, HKDF + AES-GCM crypto, signalling API and WebRTC data-channel messages as the site (`io.getstream:stream-webrtc-android`) | 🟡 no mission/km result filters; "your places" shown as "your live rooms"; live rooms with real other people not tested (unit tests + Node interop vectors + a local two-peer mesh test only) |
 
 ## Tools

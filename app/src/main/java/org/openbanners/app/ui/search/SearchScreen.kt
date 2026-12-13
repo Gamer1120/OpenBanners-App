@@ -64,6 +64,11 @@ import org.openbanners.app.ui.components.fullItem
 import org.openbanners.app.ui.explore.SectionTitle
 import org.openbanners.app.ui.explore.browseSorts
 
+/** Website SearchForm.jsx timings. */
+const val MIN_QUERY_LENGTH = 2
+const val SEARCH_DEBOUNCE_MS = 300L
+const val RECENT_SEARCH_IDLE_MS = 1500L
+
 class SearchViewModel(private val c: AppContainer) : ViewModel() {
     val submitted = MutableStateFlow("")
     val browse = BrowseFeed(viewModelScope, c, BannerSort.RELEVANCE) { submitted.value.takeIf { it.isNotEmpty() }?.let { BannerQuery(query = it) } }
@@ -71,12 +76,12 @@ class SearchViewModel(private val c: AppContainer) : ViewModel() {
     val recent = MutableStateFlow(c.settings.recentSearches)
     private var placesJob: Job? = null
 
-    fun submit(q: String) {
+    /** Search for [q]; [remember] adds it to Recent searches (on Search, or after a pause in typing like the website). */
+    fun submit(q: String, remember: Boolean = true) {
         val query = q.trim()
+        if (remember && query.length >= MIN_QUERY_LENGTH) addRecent(query)
         if (query.isEmpty() || query == submitted.value) return
         submitted.value = query
-        recent.value = (listOf(query) + recent.value.filter { !it.equals(query, ignoreCase = true) }).take(8)
-        c.settings.recentSearches = recent.value
         browse.reload()
         placesJob?.cancel()
         placesJob = viewModelScope.launch {
@@ -84,6 +89,14 @@ class SearchViewModel(private val c: AppContainer) : ViewModel() {
             runCatching { c.places.search(query) }.onSuccess { places.value = it.take(12) }
         }
     }
+
+    fun addRecent(query: String) {
+        recent.value = (listOf(query) + recent.value.filter { !it.equals(query, ignoreCase = true) }).take(8)
+        c.settings.recentSearches = recent.value
+    }
+
+    /** Text cleared: back to Recent searches. */
+    fun clear() { submitted.value = ""; placesJob?.cancel(); places.value = emptyList() }
 
     fun clearRecent() { recent.value = emptyList(); c.settings.recentSearches = emptyList() }
 }
@@ -104,6 +117,17 @@ fun SearchScreen(nav: AppNav, initialQuery: String? = null) {
     var text by rememberSaveable { mutableStateOf(initialQuery ?: submitted) }
     val focus = LocalFocusManager.current
     LaunchedEffect(initialQuery) { initialQuery?.takeIf { it.isNotBlank() }?.let { vm.submit(it) } }
+    // Search as you type (website SearchForm): from 2 characters, 300 ms after the last key; it joins
+    // Recent searches once typing has paused for 1.5 s.
+    LaunchedEffect(text) {
+        val q = text.trim()
+        if (q.isEmpty()) { vm.clear(); return@LaunchedEffect }
+        if (q.length < MIN_QUERY_LENGTH) return@LaunchedEffect
+        kotlinx.coroutines.delay(SEARCH_DEBOUNCE_MS)
+        vm.submit(q, remember = false)
+        kotlinx.coroutines.delay(RECENT_SEARCH_IDLE_MS - SEARCH_DEBOUNCE_MS)
+        vm.addRecent(q)
+    }
 
     BannerListDetail(nav) { open, selected ->
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
