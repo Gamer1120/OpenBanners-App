@@ -43,6 +43,17 @@ fun OpenBannersTheme(mode: ThemeMode, dynamicColor: Boolean, content: @Composabl
         dark -> DarkColors
         else -> LightColors
     }
+    // Status and navigation bar icons follow the app's theme, not the system's: enableEdgeToEdge only picks them
+    // once, so they stayed dark on a dark app (system switched while open, or "Dark" chosen in Settings).
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (!view.isInEditMode) androidx.compose.runtime.SideEffect {
+        (view.context as? android.app.Activity)?.window?.let { w ->
+            androidx.core.view.WindowCompat.getInsetsController(w, view).apply {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
+        }
+    }
     MaterialTheme(colorScheme = colors, typography = Typography(), content = content)
 }
 
