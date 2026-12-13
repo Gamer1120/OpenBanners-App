@@ -3,7 +3,7 @@
 Releases work like OpenBanners Overlay: the same OpenBanners signing key, the same GitHub workflows and Play scripts.
 The details for Google Play are in [docs/google-play.md](docs/google-play.md).
 
-State on 2026-12-13: versionCode 3, not released yet. The app matches openbanners.org screen by screen (see
+State on 2026-12-13: v4 released on GitHub and in Play closed testing (in review); F-Droid submission ready. The app matches openbanners.org screen by screen (see
 FEATURES.md, "Side-by-side check"). The store listing and screenshots are in `fastlane/metadata/android/en-US/`.
 
 ## Every release
@@ -49,11 +49,10 @@ Every push to `main` and every pull request runs **App PR CI**: an unsigned rele
 
 ## F-Droid
 
-Ready to submit; see `docs/fdroid/` (recipe, local test, merge request text). v3 passed `fdroid build` locally:
-scanner clean (including Stream's WebRTC library) and byte-identical to the GitHub APK. The app is MIT since
-bcbc811, so submit with the next tag (v4 or later) rather than v3, whose source still carries the CC BY-NC license.
-If F-Droid's reviewers object to the prebuilt WebRTC library anyway, the way out is a flavor without live rooms;
-snapshot invite links still work without them.
+Ready to submit with v4; see `docs/fdroid/` (recipe, local test, merge request text). v4 passed `fdroid build`
+locally: scanner clean (including Stream's WebRTC library) and byte-identical to the GitHub APK. If F-Droid's
+reviewers object to the prebuilt WebRTC library anyway, the way out is a flavor without live rooms; snapshot invite
+links still work without them.
 
 ## Not tested live (on purpose)
 

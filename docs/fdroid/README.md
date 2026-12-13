@@ -18,15 +18,13 @@ What keeps the build reproducible:
 - AGP and build-tools are pinned in Gradle; the APK embeds the git commit
   (`META-INF/version-control-info.textproto`), so only release from a clean tagged commit.
 
-Verified for versionCode 3 (2026-12-13, fdroidserver Docker image): `fdroid lint` clean, scanner passes (also with
+Verified for versionCode 3 and 4 (2026-12-13, fdroidserver Docker image): `fdroid lint` clean, scanner passes (also with
 Stream's WebRTC library), and `fdroid build` reports "compared built binary to supplied reference binary
 successfully" with the allowed signer.
 
 ## License
 
-The app is MIT since commit bcbc811 (before that: CC BY-NC 4.0, which F-Droid doesn't accept). Tags up to v3 still
-carry the old license file, so submit with the first tag after that commit (v4 or later): update `versionName`,
-`versionCode`, `commit` and `CurrentVersion*` in the recipe.
+The app is MIT since commit bcbc811, so v4 is the first tag F-Droid can take (v1-v3 were CC BY-NC 4.0).
 
 ## Updates
 
