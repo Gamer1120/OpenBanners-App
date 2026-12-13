@@ -121,8 +121,30 @@ data class Place(
     val boundaryMaxLatitude: Double? = null,
     val boundaryMinLongitude: Double? = null,
     val boundaryMaxLongitude: Double? = null,
+    /** The place this one lies in (city → province → country), as /places/{id} returns it. */
+    val parentPlace: Place? = null,
 ) {
     val name: String get() = longName ?: shortName ?: formattedAddress ?: id
+
+    fun contains(lat: Double, lng: Double): Boolean {
+        val a = boundaryMinLatitude ?: return false; val b = boundaryMaxLatitude ?: return false
+        val c = boundaryMinLongitude ?: return false; val d = boundaryMaxLongitude ?: return false
+        return lat in a..b && lng in c..d
+    }
+}
+
+/** Country / province (or region) / city above a place (website cityPlace.js getPlaceHierarchy). */
+data class PlaceChain(val country: Place?, val region: Place?, val city: Place?) {
+    companion object {
+        val EMPTY = PlaceChain(null, null, null)
+        fun of(place: Place): PlaceChain {
+            val chain = generateSequence(place) { it.parentPlace }.take(10).toList()
+            val city = chain.firstOrNull { it.type == "locality" }
+            val country = chain.firstOrNull { it.type == "country" } ?: chain.lastOrNull()
+            val region = chain.firstOrNull { it.type == "administrative_area_level_1" } ?: chain.firstOrNull { it !== city && it !== country }
+            return PlaceChain(country, region?.takeIf { it !== country }, city)
+        }
+    }
 }
 
 @Serializable

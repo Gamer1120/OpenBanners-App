@@ -1,5 +1,14 @@
 package org.openbanners.app.ui.explore
 
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.outlined.LocationCity
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material3.Surface
+import org.openbanners.app.i18n.tn
+import org.openbanners.app.data.BannerSummary
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -19,7 +28,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Public
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -78,18 +86,31 @@ fun Place.center(): Pair<Double, Double>? {
 class ExploreViewModel(private val c: AppContainer) : ViewModel() {
     val location = MutableStateFlow(c.settings.lastLocation)
     val locating = MutableStateFlow(false)
-    val countries = MutableStateFlow<List<Place>>(emptyList())
+    /** Your country / province / city for the buttons on top (website start page). */
+    val places = MutableStateFlow<org.openbanners.app.data.PlaceChain?>(null)
+    private var placesFor: Any? = null
     val recent = c.repo.recent(15).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     /** Where "near" is measured from: your location, else the city you browsed last. */
     private fun origin(): Pair<Double, Double>? = location.value ?: c.settings.city.value?.center()
     val near = BrowseFeed(viewModelScope, c, BannerSort.CLOSEST, pageSize = 20) { origin()?.let { BannerQuery(near = it) } }
 
     init {
-        viewModelScope.launch {
-            c.places.cached("countries")?.let { countries.value = it }
-            runCatching { c.places.countries() }.onSuccess { countries.value = it }
-        }
         near.reload()
+    }
+
+    /** With a location: from the nearest banners' start places; without: the city you browsed last. */
+    fun loadPlaces(nearest: List<BannerSummary>) {
+        val here = location.value
+        val city = c.settings.city.value
+        val key: Any = here ?: city?.id ?: return
+        if (key == placesFor || (here != null && nearest.isEmpty())) return
+        placesFor = key
+        viewModelScope.launch {
+            places.value = runCatching {
+                if (here != null) c.places.chainAt(here.first, here.second, nearest.map { it.startPlaceId })
+                else c.places.withParents(city!!.id)?.let { org.openbanners.app.data.PlaceChain.of(it) }
+            }.getOrNull() ?: org.openbanners.app.data.PlaceChain.EMPTY
+        }
     }
 
     fun locate(context: android.content.Context) = viewModelScope.launch {
@@ -105,7 +126,6 @@ class ExploreViewModel(private val c: AppContainer) : ViewModel() {
 
     fun refresh(context: android.content.Context) {
         if (DeviceLocation.granted(context)) locate(context) else near.reload(refresh = true)
-        viewModelScope.launch { runCatching { c.places.countries() }.onSuccess { countries.value = it } }
     }
 }
 
@@ -118,7 +138,7 @@ fun ExploreScreen(nav: AppNav) {
     val feed by vm.near.feed.state.collectAsStateWithLifecycle()
     val here by vm.location.collectAsStateWithLifecycle()
     val locating by vm.locating.collectAsStateWithLifecycle()
-    val countries by vm.countries.collectAsStateWithLifecycle()
+    val places by vm.places.collectAsStateWithLifecycle()
     val recent by vm.recent.collectAsStateWithLifecycle()
     val city by c.settings.city.collectAsStateWithLifecycle()
     val introDismissed by c.settings.introDismissed.collectAsStateWithLifecycle()
@@ -128,6 +148,7 @@ fun ExploreScreen(nav: AppNav) {
         if (result.values.any { it }) vm.locate(context)
     }
     LaunchedEffect(Unit) { if (DeviceLocation.granted(context)) vm.locate(context) }
+    LaunchedEffect(here, city, feed.items.isNotEmpty()) { vm.loadPlaces(feed.items.take(5)) }
 
     BannerListDetail(nav) { open, selected ->
         val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
@@ -161,31 +182,22 @@ fun ExploreScreen(nav: AppNav) {
                             }
                         }
                     }
+                    // Website start page "Where to look": all countries, then your country / province / city.
+                    fullItem("places") { WhereToLook(places, hasOrigin = here != null || city != null, nav = nav) }
                     if (recent.isNotEmpty()) {
                         fullItem("recentTitle") { SectionTitle(t("Recently viewed")) }
                         fullItem("recent") {
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 items(recent, key = { it.id }) { b ->
-                                    Card(onClick = { open(b.id) }, modifier = Modifier.width(180.dp), shape = RoundedCornerShape(16.dp),
+                                    // Compact, so the banners near you start right below (one picture row, one title line).
+                                    Card(onClick = { open(b.id) }, modifier = Modifier.width(132.dp), shape = RoundedCornerShape(14.dp),
                                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                                        Column(Modifier.padding(8.dp)) {
-                                            BannerPicture(b, maxRowsShown = 2)
-                                            Text(b.title ?: b.id, style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+                                        Column(Modifier.padding(6.dp)) {
+                                            BannerPicture(b, maxRowsShown = 1)
+                                            Text(b.title ?: b.id, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp))
                                         }
                                     }
                                 }
-                            }
-                        }
-                    }
-                    fullItem("countriesTitle") { SectionTitle(t("Countries")) }
-                    fullItem("countries") {
-                        val nf = NumberFormat.getIntegerInstance()
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (countries.isNotEmpty()) item(key = "all") {
-                                AssistChip(onClick = { nav.openPlace(ALL_COUNTRIES) }, label = { Text(t("All countries")) }, leadingIcon = { Icon(Icons.Outlined.Public, null) })
-                            }
-                            items(countries.take(30), key = { it.id }) { p ->
-                                AssistChip(onClick = { nav.openPlace(p.id) }, label = { Text("${flag(p.shortName)} ${p.name} · ${nf.format(p.numberOfBanners)}") })
                             }
                         }
                     }
@@ -233,6 +245,44 @@ fun ExploreScreen(nav: AppNav) {
 }
 
 const val ALL_COUNTRIES = "_countries"
+
+/** All countries plus your country / province / city as tiles, two per row (website start-acts PlaceButtons). */
+@Composable
+private fun WhereToLook(places: org.openbanners.app.data.PlaceChain?, hasOrigin: Boolean, nav: AppNav) {
+    val nf = NumberFormat.getIntegerInstance()
+    data class Tile(val title: String, val sub: String, val lead: String?, val icon: androidx.compose.ui.graphics.vector.ImageVector, val onClick: () -> Unit)
+    val tiles = buildList {
+        add(Tile(t("All countries"), t("Every banner, by country"), null, Icons.Outlined.Public) { nav.openPlace(ALL_COUNTRIES) })
+        places?.let { p ->
+            fun sub(kind: String, place: Place) = t(kind) + (if (place.numberOfBanners > 0) " · " + tn("{count} banner", "{count} banners", place.numberOfBanners, "count" to nf.format(place.numberOfBanners)) else "")
+            p.country?.let { add(Tile(it.name, sub("Country", it), flag(it.shortName).ifEmpty { null }, Icons.Outlined.Public) { nav.openPlace(it.id) }) }
+            p.region?.let { add(Tile(it.name, sub("Province", it), null, Icons.Outlined.Place) { nav.openPlace(it.id) }) }
+            p.city?.let { add(Tile(it.name, sub("City", it), null, Icons.Outlined.LocationCity) { nav.openPlace(it.id) }) }
+        }
+    }
+    val loading = places == null && hasOrigin
+    Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        (tiles.map<Tile, Tile?> { it } + List(if (loading) 3 else 0) { null }).chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                row.forEach { tile ->
+                    if (tile == null) Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.weight(1f).height(64.dp)) {}
+                    else Surface(onClick = tile.onClick, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (tile.lead != null) Text(tile.lead, style = MaterialTheme.typography.titleLarge)
+                            else Icon(tile.icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(tile.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(tile.sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
 
 @Composable
 fun SectionTitle(text: String) {

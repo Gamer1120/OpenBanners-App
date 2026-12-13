@@ -24,7 +24,7 @@ and for pages of other sites (Bannergress, Google Maps, GitHub).
 ## Browse
 | Website | App | Status |
 |---|---|---|
-| `/` start page: near you, countries, more near you | Banners tab: Near you (distances), countries, Recently viewed (app extra) | ✅ |
+| `/` start page: near you, all countries, your country / province / city, more near you | Banners tab: All countries + your country / province / city tiles on top, Recently viewed (app extra), then banners near you, closest first, loading as you scroll | ✅ |
 | `/near` with filters (missions, km, status) | Same list with the filter sheet | ✅ |
 | `/browse`, `/browse/:placeId` (PlaceCloud, regions/cities, sort, filters) | Place screen: sub-places, sort (incl. missions per km), filters, Online only | ✅ |
 | Wall / List view toggle | Wall only (decided 2026-12-13: the List view was dropped in the app); offline banners are opt-in in the filters | — (by choice) |
