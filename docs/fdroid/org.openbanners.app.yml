@@ -25,9 +25,9 @@ Binaries:
   https://github.com/Gamer1120/OpenBanners-App/releases/download/v%v/OpenBanners-App-v%v.apk
 
 Builds:
-  - versionName: '5'
-    versionCode: 5
-    commit: v5
+  - versionName: '6'
+    versionCode: 6
+    commit: 5d8bb2cb456f1abe33fd6901a724948847ca1bd0
     subdir: app
     gradle:
       - yes
@@ -36,5 +36,5 @@ AllowedAPKSigningKeys: 35ed7171439ea00b47e556005dc6dafcef71fdf53843bcf1ea5a3319c
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+$
-CurrentVersion: '5'
-CurrentVersionCode: 5
+CurrentVersion: '6'
+CurrentVersionCode: 6

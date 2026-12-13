@@ -18,7 +18,7 @@ What keeps the build reproducible:
 - AGP and build-tools are pinned in Gradle; the APK embeds the git commit
   (`META-INF/version-control-info.textproto`), so only release from a clean tagged commit.
 
-Verified for versionCode 3, 4 and 5 (2026-12-13, fdroidserver Docker image): `fdroid lint` clean, scanner passes (also with
+Verified for versionCode 3, 4, 5 and 6 (2026-12-13, fdroidserver Docker image): `fdroid lint` clean, scanner passes (also with
 Stream's WebRTC library), and `fdroid build` reports "compared built binary to supplied reference binary
 successfully" with the allowed signer.
 
@@ -48,13 +48,14 @@ own user (`-e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFI
     docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' -v $PWD:/repo registry.gitlab.com/fdroid/docker-executable-fdroidserver:master lint org.openbanners.app
     docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' -v $PWD:/repo registry.gitlab.com/fdroid/docker-executable-fdroidserver:master build -v -l org.openbanners.app
 
-## Submitted, closed: too new
+## Merge request: reopened
 
-First merge request: https://gitlab.com/fdroid/fdroiddata/-/merge_requests/62115 (2026-12-13, v5, all CI green). An
-F-Droid maintainer closed it the same day: new apps must have been maintained for more than 6 months. The repo's
-first commit is 2026-12-09, so resubmit from **2027-06-10** on, with the then-current tag. The fork branch
-`Gamer1120/fdroiddata:org.openbanners.app` still has the recipe; update its version fields and run `rewritemeta`
-first. fdroiddata's CI runs `fdroid rewritemeta`: run it on the recipe before copying it over (it rewraps long lines).
+Merge request: https://gitlab.com/fdroid/fdroiddata/-/merge_requests/62115 (fork branch
+`Gamer1120/fdroiddata:org.openbanners.app`). Submitted 2026-12-13 with v5 and closed the same day for the 6-month rule
+(new apps must have been maintained for more than 6 months). Reopened the same day: the reviewer waived the rule
+because the author already maintains OpenBanners Overlay on F-Droid. Updated to v6 (full commit hash, as fdroiddata
+requires) with the "App inclusion" template filled in. fdroiddata's CI runs `fdroid rewritemeta`: run it on the
+recipe before copying it over (it rewraps long lines).
 
 ## Submitting
 
