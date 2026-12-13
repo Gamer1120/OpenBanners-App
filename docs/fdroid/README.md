@@ -48,10 +48,13 @@ own user (`-e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFI
     docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' -v $PWD:/repo registry.gitlab.com/fdroid/docker-executable-fdroidserver:master lint org.openbanners.app
     docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' -v $PWD:/repo registry.gitlab.com/fdroid/docker-executable-fdroidserver:master build -v -l org.openbanners.app
 
-## Submitted
+## Submitted, closed: too new
 
-Merge request: https://gitlab.com/fdroid/fdroiddata/-/merge_requests/62115 (opened 2026-12-13 with v5). fdroiddata's CI
-runs `fdroid rewritemeta`: run it on the recipe before copying it over (it rewraps long lines).
+First merge request: https://gitlab.com/fdroid/fdroiddata/-/merge_requests/62115 (2026-12-13, v5, all CI green). An
+F-Droid maintainer closed it the same day: new apps must have been maintained for more than 6 months. The repo's
+first commit is 2026-12-09, so resubmit from **2027-06-10** on, with the then-current tag. The fork branch
+`Gamer1120/fdroiddata:org.openbanners.app` still has the recipe; update its version fields and run `rewritemeta`
+first. fdroiddata's CI runs `fdroid rewritemeta`: run it on the recipe before copying it over (it rewraps long lines).
 
 ## Submitting
 
