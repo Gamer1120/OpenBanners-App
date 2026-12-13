@@ -121,8 +121,11 @@ import org.openbanners.app.i18n.tn
 import androidx.compose.material.icons.outlined.ZoomOutMap
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxHeight
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack: () -> Unit, markDone: Boolean = false) {
     val context = LocalContext.current
@@ -139,6 +142,8 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
     var openAdding by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var art by remember { mutableStateOf(false) }
+    // Website (phone): Overview · Missions · Map tabs under the hero.
+    var tab by rememberSaveable { mutableStateOf(0) }
     val overlayInstalled = remember { isOverlayInstalled(context) }
     val overlayDownload = remember { mutableStateOf(false) }
     if (overlayDownload.value) OverlayDownloadDialog(onOpen = { nav.openExternal(it) }, onDismiss = { overlayDownload.value = false })
@@ -155,6 +160,7 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
             val open = BannerFacts.slots(d.orderedMissions, s.passphrases).filter { !it.live && !it.pending }.map { it.missionIndex }.toSet()
             expanded.value = expanded.value + open
             openAdding = true
+            tab = 1
             val firstOffset = missionItemOffset(s, auth.signedIn)
             open.minOrNull()?.let { scope.launch { listState.animateScrollToItem(firstOffset + it) } }
         }
@@ -209,6 +215,14 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
             }
             return@Scaffold
         }
+        if (tab == 2 && detail != null) {
+            // Map tab: the tabs above a full map, like the website (the hero makes room for the map).
+            Column(Modifier.fillMaxSize().padding(padding)) {
+                DetailTabs(tab) { tab = it }
+                RouteMapPanel(detail, dark, nav, Modifier.fillMaxSize())
+            }
+            return@Scaffold
+        }
         PullToRefreshBox(isRefreshing = s.refreshing, onRefresh = { vm.refresh() }, modifier = Modifier.fillMaxSize().padding(padding)) {
             LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 32.dp), modifier = Modifier.fillMaxSize()) {
                 item(key = "hero") {
@@ -247,76 +261,75 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                         }
                     }
                 }
-                if (s.markDone != MarkDone.IDLE) item(key = "markDone") { MarkDoneCard(s.markDone, vm, nav, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
-                item(key = "stats") { StatsGrid(s, Modifier.padding(16.dp)) }
-                item(key = "warnings") { Warnings(s, Modifier.padding(horizontal = 16.dp)) }
-                item(key = "actions") {
-                    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (auth.signedIn) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                for (type in listOf(ListType.TODO, ListType.DONE, ListType.HIDDEN)) {
-                                    ListButton(type, s.listType == type, s.listBusy, Modifier.weight(1f)) { vm.setList(type) }
-                                }
-                            }
-                        } else {
-                            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(t("Sign in with Bannergress to keep To do and Done lists."), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                                    TextButton(onClick = { nav.signIn() }) { Text(t("Sign in")) }
-                                }
-                            }
-                        }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            val lat = summary?.startLatitude
-                            val lng = summary?.startLongitude
-                            if (lat != null && lng != null) {
-                                FilledTonalButton(onClick = { nav.openExternal(BannerLinks.walkingDirections(lat, lng)) }) {
-                                    Icon(Icons.Outlined.Directions, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(t("Navigate to Start Point"))
-                                }
-                            }
-                            // Always offered, as on the website on Android; without the Overlay app it offers the download.
-                            OutlinedButton(onClick = {
-                                if (isOverlayInstalled(context)) nav.openExternal(BannerLinks.overlayStart(bannerId)) else overlayDownload.value = true
-                            }) {
-                                Icon(Icons.Outlined.Layers, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(t("Start with Overlay"))
-                            }
-                        }
+                stickyHeader(key = "tabs") { DetailTabs(tab) { tab = it } }
+                if (tab == 0) {
+                    // Overview, in the website's order: about, notices, lists, notes, start actions, key numbers, details.
+                    detail?.description?.takeIf { it.isNotBlank() }?.let { text ->
+                        item(key = "about") { About(text, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) }
                     }
-                }
-                if (detail != null && detail.orderedMissions.isNotEmpty()) {
-                    item(key = "map") {
-                        // Inline preview only (so it never steals the page scroll); tap opens the full-screen route.
-                        Card(Modifier.padding(16.dp).fillMaxWidth().height(280.dp), shape = RoundedCornerShape(24.dp)) {
-                            Box(Modifier.fillMaxSize()) {
-                                RouteMap(detail, dark, Modifier.fillMaxSize(), interactive = false)
-                                Box(Modifier.fillMaxSize().clickable { nav.openRoute(bannerId) })
-                                Surface(
-                                    onClick = { nav.openRoute(bannerId) },
-                                    shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
-                                ) {
-                                    Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Outlined.Map, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
-                                        Text(t("Route map"), style = MaterialTheme.typography.labelLarge)
+                    if (s.markDone != MarkDone.IDLE) item(key = "markDone") { MarkDoneCard(s.markDone, vm, nav, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+                    item(key = "warnings") { Warnings(s, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+                    item(key = "lists") {
+                        Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                            if (auth.signedIn) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    for (type in listOf(ListType.TODO, ListType.DONE, ListType.HIDDEN)) {
+                                        ListButton(type, s.listType == type, s.listBusy, Modifier.weight(1f)) { vm.setList(type) }
+                                    }
+                                }
+                            } else {
+                                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(t("Sign in with Bannergress to keep To do and Done lists."), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                                        TextButton(onClick = { nav.signIn() }) { Text(t("Sign in")) }
                                     }
                                 }
                             }
                         }
                     }
-                }
-                detail?.description?.takeIf { it.isNotBlank() }?.let { text ->
-                    item(key = "about") { About(text, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
-                }
-                if (auth.signedIn && detail != null) {
-                    item(key = "note") { NoteCard(s.note, s.noteSaving, onSave = vm::saveNote, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
-                }
-                if (detail != null) {
+                    if (auth.signedIn && detail != null) {
+                        item(key = "note") { NoteCard(s.note, s.noteSaving, onSave = vm::saveNote, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+                    }
+                    item(key = "start") {
+                        // Website BannerInfo "row": three equal tiles.
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val lat = summary?.startLatitude
+                            val lng = summary?.startLongitude
+                            ActionTile(Icons.Outlined.Directions, t("Navigate to Start Point"), Modifier.weight(1f), enabled = lat != null && lng != null) {
+                                if (lat != null && lng != null) nav.openExternal(BannerLinks.walkingDirections(lat, lng))
+                            }
+                            // Always offered, as on the website on Android; without the Overlay app it offers the download.
+                            ActionTile(Icons.Outlined.Layers, t("Start with Overlay"), Modifier.weight(1f)) {
+                                if (isOverlayInstalled(context)) nav.openExternal(BannerLinks.overlayStart(bannerId)) else overlayDownload.value = true
+                            }
+                            ActionTile(Icons.Outlined.Share, t("Share"), Modifier.weight(1f)) { nav.share(title, BannerLinks.bannerPage(bannerId)) }
+                        }
+                    }
+                    item(key = "stats") { StatsGrid(s, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+                    item(key = "details") { DetailsList(s, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+                    item(key = "links") {
+                        OutlinedButton(onClick = { nav.openCustomTab(android.net.Uri.parse(BannerLinks.bannergressPage(bannerId))) }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                            Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(t("View on Bannergress"))
+                        }
+                    }
+                    item(key = "aboutSite") {
+                        Text(t("This website is not associated with Bannergress, Ingress and/or Niantic. This website is an alternative, open-source front-end for Bannergress's back-end."),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+                    }
+                } else if (detail != null) {
+                    // Missions: summary, passphrases, the missions.
+                    item(key = "missionsHeader") {
+                        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
+                            Text(tn("{count} mission", "{count} missions", detail.orderedMissions.size), style = MaterialTheme.typography.titleLarge)
+                            val types = BannerFacts.missionTypes(detail.orderedMissions)
+                            val order = if (types.size > 1) t("Mixed") else Format.missionOrder(types.firstOrNull()?.first ?: detail.type).lowercase()
+                            Text(tn("{count} waypoint", "{count} waypoints", detail.orderedMissions.sumOf { it.steps.size }) + " · " + order,
+                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                     if (BannerFacts.hasAnyPassphraseStep(detail.orderedMissions)) item(key = "pp") {
                         PassphrasePanel(detail, s.passphrases, s.passphraseError, s.passphraseBusy, auth.signedIn, vm, onSignIn = { nav.signIn() }, onShowOpen = showOpen,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                    }
-                    item(key = "missionsHeader") {
-                        Text(t("Missions"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp))
                     }
                     val colors = missionColors(detail.orderedMissions.size)
                     itemsIndexed(detail.orderedMissions, key = { i, m -> "m$i" + (m.id ?: "") }) { index, mission ->
@@ -350,12 +363,10 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
 /** LazyColumn index of the first mission card. */
 private fun missionItemOffset(s: DetailState, signedIn: Boolean): Int {
     val d = s.detail ?: return 0
-    var n = 5 // hero, stats, warnings, actions, map
-    if (s.markDone != MarkDone.IDLE) n++
-    if (!d.description.isNullOrBlank()) n++
-    if (signedIn) n++
+    // Missions tab: hero, tabs, missions header, passphrases.
+    var n = 3
     if (BannerFacts.hasAnyPassphraseStep(d.orderedMissions)) n++
-    return n + 1 // missions header
+    return n
 }
 
 @Composable
@@ -422,39 +433,79 @@ private fun StatsGrid(s: DetailState, modifier: Modifier) {
     val d = s.detail
     val sum = s.summary ?: return
     val missions = d?.orderedMissions.orEmpty()
+    // Website KeyNumbers: distance, missions, time, unique portals, missions per km, order.
     val stats = buildList {
-        add(t("Missions") to sum.numberOfMissions.toString())
         add(t("Distance") to Format.distance(sum.lengthMeters))
-        Format.missionsPerKm(sum.numberOfMissions, sum.lengthMeters)?.let { add(t("Missions / km") to it) }
+        add(t("Missions") to sum.numberOfMissions.toString())
+        add(t("Est. time") to (d?.let { BannerFacts.totalDurationMs(missions, sum.numberOfMissions)?.let { ms -> Format.duration(ms) } } ?: "?"))
         if (d != null) {
-            add(t("Est. time") to (BannerFacts.totalDurationMs(missions, sum.numberOfMissions)?.let { Format.duration(it) } ?: "?"))
-            BannerFacts.startToFinishMeters(missions)?.let { add(t("Start to finish") to Format.distanceAway(it)) }
-            val types = BannerFacts.missionTypes(missions)
-            add(t("Order") to if (types.size > 1) t("Mixed") else Format.missionOrder(types.firstOrNull()?.first ?: d.type))
-            add(t("Waypoints") to missions.sumOf { it.steps.size }.toString())
             val (portals, hidden) = BannerFacts.uniquePortals(missions)
             add(t("Unique portals") to (portals.toString() + if (hidden) "+" else ""))
-            BannerFacts.lastChecked(missions, sum.numberOfMissions)?.let { add(t("Last checked") to BannerFacts.longDate(it)) }
         }
-        if (sum.numberOfDisabledMissions > 0) add(t("Offline") to sum.numberOfDisabledMissions.toString())
+        Format.missionsPerKm(sum.numberOfMissions, sum.lengthMeters)?.let { add(t("Missions / km") to it) }
+        if (d != null) {
+            val types = BannerFacts.missionTypes(missions)
+            add(t("Order") to if (types.size > 1) t("Mixed") else Format.missionOrder(types.firstOrNull()?.first ?: d.type))
+        }
     }
-    Column(modifier) {
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 4) {
-            stats.forEach { (label, value) ->
-                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.weight(1f).widthIn(min = 76.dp)) {
-                    Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+    FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 3) {
+        stats.forEach { (label, value) ->
+            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.weight(1f)) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                    Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(value, style = MaterialTheme.typography.titleLarge, maxLines = 2)
                 }
             }
         }
-        if (d != null) {
-            val actions = BannerFacts.actionCounts(missions)
-            if (actions.isNotEmpty()) Text(
-                actions.joinToString(" · ") { (k, n) -> "$n× " + Format.objective(if (k == "hidden") "hidden" else k) },
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
-            )
+    }
+}
+
+/** Website BannerDetailsList: waypoints, start to finish, last checked, offline, the actions to do. */
+@Composable
+private fun DetailsList(s: DetailState, modifier: Modifier) {
+    val d = s.detail ?: return
+    val sum = s.summary
+    val missions = d.orderedMissions
+    val rows = buildList {
+        add(t("Waypoints") to missions.sumOf { it.steps.size }.toString())
+        BannerFacts.startToFinishMeters(missions)?.let { add(t("Start to finish") to Format.distanceAway(it)) }
+        BannerFacts.lastChecked(missions, sum?.numberOfMissions ?: missions.size)?.let { add(t("Last checked") to BannerFacts.longDate(it)) }
+        if ((sum?.numberOfDisabledMissions ?: 0) > 0) add(t("Offline") to sum!!.numberOfDisabledMissions.toString())
+        val actions = BannerFacts.actionCounts(missions)
+        if (actions.isNotEmpty()) add(t("Actions") to actions.joinToString(" · ") { (k, n) -> Format.objective(if (k == "hidden") "hidden" else k) + " " + n })
+    }
+    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+            rows.forEachIndexed { i, (label, value) ->
+                if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+                    Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    Text(value, style = MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1.4f))
+                }
+            }
+        }
+    }
+}
+
+/** Overview · Missions · Map, as on the website's banner page on a phone. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DetailTabs(tab: Int, onTab: (Int) -> Unit) {
+    androidx.compose.material3.PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surface) {
+        listOf(t("Overview"), t("Missions"), t("Map")).forEachIndexed { i, label ->
+            androidx.compose.material3.Tab(selected = tab == i, onClick = { onTab(i) }, text = { Text(label) })
+        }
+    }
+}
+
+/** A start action as a tile: icon above a short label (website BannerInfo row). */
+@Composable
+private fun ActionTile(icon: ImageVector, label: String, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    Surface(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = modifier.fillMaxHeight()) {
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Icon(icon, null, Modifier.size(22.dp))
+            Spacer(Modifier.height(6.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }
@@ -495,10 +546,8 @@ private fun Notice(icon: ImageVector, title: String, body: String, error: Boolea
 private fun About(text: String, modifier: Modifier) {
     var open by rememberSaveable { mutableStateOf(false) }
     Column(modifier.animateContentSize()) {
-        Text(t("Banner description"), style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(4.dp))
-        val long = text.length > 280 || org.openbanners.app.ui.components.SimpleMarkdown.parse(text).size > 2
-        org.openbanners.app.ui.components.MarkdownText(if (open || text.length <= 280) text else text.take(280).substringBeforeLast(' ') + " …", maxBlocks = if (open) Int.MAX_VALUE else 2)
+        val long = text.length > 240 || org.openbanners.app.ui.components.SimpleMarkdown.parse(text).size > 2
+        org.openbanners.app.ui.components.MarkdownText(if (open || text.length <= 240) text else text.take(240).substringBeforeLast(' ') + " …", maxBlocks = if (open) Int.MAX_VALUE else 2)
         if (long) TextButton(onClick = { open = !open }, contentPadding = PaddingValues(0.dp)) { Text(if (open) t("Show less") else t("Read more")) }
     }
 }
@@ -551,18 +600,27 @@ private fun MissionCard(
     val ppSteps = mission.steps.count { it.isPassphrase }
     Card(modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            // The mission's rainbow colour, as on the website's mission list and the route map (offline stays red).
-            Surface(shape = CircleShape, color = if (mission.isOffline) MaterialTheme.colorScheme.errorContainer else androidx.compose.ui.graphics.Color(color), modifier = Modifier.size(36.dp)) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("${index + 1}", style = MaterialTheme.typography.titleSmall, color = if (mission.isOffline) MaterialTheme.colorScheme.onErrorContainer else androidx.compose.ui.graphics.Color.White)
+            // Website: the mission picture with its number in the mission's rainbow colour (offline stays red).
+            Box(Modifier.size(52.dp)) {
+                coil3.compose.AsyncImage(
+                    model = mission.picture, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.padding(start = 6.dp, top = 6.dp).size(46.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                )
+                Surface(shape = CircleShape, color = if (mission.isOffline) MaterialTheme.colorScheme.errorContainer else androidx.compose.ui.graphics.Color(color),
+                    border = androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.surfaceContainerLow), modifier = Modifier.size(22.dp)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("${index + 1}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                            color = if (mission.isOffline) MaterialTheme.colorScheme.onErrorContainer else androidx.compose.ui.graphics.Color.White)
+                    }
                 }
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(mission.title ?: t("Mission {number}", "number" to index + 1), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val bits = buildList {
-                    add(tn("{count} waypoint", "{count} waypoints", mission.steps.size))
                     mission.lengthMeters?.let { add(Format.distance(it)) }
+                    mission.averageDurationMilliseconds?.takeIf { it > 0 }?.let { add(Format.duration(it)) }
+                    add(tn("{count} waypoint", "{count} waypoints", mission.steps.size))
                     if (mission.type == "anyOrder") add(t("Any order"))
                     if (ppSteps > 0) add(if (ppSteps == 1) t("Passphrase") else t("Passphrases") + " ($ppSteps)")
                     if (mission.isOffline) add(t("Offline"))
@@ -570,6 +628,17 @@ private fun MissionCard(
                 Text(bits.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Icon(Icons.Outlined.ExpandMore, if (expanded) t("Collapse") else t("Expand"), Modifier.rotate(rotation))
+            // Website row buttons: open the mission in Ingress, open its start in a maps app.
+            mission.id?.let { id ->
+                IconButton(onClick = { nav.openExternal(BannerLinks.ingressMission(id)) }) {
+                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, t("Open mission {number} in Ingress", "number" to index + 1))
+                }
+            }
+            mission.steps.firstNotNullOfOrNull { st -> st.poi?.takeIf { it.hasLocation } }?.let { start ->
+                IconButton(onClick = { nav.openExternal(BannerLinks.geo(start.latitude!!, start.longitude!!, start.title)) }) {
+                    Icon(Icons.Outlined.Place, t("Open the start of mission {number} in your maps app", "number" to index + 1))
+                }
+            }
         }
         AnimatedVisibility(expanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {

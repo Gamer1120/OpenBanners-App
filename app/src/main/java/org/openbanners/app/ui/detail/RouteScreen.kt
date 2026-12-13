@@ -61,19 +61,32 @@ fun RouteScreen(bannerId: String, nav: AppNav) {
     val vm: BannerDetailViewModel = viewModel(key = "banner:$bannerId") { BannerDetailViewModel(c, bannerId) }
     val s by vm.state.collectAsStateWithLifecycle()
     val theme by c.settings.theme.collectAsStateWithLifecycle()
-    var picked by remember { mutableStateOf<Int?>(null) }
-    var portal by remember { mutableStateOf<RoutePortal?>(null) }
     val detail = s.detail
     Box(Modifier.fillMaxSize()) {
         if (detail == null) {
             CircularProgressIndicator(Modifier.align(Alignment.Center))
         } else {
-            RouteMap(detail, isDarkTheme(theme), Modifier.fillMaxSize(), selectedMission = picked ?: -1,
-                onMissionClick = { picked = it; portal = null }, onPortalClick = { portal = it })
+            RouteMapPanel(detail, isDarkTheme(theme), nav, Modifier.fillMaxSize(), bottomInset = true)
         }
         FilledTonalIconButton(onClick = { nav.back() }, modifier = Modifier.statusBarsPadding().padding(12.dp)) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back"))
         }
+    }
+}
+
+/**
+ * The interactive route map with its cards: tap a start for the mission (Navigate, Open in Ingress), a waypoint or
+ * the finish for the portal (Navigate, Open in maps app). Used full screen and on the banner page's Map tab.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun RouteMapPanel(detail: org.openbanners.app.data.BannerDetail, dark: Boolean, nav: AppNav, modifier: Modifier = Modifier, bottomInset: Boolean = false) {
+    var picked by remember(detail.id) { mutableStateOf<Int?>(null) }
+    var portal by remember(detail.id) { mutableStateOf<RoutePortal?>(null) }
+    val cardModifier = Modifier.fillMaxWidth().let { if (bottomInset) it.navigationBarsPadding() else it }.padding(12.dp)
+    Box(modifier) {
+        RouteMap(detail, dark, Modifier.fillMaxSize(), selectedMission = picked ?: -1,
+            onMissionClick = { picked = it; portal = null }, onPortalClick = { portal = it })
         val missions = detail?.orderedMissions.orEmpty()
         AnimatedVisibility(
             visible = picked != null && portal == null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut(),
@@ -82,7 +95,7 @@ fun RouteScreen(bannerId: String, nav: AppNav) {
             val index = picked ?: 0
             val m = missions.getOrNull(index)
             if (m != null) Card(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), shape = RoundedCornerShape(24.dp),
+                cardModifier, shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
             ) {
                 Column(Modifier.padding(16.dp)) {
@@ -117,7 +130,7 @@ fun RouteScreen(bannerId: String, nav: AppNav) {
         ) {
             val p = portal
             if (p != null) Card(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), shape = RoundedCornerShape(24.dp),
+                cardModifier, shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
             ) {
                 Column(Modifier.padding(16.dp)) {
