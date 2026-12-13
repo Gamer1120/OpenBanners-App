@@ -8,10 +8,21 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
-// Local test signing key, kept outside the repo (never the Overlay's Play upload key).
-val testSigning = Properties().apply {
-    val f = File(System.getProperty("user.home"), ".config/openbanners-app-test-signing/keystore.properties")
+// Signing keys live outside the repo. The release key (upload key for Play, or the F-Droid/GitHub key) is read from
+// ~/.config/openbanners-app-release-signing/keystore.properties or the OB_RELEASE_* environment variables (CI);
+// without it, release builds fall back to the local test key, and without that they are unsigned.
+fun signingProps(dir: String) = Properties().apply {
+    val f = File(System.getProperty("user.home"), ".config/$dir/keystore.properties")
     if (f.exists()) f.inputStream().use { load(it) }
+}
+val testSigning = signingProps("openbanners-app-test-signing")
+val releaseSigning = signingProps("openbanners-app-release-signing").apply {
+    System.getenv("OB_RELEASE_STORE_FILE")?.let {
+        setProperty("storeFile", it)
+        setProperty("storePassword", System.getenv("OB_RELEASE_STORE_PASSWORD") ?: "")
+        setProperty("keyAlias", System.getenv("OB_RELEASE_KEY_ALIAS") ?: "")
+        setProperty("keyPassword", System.getenv("OB_RELEASE_KEY_PASSWORD") ?: "")
+    }
 }
 
 android {
@@ -22,12 +33,20 @@ android {
         applicationId = "org.openbanners.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2"
+        versionCode = 3
+        versionName = "0.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
+        create("release") {
+            if (releaseSigning.getProperty("storeFile") != null) {
+                storeFile = file(releaseSigning.getProperty("storeFile"))
+                storePassword = releaseSigning.getProperty("storePassword")
+                keyAlias = releaseSigning.getProperty("keyAlias")
+                keyPassword = releaseSigning.getProperty("keyPassword")
+            }
+        }
         create("test") {
             if (testSigning.getProperty("storeFile") != null) {
                 storeFile = file(testSigning.getProperty("storeFile"))
@@ -43,7 +62,20 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = if (testSigning.getProperty("storeFile") != null) signingConfigs.getByName("test") else null
+            signingConfig = when {
+                releaseSigning.getProperty("storeFile") != null -> signingConfigs.getByName("release")
+                testSigning.getProperty("storeFile") != null -> signingConfigs.getByName("test")
+                else -> null
+            }
+        }
+        // The release build (R8, shrunk resources) signed with the debug key and installed next to the debug app,
+        // to try the shrunk build on a device without a release key. App Links don't verify for it.
+        create("staging") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".staging"
+            versionNameSuffix = "-staging"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
         }
     }
     compileOptions {
