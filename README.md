@@ -15,7 +15,17 @@ See FEATURES.md for the website → app checklist.
 ```
 JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew --no-daemon -Dorg.gradle.jvmargs=-Xmx1536m --max-workers=2 :app:testDebugUnitTest :app:assembleRelease
 ```
-The release build is signed with a local test key from `~/.config/openbanners-app-test-signing/keystore.properties`
-(not in the repo, not the Overlay's Play key). Without that file the release APK is unsigned.
+Signing (keys are never in the repo):
+- Release key: `~/.config/openbanners-app-release-signing/keystore.properties` (`storeFile`, `storePassword`, `keyAlias`,
+  `keyPassword`) or the `OB_RELEASE_STORE_FILE`, `OB_RELEASE_STORE_PASSWORD`, `OB_RELEASE_KEY_ALIAS`, `OB_RELEASE_KEY_PASSWORD`
+  environment variables. Its SHA-256 must be added to openbanners.org's `/.well-known/assetlinks.json`, or App Links
+  (including the sign-in redirect) won't open the app.
+- Otherwise the local test key from `~/.config/openbanners-app-test-signing/keystore.properties`; without either the
+  release APK is unsigned.
+- `:app:assembleStaging` builds the release variant (R8, shrunk) signed with the debug key as
+  `org.openbanners.app.staging`, installable next to the debug app to try the shrunk build.
+
+Store listing (Play / F-Droid, fastlane layout): `fastlane/metadata/android/en-US/` with title, descriptions, changelogs
+per versionCode and phone screenshots.
 
 Screenshots: `tools/emu.sh` (headless emulator helpers).
