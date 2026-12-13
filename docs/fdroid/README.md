@@ -1,0 +1,58 @@
+# F-Droid
+
+`org.openbanners.app.yml` is the recipe for [fdroiddata](https://gitlab.com/fdroid/fdroiddata)
+(`metadata/org.openbanners.app.yml` there). It follows OpenBanners Overlay's recipe, which F-Droid accepted.
+
+## Reproducible builds
+
+F-Droid builds the tagged commit itself, checks that its unsigned APK is byte-identical to the APK on the GitHub
+release (`Binaries:`), and then publishes **our** signed APK (cert sha256 in `AllowedAPKSigningKeys`, the same
+OpenBanners key as Overlay). So F-Droid and GitHub installs can update each other. Google Play installs can't: Play
+signs with its own key (see `docs/google-play.md`).
+
+What keeps the build reproducible:
+- `dependenciesInfo { includeInApk = false }` in `app/build.gradle.kts`: the APK has no Google dependency-info
+  signing block (F-Droid's scanner rejects it). The AAB keeps it for Play's SDK Index.
+- The Release workflow uses JDK 21, the same major version as the F-Droid buildserver (Debian trixie, OpenJDK 21).
+  Do not change one without the other.
+- AGP and build-tools are pinned in Gradle; the APK embeds the git commit
+  (`META-INF/version-control-info.textproto`), so only release from a clean tagged commit.
+
+Verified for versionCode 3 (2026-12-13, fdroidserver Docker image): `fdroid lint` clean, scanner passes (also with
+Stream's WebRTC library), and `fdroid build` reports "compared built binary to supplied reference binary
+successfully" with the allowed signer.
+
+## License
+
+The app is MIT since commit bcbc811 (before that: CC BY-NC 4.0, which F-Droid doesn't accept). Tags up to v3 still
+carry the old license file, so submit with the first tag after that commit (v4 or later): update `versionName`,
+`versionCode`, `commit` and `CurrentVersion*` in the recipe.
+
+## Updates
+
+`UpdateCheckMode: Tags ^v[0-9]+$` + `AutoUpdateMode: Version`: F-Droid's bot adds a new build when a tag `vN` is
+pushed, as long as `versionCode` = N and the GitHub release APK is named `OpenBanners-App-vN.apk`. The bot only adds
+the newest tag per check, so tags pushed in quick succession are skipped; one build-and-publish round takes a few
+days.
+
+Status checks:
+- Published versions: `curl -sS https://f-droid.org/api/v1/packages/org.openbanners.app`
+- Build log for version N: `curl -sS https://f-droid.org/repo/org.openbanners.app_N.log.gz | gunzip | tail`
+  ("compared built binary to supplied reference binary successfully" = built, waiting for publication).
+
+## Testing locally
+
+In a folder with `metadata/org.openbanners.app.yml`, a `config.yml` (`repo_url: https://example.invalid/repo`) and
+fdroiddata's `config/` folder (sparse clone of fdroiddata, `git sparse-checkout set config`), committed to a git
+repo (fdroidserver takes `SOURCE_DATE_EPOCH` from its history). Pass git's `safe.directory` when running as your
+own user (`-e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' -e HOME=/tmp`):
+
+    docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' -v $PWD:/repo registry.gitlab.com/fdroid/docker-executable-fdroidserver:master lint org.openbanners.app
+    docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' -v $PWD:/repo registry.gitlab.com/fdroid/docker-executable-fdroidserver:master build -v -l org.openbanners.app
+
+## Submitting
+
+1. Release the tag (the workflow publishes the signed APK) and point the recipe at it.
+2. Test locally as above.
+3. Fork fdroiddata on GitLab, copy the recipe to `metadata/`, open a merge request with the "App inclusion" template
+   (text: `merge-request.md`).

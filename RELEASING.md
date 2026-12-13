@@ -47,15 +47,13 @@ Every push to `main` and every pull request runs **App PR CI**: an unsigned rele
    browsers (apply with `git am` in the website repo; not pushed anywhere). It stays hidden until
    `ANDROID_APP_LIVE = true` in `src/components/AndroidAppNotice.jsx`. Turn it on once the Play listing is public.
 
-## F-Droid (later)
+## F-Droid
 
-The fastlane metadata is in the layout F-Droid reads. The APK doesn't include the dependency-info block, as in
-Overlay. Like Overlay, F-Droid could build the tag reproducibly (JDK 21, the same as the Release workflow) and
-publish our signed APK. Then F-Droid and GitHub installs can update each other.
-
-One thing to watch: `io.getstream:stream-webrtc-android` (Banner Together live rooms) ships prebuilt native WebRTC
-libraries, which F-Droid may not accept. If they object, the way out is a flavor without live rooms; snapshot invite
-links still work without them. Overlay's `docs/fdroid/` has the recipe and the merge request steps.
+Ready to submit; see `docs/fdroid/` (recipe, local test, merge request text). v3 passed `fdroid build` locally:
+scanner clean (including Stream's WebRTC library) and byte-identical to the GitHub APK. The app is MIT since
+bcbc811, so submit with the next tag (v4 or later) rather than v3, whose source still carries the CC BY-NC license.
+If F-Droid's reviewers object to the prebuilt WebRTC library anyway, the way out is a flavor without live rooms;
+snapshot invite links still work without them.
 
 ## Not tested live (on purpose)
 

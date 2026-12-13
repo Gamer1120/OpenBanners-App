@@ -1,0 +1,37 @@
+AntiFeatures:
+  NonFreeNet:
+    en-US: Shows banners from the Bannergress API (api.bannergress.com) to help play Ingress, a proprietary online
+      game. The optional satellite map uses Esri tiles, and Banner Together live rooms use Google and Cloudflare STUN
+      servers.
+  NonFreeDep:
+    en-US: Meant for Ingress, a proprietary app, and opens missions in it.
+Categories:
+  - Game Helper
+  - Navigation
+License: MIT
+AuthorName: Gamer1120
+WebSite: https://openbanners.org
+SourceCode: https://github.com/Gamer1120/OpenBanners-App
+IssueTracker: https://github.com/Gamer1120/OpenBanners-App/issues
+Changelog: https://github.com/Gamer1120/OpenBanners-App/releases
+
+AutoName: OpenBanners
+
+RepoType: git
+Repo: https://github.com/Gamer1120/OpenBanners-App.git
+Binaries: https://github.com/Gamer1120/OpenBanners-App/releases/download/v%v/OpenBanners-App-v%v.apk
+
+Builds:
+  - versionName: '3'
+    versionCode: 3
+    commit: v3
+    subdir: app
+    gradle:
+      - yes
+
+AllowedAPKSigningKeys: 35ed7171439ea00b47e556005dc6dafcef71fdf53843bcf1ea5a3319cf2f7d58
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9]+$
+CurrentVersion: '3'
+CurrentVersionCode: 3
