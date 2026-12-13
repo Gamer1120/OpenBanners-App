@@ -23,8 +23,9 @@ disabled for APKs.
 (Maven Central, BSD-3-Clause, Google's libwebrtc built by Stream).
 
 **Anti-features:**
-* `NonFreeNet`: the app loads banners from the Bannergress API; the optional satellite map uses Esri tiles; live
-  rooms use Google and Cloudflare STUN servers.
+* `NonFreeNet`: the app loads banners from the Bannergress API; notes, passphrases and Banner Together live rooms use
+  services on openbanners.org, whose server code is public but not under a free license (CC BY-NC); the optional
+  satellite map uses Esri tiles; live rooms use Google and Cloudflare STUN servers.
 * `NonFreeDep`: the app is meant for Ingress (proprietary) and opens missions in it.
 
 ### Required

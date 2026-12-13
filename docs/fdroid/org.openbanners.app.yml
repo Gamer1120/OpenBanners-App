@@ -1,8 +1,10 @@
 AntiFeatures:
   NonFreeNet:
     en-US: Shows banners from the Bannergress API (api.bannergress.com) to help play
-      Ingress, a proprietary online game. The optional satellite map uses Esri tiles,
-      and Banner Together live rooms use Google and Cloudflare STUN servers.
+      Ingress, a proprietary online game. Notes, passphrases and Banner Together live
+      rooms use services on openbanners.org, whose server code is not under a free
+      license. The optional satellite map uses Esri tiles, and live rooms use Google
+      and Cloudflare STUN servers.
   NonFreeDep:
     en-US: Meant for Ingress, a proprietary app, and opens missions in it.
 Categories:
