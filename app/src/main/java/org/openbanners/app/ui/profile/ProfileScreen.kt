@@ -218,7 +218,7 @@ fun SectionLabel(text: String) {
 fun NavRow(icon: ImageVector, title: String, body: String?, onClick: () -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
-        supportingContent = body?.let { { Text(it, maxLines = 2) } },
+        supportingContent = body?.let { { Text(it) } },
         leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
         trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null) },
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
