@@ -27,11 +27,12 @@ import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetScaffoldState
@@ -190,6 +191,9 @@ fun MapScreen(nav: AppNav) {
 
     // Clusters depend on the zoom; half-level steps are enough to regroup (and keep pinches cheap).
     var zoomStep by remember { mutableStateOf(0.0) }
+    // Bumped once the map has a size: clusters need screen positions (coming back to the map they were
+    // computed before layout, so every banner showed as its own dot).
+    var laidOut by remember { mutableStateOf(0) }
 
     fun focus(b: BannerSummary) {
         vm.selected.value = b.id
@@ -236,7 +240,7 @@ fun MapScreen(nav: AppNav) {
                         override fun onScroll(event: ScrollEvent?): Boolean { report(mv, vm); return false }
                         override fun onZoom(event: ZoomEvent?): Boolean { zoomStep = kotlin.math.round(mv.zoomLevelDouble * 2) / 2; report(mv, vm); return false }
                     })
-                    mv.addOnFirstLayoutListener { _, _, _, _, _ -> report(mv, vm) }
+                    mv.addOnFirstLayoutListener { _, _, _, _, _ -> zoomStep = kotlin.math.round(mv.zoomLevelDouble * 2) / 2; laidOut++; report(mv, vm) }
                     if (DeviceLocation.granted(context)) {
                         val overlay = MyLocationNewOverlay(GpsMyLocationProvider(context), mv).apply { enableMyLocation() }
                         mv.overlays.add(overlay); myLocation.value = overlay
@@ -271,7 +275,7 @@ fun MapScreen(nav: AppNav) {
                     markers.items.clear()
                     // Website DiscoveryMap: status dots, nearby dots merged into a count bubble
                     // (34 px, greedy in list order); the selected banner is drawn on top separately.
-                    if (zoomStep < 0) return@OsmMap // reading zoomStep re-runs this on zoom changes
+                    if (zoomStep < 0 || laidOut < 0) return@OsmMap // reading these re-runs this on zoom changes and after layout
                     val placed = banners.mapNotNull { b ->
                         val lat = b.startLatitude ?: return@mapNotNull null
                         val lng = b.startLongitude ?: return@mapNotNull null
@@ -350,15 +354,8 @@ fun MapScreen(nav: AppNav) {
                     }
                 },
             )
-            // Only the Filters chip on top; it opens the sheet with status, distance and missions.
+            // The "Zoom in" note stays on top; Filters lives with the other map buttons at the bottom.
             Column(Modifier.statusBarsPadding().padding(top = 12.dp).align(Alignment.TopStart).padding(horizontal = 12.dp)) {
-                val active = effectiveFilters.activeCount() + (if (online) 0 else 1)
-                FilterChip(
-                    selected = active > 0, onClick = { filterSheet = true },
-                    label = { Text(if (active > 0) active.toString() else t("Filters")) },
-                    leadingIcon = { Icon(Icons.Outlined.FilterList, null, Modifier.size(18.dp)) },
-                    colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                )
                 if (tooFar) Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.padding(top = 4.dp)) {
                     Text(t("Zoom in to see banners"), Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
                 }
@@ -371,6 +368,14 @@ fun MapScreen(nav: AppNav) {
                     .let { if (wide) it.navigationBarsPadding() else it },
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                val active = effectiveFilters.activeCount() + (if (online) 0 else 1)
+                BadgedBox(badge = { if (active > 0) Badge { Text(active.toString()) } }) {
+                    SmallFloatingActionButton(
+                        onClick = { filterSheet = true },
+                        containerColor = if (active > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = if (active > 0) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
+                    ) { Icon(Icons.Outlined.FilterList, t("Filters")) }
+                }
                 SmallFloatingActionButton(
                     onClick = { if (DeviceLocation.granted(context)) locate() else permission.launch(DeviceLocation.permissions) },
                 ) { Icon(Icons.Outlined.MyLocation, t("Near me")) }

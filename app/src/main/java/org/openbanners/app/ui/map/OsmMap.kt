@@ -105,8 +105,13 @@ fun OsmMap(
         }
         lifecycle.addObserver(observer)
         if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) mapView.onResume()
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    // Detach only when the map really leaves the screen. Tying it to the lifecycle owner above detached a map
+    // that stayed on screen whenever the owner changed (e.g. back on the Map tab from a banner), leaving a
+    // grey grid with no tiles or markers: osmdroid can't come back from onDetach().
+    DisposableEffect(Unit) {
         onDispose {
-            lifecycle.removeObserver(observer)
             mapView.onPause()
             mapView.onDetach()
         }

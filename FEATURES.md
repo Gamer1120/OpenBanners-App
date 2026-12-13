@@ -113,8 +113,11 @@ The app on the emulator next to openbanners.org (phone viewport): Banners home, 
 banner page (all three tabs), map, lists, You, settings, planner, rerouter, Banner Together, in light and dark mode.
 Gaps found and fixed in that pass: All countries listed no banners; place chips; missions per km on cards; banner page
 tabs and order; mission rows; map filter chips and walk time; status bar icons stayed dark in dark mode; an ANR when
-opening a 48-mission banner (osmdroid zoomToBoundingBox on a 0×0 map). Not seen again: once, after ~40 idle minutes,
-the map showed no tiles until the app was restarted.
+opening a 48-mission banner (osmdroid zoomToBoundingBox on a 0×0 map). A map that showed a grey grid with no tiles
+or markers (first seen after ~40 idle minutes) was found and fixed on 2026-12-13: osmdroid's onDetach ran when the
+screen's lifecycle owner changed while the map stayed on screen. Same day: tapping the tab you're in now goes back to
+its first screen (it used to bring the same banner page back), banner pages highlight the tab they came from, and map
+clusters are recomputed once the map has a size.
 
 ## How v0.2 was checked (2026-12-09)
 - 141 JVM unit tests (`:app:testDebugUnitTest`), all passing: API parsing and client (MockWebServer), passphrases, walk mode,

@@ -89,10 +89,20 @@ class AppNav(private val controller: NavHostController, private val context: Con
     }
     /** Banner Rerouter; with [bannerId], that banner becomes the portal pool. */
     fun openRerouter(bannerId: String? = null) = controller.navigate(if (bannerId == null) "rerouter" else "rerouter?banner=" + Uri.encode(bannerId))
-    fun openTab(tab: Tab) = controller.navigate(tab.route) {
-        popUpTo(controller.graph.findStartDestination().id) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
+    /** The tab whose stack is showing: the last tab screen in the back stack (a banner opened from the map → Map). */
+    fun activeTab(): Tab? {
+        val routes = controller.currentBackStack.value.mapNotNull { it.destination.route }
+        return routes.asReversed().firstNotNullOfOrNull { r -> Tab.entries.firstOrNull { it.route == r } }
+    }
+
+    fun openTab(tab: Tab) {
+        // The tab you're in: back to its first screen. (Saving and restoring its own stack brought the same page back.)
+        if (activeTab() == tab) { controller.popBackStack(tab.route, inclusive = false); return }
+        controller.navigate(tab.route) {
+            popUpTo(controller.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
     }
     fun back() = controller.popBackStack()
 
@@ -152,7 +162,8 @@ fun AppRoot(deepLinks: Flow<String>) {
             route?.startsWith("search") == true -> Tab.SEARCH
             route?.startsWith("together") == true -> Tab.LISTS
             route in setOf("settings", "translate", "privacy") || route?.startsWith("overlay-connect") == true || route?.startsWith("planner") == true -> Tab.PROFILE
-            else -> null
+            // Banner pages and the like: the tab they were opened from.
+            else -> entry?.let { nav.activeTab() }
         }
 
     NavigationSuiteScaffold(
