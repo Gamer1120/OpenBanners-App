@@ -245,7 +245,7 @@ fun BannerCard(
 
 /** Compact row (map sheet, lists on small heights). */
 @Composable
-fun BannerRow(banner: BannerSummary, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, distanceMeters: Double? = null, onListType: ((ListType) -> Unit)? = null) {
+fun BannerRow(banner: BannerSummary, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, distanceMeters: Double? = null, onListType: ((ListType) -> Unit)? = null, walkTime: Boolean = false) {
     val tint = listTint(banner.listType)
     Surface(
         onClick = onClick,
@@ -269,7 +269,9 @@ fun BannerRow(banner: BannerSummary, onClick: () -> Unit, modifier: Modifier = M
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     StatLine(Icons.Outlined.Flag, "${banner.numberOfMissions}")
                     StatLine(Icons.Outlined.Route, Format.distance(banner.lengthMeters))
-                    distanceMeters?.let { StatLine(Icons.Outlined.Place, Format.distanceAway(it)) }
+                    // Map cards (website BannerRow): the walk at 4.5 km/h instead of a distance.
+                    if (walkTime) banner.lengthMeters?.let { m -> StatLine(Icons.AutoMirrored.Outlined.DirectionsWalk, t("{time} walk", "time" to "~" + Format.walkMinutes(m))) }
+                    else distanceMeters?.let { StatLine(Icons.Outlined.Place, Format.distanceAway(it)) }
                 }
             }
             if (onListType != null) RowListActions(ListType.fromApi(banner.listType), onListType)

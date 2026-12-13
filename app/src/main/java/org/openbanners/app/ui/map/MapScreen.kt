@@ -42,6 +42,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -349,18 +352,33 @@ fun MapScreen(nav: AppNav) {
                     }
                 },
             )
-            Row(
-                Modifier.statusBarsPadding().padding(12.dp).align(Alignment.TopStart),
-                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-            ) {
+            // Website filter bar: "Filters" (with the number on), then status, distance and missions; each opens the sheet.
+            Column(Modifier.statusBarsPadding().padding(top = 12.dp).align(Alignment.TopStart).fillMaxWidth().padding(end = 64.dp)) {
                 val active = effectiveFilters.activeCount() + (if (online) 0 else 1)
-                FilterChip(
-                    selected = active > 0, onClick = { filterSheet = true },
-                    label = { Text(if (active > 0) t("Filters ({count})", "count" to active) else t("Map filters")) },
-                    leadingIcon = { Icon(Icons.Outlined.FilterList, null, Modifier.size(18.dp)) },
-                    colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-                )
-                if (tooFar) Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                val chipColors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FilterChip(
+                        selected = active > 0, onClick = { filterSheet = true },
+                        label = { Text(if (active > 0) active.toString() else t("Filters")) },
+                        leadingIcon = { Icon(Icons.Outlined.FilterList, null, Modifier.size(18.dp)) },
+                        colors = chipColors,
+                    )
+                    listOf(
+                        effectiveFilters.statusLabel() to effectiveFilters.statusActive,
+                        effectiveFilters.distanceLabel() to effectiveFilters.distanceActive,
+                        effectiveFilters.missionsLabel() to effectiveFilters.missionsActive,
+                    ).forEach { (label, on) ->
+                        FilterChip(
+                            selected = on, onClick = { filterSheet = true }, label = { Text(t(label)) },
+                            trailingIcon = { Icon(Icons.Outlined.ArrowDropDown, null, Modifier.size(18.dp)) },
+                            colors = chipColors,
+                        )
+                    }
+                }
+                if (tooFar) Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.padding(start = 12.dp, top = 4.dp)) {
                     Text(t("Zoom in to see banners"), Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
                 }
             }
@@ -389,7 +407,7 @@ fun MapScreen(nav: AppNav) {
                 if (sel != null) {
                     Column(Modifier.padding(horizontal = 16.dp)) {
                         BannerRow(sel, onClick = { nav.openBanner(sel.id) }, selected = true,
-                            distanceMeters = center?.let { c -> sel.startLatitude?.let { Format.haversine(c.first, c.second, it, sel.startLongitude ?: 0.0) } })
+                            walkTime = true)
                         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.End) {
                             Button(onClick = { nav.openBanner(sel.id) }) {
                                 Text(t("Banner page")); Spacer(Modifier.width(6.dp)); Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(18.dp))
@@ -416,7 +434,7 @@ fun MapScreen(nav: AppNav) {
                 modifier = Modifier.fillMaxWidth().let { if (wide) it.fillMaxHeight() else it.height(520.dp) }) {
                 items(banners, key = { it.id }) { b ->
                     BannerRow(b, onClick = { focus(b) }, selected = b.id == selectedId,
-                        distanceMeters = center?.let { c -> b.startLatitude?.let { Format.haversine(c.first, c.second, it, b.startLongitude ?: 0.0) } },
+                        walkTime = true,
                         modifier = Modifier.animateItem())
                 }
             }

@@ -66,6 +66,16 @@ object BannerLinks {
 }
 
 object Format {
+    /** Website mapMath walkingMinutes + formatMinutes: 4.5 km/h, rounded to 5 min ("40 min", "1 h 5", "2 h"). */
+    fun walkMinutes(meters: Long): String {
+        val minutes = meters / 1000.0 / 4.5 * 60
+        val five = Math.round(minutes / 5) * 5
+        val rounded = maxOf(1L, if (five != 0L) five else Math.round(minutes))
+        if (rounded < 60) return "$rounded min"
+        val h = rounded / 60; val rest = rounded % 60
+        return if (rest != 0L) "$h h $rest" else "$h h"
+    }
+
     fun distance(meters: Long?): String {
         if (meters == null) return "–"
         return if (meters < 1000) "$meters m" else String.format(Locale.getDefault(), "%.1f km", meters / 1000.0)

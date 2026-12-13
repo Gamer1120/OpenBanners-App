@@ -126,6 +126,24 @@ data class MapFilters(
         }
     }
 
+    /** Website filterSummary: the label each chip on the map shows (translation keys; custom distance is literal). */
+    fun statusLabel(): String = STATUS_OPTIONS.first { it.id == normalized().status }.label
+    fun missionsLabel(): String = MISSION_OPTIONS.first { it.id == normalized().missions }.label
+    fun distanceLabel(): String {
+        val n = normalized()
+        if (n.distance != "custom") return DISTANCE_OPTIONS.first { it.id == n.distance }.label
+        fun km(v: Double) = if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()
+        return when {
+            n.distMin != null && n.distMax != null -> "${km(n.distMin)}–${km(n.distMax)} km"
+            n.distMin != null -> "≥ ${km(n.distMin)} km"
+            n.distMax != null -> "< ${km(n.distMax)} km"
+            else -> DISTANCE_OPTIONS.first().label
+        }
+    }
+    val statusActive get() = normalized().status != "all"
+    val missionsActive get() = normalized().missions != "any"
+    val distanceActive get() = normalized().let { if (it.distance == "custom") it.distMin != null || it.distMax != null else it.distance != "any" }
+
     fun toJson(): JsonObject = buildJsonObject {
         val n = normalized()
         put("missions", n.missions); put("status", n.status); put("distance", n.distance)
