@@ -18,7 +18,7 @@ What keeps the build reproducible:
 - AGP and build-tools are pinned in Gradle; the APK embeds the git commit
   (`META-INF/version-control-info.textproto`), so only release from a clean tagged commit.
 
-Verified for versionCode 3 and 4 (2026-12-13, fdroidserver Docker image): `fdroid lint` clean, scanner passes (also with
+Verified for versionCode 3, 4 and 5 (2026-12-13, fdroidserver Docker image): `fdroid lint` clean, scanner passes (also with
 Stream's WebRTC library), and `fdroid build` reports "compared built binary to supplied reference binary
 successfully" with the allowed signer.
 
@@ -47,6 +47,11 @@ own user (`-e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFI
 
     docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' -v $PWD:/repo registry.gitlab.com/fdroid/docker-executable-fdroidserver:master lint org.openbanners.app
     docker run --rm -u $(id -u):$(id -g) -e HOME=/tmp -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' -v $PWD:/repo registry.gitlab.com/fdroid/docker-executable-fdroidserver:master build -v -l org.openbanners.app
+
+## Submitted
+
+Merge request: https://gitlab.com/fdroid/fdroiddata/-/merge_requests/62115 (opened 2026-12-13 with v5). fdroiddata's CI
+runs `fdroid rewritemeta`: run it on the recipe before copying it over (it rewraps long lines).
 
 ## Submitting
 

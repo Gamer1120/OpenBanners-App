@@ -1,8 +1,8 @@
 AntiFeatures:
   NonFreeNet:
-    en-US: Shows banners from the Bannergress API (api.bannergress.com) to help play Ingress, a proprietary online
-      game. The optional satellite map uses Esri tiles, and Banner Together live rooms use Google and Cloudflare STUN
-      servers.
+    en-US: Shows banners from the Bannergress API (api.bannergress.com) to help play
+      Ingress, a proprietary online game. The optional satellite map uses Esri tiles,
+      and Banner Together live rooms use Google and Cloudflare STUN servers.
   NonFreeDep:
     en-US: Meant for Ingress, a proprietary app, and opens missions in it.
 Categories:
@@ -19,12 +19,13 @@ AutoName: OpenBanners
 
 RepoType: git
 Repo: https://github.com/Gamer1120/OpenBanners-App.git
-Binaries: https://github.com/Gamer1120/OpenBanners-App/releases/download/v%v/OpenBanners-App-v%v.apk
+Binaries: 
+  https://github.com/Gamer1120/OpenBanners-App/releases/download/v%v/OpenBanners-App-v%v.apk
 
 Builds:
-  - versionName: '4'
-    versionCode: 4
-    commit: v4
+  - versionName: '5'
+    versionCode: 5
+    commit: v5
     subdir: app
     gradle:
       - yes
@@ -33,5 +34,5 @@ AllowedAPKSigningKeys: 35ed7171439ea00b47e556005dc6dafcef71fdf53843bcf1ea5a3319c
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+$
-CurrentVersion: '4'
-CurrentVersionCode: 4
+CurrentVersion: '5'
+CurrentVersionCode: 5
