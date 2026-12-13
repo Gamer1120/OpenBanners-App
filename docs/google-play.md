@@ -72,7 +72,9 @@ the app. Deploy the website before testers install.
   Upload with `python3 scripts/play_listing.py --check`, then `--dry-run`, then without a flag (as in Overlay).
   Only en-US exists today.
 - Graphics: `fastlane/metadata/android/en-US/images/`: `icon.png` 512×512, `featureGraphic.png` 1024×500, six phone
-  screenshots 1080×2400 (signed out, release build, demo status bar). Upload graphics by hand.
+  screenshots 1080×2400 (signed out, release build, demo status bar). Upload with
+  `python3 scripts/play_images.py --dry-run`, then without a flag; each graphic type in the repo replaces that type
+  on Play.
 - **App name:** OpenBanners. **Category:** Maps & Navigation (alternative: Tools).
 - **Privacy policy:** https://openbanners.org/privacy (the app shows the same page under You → Privacy).
 
