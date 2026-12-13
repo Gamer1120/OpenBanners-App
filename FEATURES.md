@@ -27,9 +27,9 @@ and for pages of other sites (Bannergress, Google Maps, GitHub).
 | `/` start page: near you, countries, more near you | Banners tab: Near you (distances), countries, Recently viewed (app extra) | ✅ |
 | `/near` with filters (missions, km, status) | Same list with the filter sheet | ✅ |
 | `/browse`, `/browse/:placeId` (PlaceCloud, regions/cities, sort, filters) | Place screen: sub-places, sort (incl. missions per km), filters, Online only | ✅ |
-| Wall / List view toggle | Wall (compact) / List toggle, remembered | ✅ |
+| Wall / List view toggle | Wall only (decided 2026-12-13: the List view was dropped in the app); offline banners are opt-in in the filters | — (by choice) |
 | `/agent/:agentName` | Agent screen (banners by an agent), linked from banner pages | ✅ |
-| "Fetched x of y" counter, "Show all N countries" | Paging shows a loading row instead of the counter; all countries are always listed | 🟡 cosmetic |
+| "Fetched x of y" counter, "Show all N countries" | "N banners in M countries" summary, place chips folded to 5 rows with Show all / Show fewer and a filter field, like the website's PlaceCloud | ✅ |
 
 ## Search
 | Website | App | Status |
@@ -40,26 +40,27 @@ and for pages of other sites (Bannergress, Google Maps, GitHub).
 ## Map (`/map`)
 | Website | App | Status |
 |---|---|---|
-| Discovery map: banners in view, closest first, banner rows | osmdroid map, numbered markers, draggable sheet / side panel | ✅ |
+| Discovery map: banners in view, closest first, banner rows | osmdroid map with the website's status dots (To do / Done / other colours) and count clusters that zoom in until they split; draggable sheet / side panel; cards show length, missions and ~walk time (4.5 km/h) | ✅ |
 | My location | Location FAB + blue dot | ✅ |
 | Map layers (Dark, OpenStreetMap, Streets, Satellite) | Map layers menu with the same four layers (+ Automatic) | ✅ |
-| Map filters (missions, km, online) | Filter sheet | ✅ |
-| Route preview of the selected banner | Route lines on the map | ✅ |
+| Map filters (missions, km, online) | Website filter bar: Filters · status · distance · missions chips on the map, each opening the filter sheet | ✅ |
+| Route preview of the selected banner | Rainbow route (one colour per mission, dark casing, grey connectors), numbered starts and finish flag | ✅ |
 
 ## Banner page (`/banner/:id`)
 | Website | App | Status |
 |---|---|---|
 | Picture, title, place, author (→ agent page) | ✅ | ✅ |
+| Phone layout: Overview · Missions · Map tabs | Same three tabs; Overview in the website's order (about, notices, lists, notes, Navigate / Overlay / Share tiles, six key numbers, details list, View on Bannergress); Missions with summary, passphrases and mission rows (picture with rainbow number, distance · time · waypoints, Ingress and maps buttons); Map tab with the interactive route map | ✅ |
 | Key numbers incl. start to finish, last checked, missions/km | ✅ | ✅ |
 | Warnings (offline missions, event, planned offline, Bannergress warning) | ✅ | ✅ |
-| Route map, missions with waypoints, Open in Ingress, Navigate to start | ✅ | ✅ |
+| Route map, missions with waypoints, Open in Ingress, Navigate to start | Rainbow route, stacked same-portal starts, start clusters (website startMarkers.js port + its tests), waypoints from zoom 15; tapping a start shows the mission (Navigate, Open in Ingress), tapping a waypoint or the finish shows the portal (Navigate, Open in maps app) | ✅ |
 | Art viewer (enlarge artwork, mission numbers) | Full-screen zoomable art viewer | ✅ |
 | Share, copy link, View on Bannergress, open on openbanners.org | Share sheet + menu | ✅ |
-| To do / Done / Hide | Chips (signed in) | ✅ (signed in; not exercised live, see below) |
+| To do / Done / Hide | Website-style buttons (tinted in dark, outlined pills in light; signed in) | ✅ (signed in; not exercised live, see below) |
 | Personal note | Note card | ✅ (same) |
-| Start with Overlay / from mission N | When OpenBanners Overlay is installed; otherwise the Overlay download card | ✅ |
+| Start with Overlay / from mission N | Always shown; without the Overlay app it opens the website's download dialog (Play / F-Droid / GitHub) | ✅ |
 | Mark done from a link (`?markDone=1`) and "Ask after I mark a banner done" | ✅ | ✅ |
-| Walk mode (`/banner/:id/walk`) | Native walk mode: big button opens each mission in Ingress and copies its passphrase, progress, Navigate when far away | ✅ |
+| Walk mode (`/banner/:id/walk`) | Not on the banner page any more (decided 2026-12-13), still opened by `/banner/:id/walk` links: native walk mode: big button opens each mission in Ingress and copies its passphrase, progress, Navigate when far away | ✅ |
 | BannerGuider (`/bannerguider/:id`, `/bannerguiderwithoutlocation/:id`) | Native guider with and without location, `currentMission` from links | ✅ |
 | BannerGuider debug page (`/bannerguider/:id/debug`) | — | ⏳ developer-only page, not ported |
 | Reroute this banner | Banner menu → Rerouter with this banner as the portal pool | ✅ |
@@ -106,6 +107,14 @@ To do/Done/Hide, notes, passphrase votes/suggestions/bulk fill/author choices, s
 Overlay backup delete/block, planner create/edit/delete, translation suggestions, Banner Together live rooms with other
 people. These follow the website's request code and are covered by JVM unit tests against MockWebServer (and, for
 Banner Together, crypto/invite vectors produced by the website's own JS in Node plus a local two-peer mesh test).
+
+## Side-by-side check (2026-12-13)
+The app on the emulator next to openbanners.org (phone viewport): Banners home, All countries, a city place page, search,
+banner page (all three tabs), map, lists, You, settings, planner, rerouter, Banner Together, in light and dark mode.
+Gaps found and fixed in that pass: All countries listed no banners; place chips; missions per km on cards; banner page
+tabs and order; mission rows; map filter chips and walk time; status bar icons stayed dark in dark mode; an ANR when
+opening a 48-mission banner (osmdroid zoomToBoundingBox on a 0×0 map). Not seen again: once, after ~40 idle minutes,
+the map showed no tiles until the app was restarted.
 
 ## How v0.2 was checked (2026-12-09)
 - 141 JVM unit tests (`:app:testDebugUnitTest`), all passing: API parsing and client (MockWebServer), passphrases, walk mode,
