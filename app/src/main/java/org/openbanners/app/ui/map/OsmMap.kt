@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.view.MotionEvent
@@ -139,5 +140,72 @@ fun labelMarker(context: Context, label: String, fill: Int, text: Int, sizeDp: F
         val y = size / 2f - (p.descent() + p.ascent()) / 2
         c.drawText(label, size / 2f, y, p)
     }
+    return BitmapDrawable(context.resources, bmp)
+}
+
+/** Map status colours (website discoveryMap/mapStatus.js): To do amber, Done green, everything else blue. */
+object MapStatusColors {
+    const val TODO = 0xFFF2B63D.toInt()
+    const val DONE = 0xFF35A853.toInt()
+    const val NONE = 0xFF4D9FFF.toInt()
+    fun of(listType: String?): Int = when (org.openbanners.app.data.ListType.fromApi(listType)) {
+        org.openbanners.app.data.ListType.TODO -> TODO
+        org.openbanners.app.data.ListType.DONE -> DONE
+        else -> NONE
+    }
+}
+
+/** A banner on the map: a plain status dot with a dark border and a thin white ring (website .mv-dot; 16 px, 26 px selected). */
+fun statusDotMarker(context: Context, color: Int, selected: Boolean = false): BitmapDrawable {
+    val density = context.resources.displayMetrics.density
+    val dotDp = if (selected) 26f else 16f
+    val ringDp = if (selected) 3f else 1.5f
+    val size = ((dotDp + 2 * ringDp) * density).toInt()
+    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    val mid = size / 2f
+    p.color = 0xD9FFFFFF.toInt()
+    c.drawCircle(mid, mid, mid, p)
+    p.color = 0xFF0E1216.toInt()
+    c.drawCircle(mid, mid, mid - ringDp * density, p)
+    p.color = color
+    c.drawCircle(mid, mid, mid - (ringDp + if (selected) 4f else 2.5f) * density, p)
+    return BitmapDrawable(context.resources, bmp)
+}
+
+/**
+ * Nearby banners merged into one bubble: the count on a dark disc, ringed by a pie of their
+ * statuses (website .mv-cluster: 30 / 36 / 42 px for under 10 / under 100 / more).
+ */
+fun clusterMarker(context: Context, todo: Int, done: Int, none: Int): BitmapDrawable {
+    val density = context.resources.displayMetrics.density
+    val count = todo + done + none
+    val dotDp = if (count < 10) 30f else if (count < 100) 36f else 42f
+    val ringDp = 1.5f
+    val size = ((dotDp + 2 * ringDp) * density).toInt()
+    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    val mid = size / 2f
+    p.color = 0xD9FFFFFF.toInt()
+    c.drawCircle(mid, mid, mid, p)
+    val inset = ringDp * density
+    val oval = RectF(inset, inset, size - inset, size - inset)
+    var start = -90f
+    for ((n, color) in listOf(todo to MapStatusColors.TODO, done to MapStatusColors.DONE, none to MapStatusColors.NONE)) {
+        if (n == 0) continue
+        val sweep = 360f * n / count
+        p.color = color
+        c.drawArc(oval, start, sweep, true, p)
+        start += sweep
+    }
+    p.color = 0xFF1D2329.toInt()
+    c.drawCircle(mid, mid, mid - inset - 4 * density, p)
+    p.color = 0xFFFFFFFF.toInt()
+    p.typeface = Typeface.DEFAULT_BOLD
+    p.textAlign = Paint.Align.CENTER
+    p.textSize = 13 * density
+    c.drawText(count.toString(), mid, mid - (p.descent() + p.ascent()) / 2, p)
     return BitmapDrawable(context.resources, bmp)
 }

@@ -112,6 +112,8 @@ data class MapFilters(
         else if (n.distance != "any") maxM = DISTANCE_OPTIONS.first { it.id == n.distance }.value!! * 1000.0
         return banners.filter { b ->
             val lt = ListType.fromApi(b.listType)
+            // The map never shows Hidden banners (website discoveryMap/mapStatus.js withStatus).
+            if (lt == ListType.HIDDEN) return@filter false
             if (n.status == "todo" && lt != ListType.TODO) return@filter false
             if (n.status == "hideDone" && lt == ListType.DONE) return@filter false
             if (minM != null || maxM != null) {

@@ -63,6 +63,7 @@ import org.openbanners.app.container
 import org.openbanners.app.data.BannerQuery
 import org.openbanners.app.data.BannerSort
 import org.openbanners.app.data.BannerSummary
+import org.openbanners.app.data.ListType
 import org.openbanners.app.data.Format
 import org.openbanners.app.ui.AppNav
 import org.openbanners.app.ui.components.BannerCard
@@ -176,8 +177,9 @@ fun MapScreen(nav: AppNav) {
     val scope = rememberCoroutineScope()
     val wide = currentWindowAdaptiveInfo().windowSizeClass.windowWidthSizeClass == WindowWidthSizeClass.EXPANDED
     val mapRef = remember { mutableStateOf<MapView?>(null) }
-    val markers = remember { FolderOverlay() }
-    val routeOverlay = remember { FolderOverlay() }
+    // One pair of layers per MapView: osmdroid empties a FolderOverlay when its map is detached,
+    // so reusing it on a recreated map (leaving and reopening the tab) crashed on items.clear().
+    val layers = remember { mutableStateOf(FolderOverlay() to FolderOverlay()) }
     val route by vm.route.collectAsStateWithLifecycle()
     LaunchedEffect(selectedId) { vm.loadRoute(selectedId) }
     val secondary = MaterialTheme.colorScheme.secondary.toArgb()
@@ -186,10 +188,8 @@ fun MapScreen(nav: AppNav) {
     val sheet = rememberBottomSheetScaffoldState()
     val listState = rememberLazyListState()
 
-    val primary = MaterialTheme.colorScheme.primary.toArgb()
-    val onPrimary = MaterialTheme.colorScheme.onPrimary.toArgb()
-    val selectedFill = MaterialTheme.colorScheme.tertiary.toArgb()
-    val onSelected = MaterialTheme.colorScheme.onTertiary.toArgb()
+    // Clusters depend on the zoom; half-level steps are enough to regroup (and keep pinches cheap).
+    var zoomStep by remember { mutableStateOf(0.0) }
 
     fun focus(b: BannerSummary) {
         vm.selected.value = b.id
@@ -229,11 +229,12 @@ fun MapScreen(nav: AppNav) {
                     val (lat, lng, zoom) = vm.startCamera()
                     mv.controller.setZoom(zoom)
                     mv.controller.setCenter(GeoPoint(lat, lng))
-                    mv.overlays.add(routeOverlay)
-                    mv.overlays.add(markers)
+                    layers.value = FolderOverlay() to FolderOverlay()
+                    mv.overlays.add(layers.value.first)
+                    mv.overlays.add(layers.value.second)
                     mv.addMapListener(object : MapListener {
                         override fun onScroll(event: ScrollEvent?): Boolean { report(mv, vm); return false }
-                        override fun onZoom(event: ZoomEvent?): Boolean { report(mv, vm); return false }
+                        override fun onZoom(event: ZoomEvent?): Boolean { zoomStep = kotlin.math.round(mv.zoomLevelDouble * 2) / 2; report(mv, vm); return false }
                     })
                     mv.addOnFirstLayoutListener { _, _, _, _, _ -> report(mv, vm) }
                     if (DeviceLocation.granted(context)) {
@@ -242,6 +243,7 @@ fun MapScreen(nav: AppNav) {
                     }
                 },
                 update = { mv ->
+                    val (routeOverlay, markers) = layers.value
                     routeOverlay.items.clear()
                     route?.takeIf { it.first == selectedId }?.second?.forEachIndexed { i, pts ->
                         routeOverlay.add(org.osmdroid.views.overlay.Polyline(mv).apply {
@@ -253,24 +255,61 @@ fun MapScreen(nav: AppNav) {
                         })
                     }
                     markers.items.clear()
-                    // Selected banner drawn last (on top).
-                    banners.sortedBy { it.id == selectedId }.forEach { b ->
-                        val lat = b.startLatitude ?: return@forEach
-                        val lng = b.startLongitude ?: return@forEach
-                        val isSel = b.id == selectedId
-                        markers.add(Marker(mv).apply {
-                            position = GeoPoint(lat, lng)
-                            icon = labelMarker(context, b.numberOfMissions.toString(), if (isSel) selectedFill else primary, if (isSel) onSelected else onPrimary, if (isSel) 38f else 28f)
-                            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                            setOnMarkerClickListener { _, _ ->
-                                vm.selected.value = b.id
-                                scope.launch {
-                                    if (!wide) sheet.bottomSheetState.partialExpand()
-                                    val idx = banners.indexOfFirst { it.id == b.id }
-                                    if (idx >= 0) listState.animateScrollToItem(idx)
+                    // Website DiscoveryMap: status dots, nearby dots merged into a count bubble
+                    // (34 px, greedy in list order); the selected banner is drawn on top separately.
+                    if (zoomStep < 0) return@OsmMap // reading zoomStep re-runs this on zoom changes
+                    val placed = banners.mapNotNull { b ->
+                        val lat = b.startLatitude ?: return@mapNotNull null
+                        val lng = b.startLongitude ?: return@mapNotNull null
+                        b to GeoPoint(lat, lng)
+                    }
+                    val radius = 34f * context.resources.displayMetrics.density
+                    val groups = mutableListOf<Pair<android.graphics.Point, MutableList<Pair<BannerSummary, GeoPoint>>>>()
+                    for (item in placed) {
+                        val px = if (mv.width > 0) mv.projection.toPixels(item.second, null) else null
+                        val group = px?.let { p -> groups.firstOrNull { (a, _) -> (a.x - p.x).toFloat().let { it * it } + (a.y - p.y).toFloat().let { it * it } <= radius * radius } }
+                        if (group != null) group.second.add(item) else groups.add((px ?: android.graphics.Point(0, 0)) to mutableListOf(item))
+                    }
+                    for ((_, members) in groups) {
+                        if (members.size == 1) {
+                            val (b, at) = members[0]
+                            markers.add(Marker(mv).apply {
+                                position = at
+                                icon = statusDotMarker(context, MapStatusColors.of(b.listType))
+                                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                                setOnMarkerClickListener { _, _ ->
+                                    vm.selected.value = if (vm.selected.value == b.id) null else b.id
+                                    scope.launch {
+                                        if (!wide) sheet.bottomSheetState.partialExpand()
+                                        val idx = banners.indexOfFirst { it.id == b.id }
+                                        if (idx >= 0) listState.animateScrollToItem(idx)
+                                    }
+                                    true
                                 }
-                                true
-                            }
+                            })
+                        } else {
+                            val todo = members.count { ListType.fromApi(it.first.listType) == ListType.TODO }
+                            val done = members.count { ListType.fromApi(it.first.listType) == ListType.DONE }
+                            markers.add(Marker(mv).apply {
+                                position = GeoPoint(members.sumOf { it.second.latitude } / members.size, members.sumOf { it.second.longitude } / members.size)
+                                icon = clusterMarker(context, todo, done, members.size - todo - done)
+                                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                                setOnMarkerClickListener { _, _ ->
+                                    // Zoom in on the group so it splits (website openCluster).
+                                    val box = org.osmdroid.util.BoundingBox.fromGeoPointsSafe(members.map { it.second })
+                                    if (box.latitudeSpan > 1e-5 || box.longitudeSpanWithDateLine > 1e-5) mv.zoomToBoundingBox(box.increaseByScale(1.6f), true, (48 * context.resources.displayMetrics.density).toInt())
+                                    else mv.controller.animateTo(position, mv.zoomLevelDouble + 2, 500L)
+                                    true
+                                }
+                            })
+                        }
+                    }
+                    placed.firstOrNull { it.first.id == selectedId }?.let { (b, at) ->
+                        markers.add(Marker(mv).apply {
+                            position = at
+                            icon = statusDotMarker(context, MapStatusColors.of(b.listType), selected = true)
+                            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                            setOnMarkerClickListener { _, _ -> vm.selected.value = null; true }
                         })
                     }
                 },
