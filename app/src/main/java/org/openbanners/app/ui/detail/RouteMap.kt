@@ -45,6 +45,7 @@ fun RouteMap(
     interactive: Boolean = true,
     selectedMission: Int = -1,
     onMissionClick: (Int) -> Unit = {},
+    onPortalClick: ((RoutePortal) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val missions = remember(detail) { detail.orderedMissions }
@@ -52,6 +53,8 @@ fun RouteMap(
         missions.map { m -> m.steps.mapNotNull { s -> s.poi?.takeIf { it.hasLocation }?.let { it.latitude!! to it.longitude!! } } }
     }
     val colors = remember(missions) { missionColors(missions.size) }
+    // Titles in the same order as positions (steps with a location only).
+    val portalTitles = remember(missions) { missions.map { m -> m.steps.mapNotNull { s -> s.poi?.takeIf { it.hasLocation }?.title } } }
     val groups = remember(positions) { StartMarkers.groupStartMarkers(positions) }
     // Bumped (debounced) after zooming or panning, so clusters and waypoints follow the view.
     val viewTick = remember { mutableIntStateOf(0) }
@@ -75,14 +78,23 @@ fun RouteMap(
             })
             val all = positions.flatten().map { GeoPoint(it.first, it.second) }
             if (all.isNotEmpty()) {
-                mv.addOnFirstLayoutListener { _, _, _, _, _ ->
+                // Fit the route once the map has a size: osmdroid's zoomToBoundingBox never returns on a 0x0 view,
+                // and in the banner page's list the first layout can come before the map is measured.
+                fun fit(): Boolean {
+                    if (mv.width <= 0 || mv.height <= 0) return false
                     if (all.size == 1) {
                         mv.controller.setZoom(16.0); mv.controller.setCenter(all[0])
                     } else {
                         mv.zoomToBoundingBox(BoundingBox.fromGeoPointsSafe(all).increaseByScale(1.25f), false, 48)
                     }
                     viewTick.intValue++
+                    return true
                 }
+                mv.addOnLayoutChangeListener(object : android.view.View.OnLayoutChangeListener {
+                    override fun onLayoutChange(v: android.view.View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
+                        if (fit()) v.removeOnLayoutChangeListener(this)
+                    }
+                })
             } else {
                 detail.startLatitude?.let { lat -> mv.controller.setZoom(15.0); mv.controller.setCenter(GeoPoint(lat, detail.startLongitude ?: 0.0)) }
             }
@@ -99,7 +111,8 @@ fun RouteMap(
                     mv.zoomToBoundingBox(BoundingBox.fromGeoPointsSafe(pts.map { GeoPoint(it.first, it.second) }).increaseByScale(1.3f), true, 48)
                 }
             }
-            drawRoute(mv, context, lines, marks, missions.map { it.type == "anyOrder" }, missions.map { it.title }, positions, colors, groups, selectedMission, onMissionClick)
+            drawRoute(mv, context, lines, marks, missions.map { it.type == "anyOrder" }, missions.map { it.title }, positions, colors, groups, selectedMission, onMissionClick,
+                portalTitles, onPortalClick)
             mv.invalidate()
         },
     )
@@ -117,6 +130,8 @@ private fun drawRoute(
     groups: List<StartMarkers.Group>,
     selected: Int,
     onMissionClick: (Int) -> Unit,
+    portalTitles: List<List<String?>>,
+    onPortalClick: ((RoutePortal) -> Unit)?,
 ) {
     lines.items.clear()
     marks.items.clear()
@@ -157,21 +172,24 @@ private fun drawRoute(
 
     // Waypoints (not the start, which has its own marker): every mission's from zoom 15 near the view,
     // the selected mission's always.
-    fun waypoint(p: Pair<Double, Double>, color: Int, big: Boolean, icons: MutableMap<Int, android.graphics.drawable.Drawable>) =
+    fun portal(mission: Int, step: Int, p: Pair<Double, Double>, finish: Boolean = false) =
+        RoutePortal(mission, step, portalTitles.getOrNull(mission)?.getOrNull(step), p.first, p.second, finish)
+    fun waypoint(mission: Int, step: Int, p: Pair<Double, Double>, color: Int, big: Boolean, icons: MutableMap<Int, android.graphics.drawable.Drawable>) =
         marks.add(Marker(mv).apply {
             position = geo(p)
             icon = icons.getOrPut(color) { waypointMarker(context, color, big) }
             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
             infoWindow = null
-            setOnMarkerClickListener { _, _ -> false }
+            // Tap: the portal with ways to get there (website popup "Open in maps app").
+            setOnMarkerClickListener { _, _ -> onPortalClick?.let { it(portal(mission, step, p)); true } ?: false }
         })
     if (selected < 0 && zoom >= StartMarkers.WAYPOINTS_FROM_ZOOM) {
         val icons = HashMap<Int, android.graphics.drawable.Drawable>()
-        positions.forEachIndexed { index, pts -> pts.drop(1).forEach { if (inView(it)) waypoint(it, colors[index], false, icons) } }
+        positions.forEachIndexed { index, pts -> pts.forEachIndexed { step, p -> if (step > 0 && inView(p)) waypoint(index, step, p, colors[index], false, icons) } }
     }
-    positions.getOrNull(selected)?.drop(1)?.let { pts ->
+    positions.getOrNull(selected)?.let { pts ->
         val icons = HashMap<Int, android.graphics.drawable.Drawable>()
-        pts.forEach { waypoint(it, colors[selected], true, icons) }
+        pts.forEachIndexed { step, p -> if (step > 0) waypoint(selected, step, p, colors[selected], true, icons) }
     }
 
     // Start markers: stacked per portal, merged into a pill where they'd overlap; the selected one stays alone.
@@ -255,10 +273,16 @@ private fun drawRoute(
             // Up-right of that start marker, past its right edge when it is a wider stack or pill.
             if (under != null) setAnchor((-3f - (under.second - 22f) / 2f) / 22f, 25f / 22f) else setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
             infoWindow = null
-            setOnMarkerClickListener { _, _ -> false }
+            val lastMission = positions.indexOfLast { it.isNotEmpty() }
+            setOnMarkerClickListener { _, _ ->
+                onPortalClick?.let { it(portal(lastMission, positions[lastMission].lastIndex, end, finish = true)); true } ?: false
+            }
         })
     }
 }
+
+/** A portal tapped on the route map: [step] counts steps that have a location. */
+data class RoutePortal(val mission: Int, val step: Int, val title: String?, val latitude: Double, val longitude: Double, val finish: Boolean)
 
 /** A stacked start marker: a tap picks the badge under the finger (badges are 18 dp apart from the top). */
 private class StackStartMarker(mv: MapView, private val badgeCount: Int, private val density: Float, private val onBadge: (Int) -> Unit) : Marker(mv) {

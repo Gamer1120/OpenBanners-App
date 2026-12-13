@@ -10,7 +10,10 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material.icons.outlined.Directions
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,6 +53,7 @@ import org.openbanners.app.ui.AppNav
 import org.openbanners.app.ui.theme.isDarkTheme
 
 /** Full-screen, interactive route map of one banner. Tap a numbered start to see that mission. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RouteScreen(bannerId: String, nav: AppNav) {
     val context = LocalContext.current
@@ -58,19 +62,21 @@ fun RouteScreen(bannerId: String, nav: AppNav) {
     val s by vm.state.collectAsStateWithLifecycle()
     val theme by c.settings.theme.collectAsStateWithLifecycle()
     var picked by remember { mutableStateOf<Int?>(null) }
+    var portal by remember { mutableStateOf<RoutePortal?>(null) }
     val detail = s.detail
     Box(Modifier.fillMaxSize()) {
         if (detail == null) {
             CircularProgressIndicator(Modifier.align(Alignment.Center))
         } else {
-            RouteMap(detail, isDarkTheme(theme), Modifier.fillMaxSize(), selectedMission = picked ?: -1, onMissionClick = { picked = it })
+            RouteMap(detail, isDarkTheme(theme), Modifier.fillMaxSize(), selectedMission = picked ?: -1,
+                onMissionClick = { picked = it; portal = null }, onPortalClick = { portal = it })
         }
         FilledTonalIconButton(onClick = { nav.back() }, modifier = Modifier.statusBarsPadding().padding(12.dp)) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back"))
         }
         val missions = detail?.orderedMissions.orEmpty()
         AnimatedVisibility(
-            visible = picked != null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut(),
+            visible = picked != null && portal == null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             val index = picked ?: 0
@@ -87,12 +93,46 @@ fun RouteScreen(bannerId: String, nav: AppNav) {
                             m.steps.count { it.isPassphrase }.takeIf { it > 0 }?.let { t("Passphrase") }).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = { picked = null }) { Text(t("Close")) }
+                        // To this mission's first portal (website: the mission's "Open in maps app").
+                        m.steps.firstNotNullOfOrNull { s -> s.poi?.takeIf { it.hasLocation } }?.let { start ->
+                            TextButton(onClick = { nav.openExternal(BannerLinks.walkingDirections(start.latitude!!, start.longitude!!)) }) {
+                                Icon(Icons.Outlined.Directions, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(t("Navigate"))
+                            }
+                        }
                         m.id?.let { id ->
                             TextButton(onClick = { nav.openExternal(BannerLinks.ingressMission(id)) }) {
                                 Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(t("Open in Ingress"))
                             }
+                        }
+                    }
+                }
+            }
+        }
+        // A tapped waypoint or the finish: navigate there or open it in a maps app (website map popup).
+        AnimatedVisibility(
+            visible = portal != null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            val p = portal
+            if (p != null) Card(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(
+                        (if (p.finish) t("Finish") + " · " else "") + t("Mission {number}", "number" to p.mission + 1),
+                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text("${p.step + 1}. " + (p.title ?: t("Waypoint")), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { portal = null }) { Text(t("Close")) }
+                        TextButton(onClick = { nav.openExternal(BannerLinks.geo(p.latitude, p.longitude, p.title)) }) {
+                            Icon(Icons.Outlined.Place, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(t("Open in maps app"))
+                        }
+                        TextButton(onClick = { nav.openExternal(BannerLinks.walkingDirections(p.latitude, p.longitude)) }) {
+                            Icon(Icons.Outlined.Directions, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(t("Navigate"))
                         }
                     }
                 }
