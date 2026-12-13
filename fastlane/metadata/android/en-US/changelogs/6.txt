@@ -1,0 +1,1 @@
+Descriptions on the You screen (Mission Day planner, Settings, Translation editor) are now shown in full instead of being cut off after 2 lines.
