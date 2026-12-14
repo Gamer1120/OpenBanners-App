@@ -16,8 +16,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -35,7 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,8 +51,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -68,6 +75,17 @@ object ArtMath {
     const val MAX_START_TILE = 200f
     const val COMPOSITE_BELOW = 28f
     const val NUMBERS_FROM = 26f
+    /** Space around the grid inside the area below the toolbar, in dp. */
+    const val MARGIN = 8f
+
+    data class Area(val width: Float, val height: Float)
+
+    /** Room for the tiles: the screen minus the toolbar (incl. status bar), the bottom/side system insets and [MARGIN] on each side. */
+    fun viewport(screenW: Float, screenH: Float, bar: Float, bottom: Float, start: Float, end: Float) =
+        Area(max(1f, screenW - start - end - 2 * MARGIN), max(1f, screenH - bar - bottom - 2 * MARGIN))
+
+    /** Height in dp of [rows] rows of [tile]-sized circles with their gaps. */
+    fun gridHeight(tile: Float, rows: Int) = rows * tile + max(0, rows - 1) * tile * GAP_RATIO
 
     fun fitTile(w: Float, h: Float, cols: Int, rows: Int): Float {
         val byW = w / (cols + max(0, cols - 1) * GAP_RATIO)
@@ -107,20 +125,34 @@ fun ArtViewer(detail: BannerDetail, onClose: () -> Unit) {
     val rows = cells.size / cols
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF0E0E10))) {
-            val w = maxWidth.value - 16
-            val h = maxHeight.value - 96
+            val density = LocalDensity.current
+            val direction = LocalLayoutDirection.current
+            // Status bar, gesture/navigation bar and camera cutout: the whole banner must fit inside these.
+            val safe = WindowInsets.safeDrawing
+            val insetStart = with(density) { safe.getLeft(this, direction).toDp() }
+            val insetEnd = with(density) { safe.getRight(this, direction).toDp() }
+            val insetBottom = with(density) { safe.getBottom(this).toDp() }
+            // The toolbar's measured height already includes the status bar inset (it pads itself below it).
+            var barPx by remember { mutableIntStateOf(0) }
+            val barHeight = with(density) { barPx.toDp() }
+            val area = ArtMath.viewport(maxWidth.value, maxHeight.value, barHeight.value, insetBottom.value, insetStart.value, insetEnd.value)
+            val w = area.width
+            val h = area.height
             val range = remember(w, h) { ArtMath.range(w, h, cols, rows) }
             val start = remember(w, h) { ArtMath.startTile(w, h, cols, rows) }
-            var tile by remember { mutableFloatStateOf(start) }
+            // null = the start size; it follows the available area (first measure, rotation) until the user zooms.
+            var zoomed by remember(w, h) { mutableStateOf<Float?>(null) }
+            // Read through the state so gesture handlers (keyed on the range only) never see a stale size.
+            fun current() = (zoomed ?: start).coerceIn(range.start, range.endInclusive)
+            val tile = current()
             var numbers by remember { mutableStateOf(false) }
-            fun zoom(f: Float) { tile = (tile * f).coerceIn(range.start, range.endInclusive) }
+            fun zoom(f: Float) { zoomed = (current() * f).coerceIn(range.start, range.endInclusive) }
             val gap = tile * ArtMath.GAP_RATIO
-            val density = LocalDensity.current
             val px = with(density) { tile.dp.toPx() }.toInt()
             val pictureSize = when { px <= 160 -> 160; px <= 320 -> 320; else -> 640 }
 
-            Box(
-                Modifier.fillMaxSize().padding(top = 72.dp, bottom = 24.dp)
+            if (barPx > 0) Box(
+                Modifier.fillMaxSize().padding(top = barHeight, bottom = insetBottom, start = insetStart, end = insetEnd)
                     .pointerInput(range) {
                         awaitEachGesture {
                             awaitFirstDown(requireUnconsumed = false)
@@ -133,19 +165,20 @@ fun ArtViewer(detail: BannerDetail, onClose: () -> Unit) {
                             } while (event.changes.any { it.pressed })
                         }
                     }
-                    .pointerInput(range) { detectTapGestures(onDoubleTap = { tile = if (tile < start * 1.5f) (start * 2).coerceAtMost(range.endInclusive) else start }) },
+                    .pointerInput(range, start) { detectTapGestures(onDoubleTap = { zoomed = if (current() < start * 1.5f) (start * 2).coerceAtMost(range.endInclusive) else null }) },
                 contentAlignment = Alignment.TopCenter,
             ) {
                 if (tile < ArtMath.COMPOSITE_BELOW || missions.none { it.picture != null }) {
                     // Tiny tiles: the banner's own picture instead of 1 000+ tiles.
-                    AsyncImage(model = BannerLinks.pictureUrl(detail.picture), contentDescription = t("Banner artwork"), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(8.dp))
+                    AsyncImage(model = BannerLinks.pictureUrl(detail.picture), contentDescription = t("Banner artwork"), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(ArtMath.MARGIN.dp))
                 } else {
                     val hScroll = rememberScrollState()
-                    val total = cols * tile + (cols - 1) * gap + 16f
+                    val total = cols * tile + (cols - 1) * gap + 2 * ArtMath.MARGIN
                     Box(Modifier.fillMaxHeight().horizontalScroll(hScroll)) {
-                    LazyColumn(Modifier.width(max(total, w + 16f).dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(gap.dp)) {
+                    LazyColumn(Modifier.width(max(total, w + 2 * ArtMath.MARGIN).dp).fillMaxHeight(), contentPadding = PaddingValues(vertical = ArtMath.MARGIN.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(gap.dp, Alignment.CenterVertically)) {
                         items(rows) { r ->
-                            Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(gap.dp)) {
+                            Row(Modifier.padding(horizontal = ArtMath.MARGIN.dp), horizontalArrangement = Arrangement.spacedBy(gap.dp)) {
                                 for (cc in 0 until cols) {
                                     val index = cells[r * cols + cc]
                                     Box(Modifier.size(tile.dp).clip(RoundedCornerShape((tile * 0.5f).dp)).background(if (index >= 0) Color(0xFF26262B) else Color.Transparent), contentAlignment = Alignment.Center) {
@@ -164,16 +197,18 @@ fun ArtViewer(detail: BannerDetail, onClose: () -> Unit) {
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(detail.title ?: "", color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, modifier = Modifier.weight(1f))
+            // Toolbar on a translucent strip: zoomed-in art may pan underneath it, the title stays readable.
+            // onSizeChanged first, so the measured height includes the status bar inset and the padding.
+            Row(Modifier.fillMaxWidth().onSizeChanged { barPx = it.height }.background(Color(0xCC0E0E10))
+                .windowInsetsPadding(safe.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(detail.title ?: "", color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 4.dp))
                 FilledTonalIconToggleButton(checked = numbers, onCheckedChange = { numbers = it }) { Icon(Icons.Outlined.Numbers, t("Show mission numbers")) }
                 FilledTonalIconButton(onClick = { zoom(1 / 1.4f) }) { Icon(Icons.Outlined.ZoomOut, t("Zoom out")) }
                 FilledTonalIconButton(onClick = { zoom(1.4f) }) { Icon(Icons.Outlined.ZoomIn, t("Zoom in")) }
-                FilledTonalIconButton(onClick = { tile = range.start }) { Icon(Icons.Outlined.FitScreen, t("Show whole banner")) }
+                FilledTonalIconButton(onClick = { zoomed = range.start }) { Icon(Icons.Outlined.FitScreen, t("Show whole banner")) }
                 Spacer(Modifier.width(4.dp))
                 FilledTonalIconButton(onClick = onClose) { Icon(Icons.Outlined.Close, t("Close")) }
             }
-            Spacer(Modifier.navigationBarsPadding())
         }
     }
 }

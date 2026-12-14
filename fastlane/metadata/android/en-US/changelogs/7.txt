@@ -1,0 +1,1 @@
+Banner art viewer: the whole banner now fits below the title and buttons, so the top row is no longer cut off. Long banner titles get a second line instead of being cut off.

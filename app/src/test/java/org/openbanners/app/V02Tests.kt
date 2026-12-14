@@ -232,6 +232,26 @@ class V02Tests {
         assertEquals(120f, ArtMath.startTile(400f, 840f, 3, 40), 0.5f) // tall banner: comfortable rows, full width
     }
 
+    @Test fun artViewerFitNeverClipsBelowTheToolbar() {
+        // Phone 393x857 dp (Michael's Samsung): status bar 40 + toolbar 72, gesture bar 24; landscape: 857x393 with side cutout.
+        val screens = listOf(
+            ArtMath.viewport(393f, 857f, 112f, 24f, 0f, 0f),
+            ArtMath.viewport(857f, 393f, 84f, 0f, 40f, 24f),
+            ArtMath.viewport(673f, 841f, 112f, 24f, 0f, 0f), // unfolded Fold
+        )
+        for (area in screens) for ((cols, rows) in listOf(6 to 7, 6 to 1, 6 to 4, 6 to 20, 3 to 40, 1 to 1)) {
+            val fit = ArtMath.range(area.width, area.height, cols, rows).start
+            assertTrue("$cols x $rows in $area: fit too tall", ArtMath.gridHeight(fit, rows) <= area.height + 0.01f)
+            assertTrue("$cols x $rows in $area: fit too wide", ArtMath.gridHeight(fit, cols) <= area.width + 0.01f)
+            val start = ArtMath.startTile(area.width, area.height, cols, rows)
+            // Banners that fit at full width start whole (the 6x7 Christmas Sushi on a phone).
+            if (ArtMath.gridHeight(ArtMath.fitTile(area.width, Float.POSITIVE_INFINITY, cols, rows), rows) <= area.height)
+                assertTrue("$cols x $rows in $area: start clips", ArtMath.gridHeight(start, rows) <= area.height + 0.01f)
+        }
+        // The area really excludes the bars: 857 - 112 - 24 - 16.
+        assertEquals(705f, ArtMath.viewport(393f, 857f, 112f, 24f, 0f, 0f).height, 0.01f)
+    }
+
     // --- i18n ---
     @Test fun translationsFillAndPluralise() {
         I18n.setCatalogForTests("nl", mapOf("Agent: {agent}" to "Agent: {agent}!", "{count} missions" to mapOf("one" to "{count} missie", "other" to "{count} missies")))
