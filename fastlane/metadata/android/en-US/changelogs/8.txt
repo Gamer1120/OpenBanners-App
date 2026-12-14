@@ -1,0 +1,1 @@
+Map: your position is now a light-blue dot with a white border, like on openbanners.org, instead of the standing figure.

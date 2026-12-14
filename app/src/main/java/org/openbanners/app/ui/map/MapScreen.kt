@@ -90,7 +90,6 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.FolderOverlay
 import org.osmdroid.views.overlay.Marker
-import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 
 class MapViewModel(private val c: AppContainer) : ViewModel() {
@@ -209,8 +208,9 @@ fun MapScreen(nav: AppNav) {
             vm.rememberLocation(here)
             val mv = mapRef.value ?: return@launch
             if (myLocation.value == null) {
-                val overlay = MyLocationNewOverlay(GpsMyLocationProvider(context), mv).apply { enableMyLocation() }
-                mv.overlays.add(overlay); myLocation.value = overlay
+                // Under the banner dots, as on the website (zIndexOffset -100).
+                val overlay = WebsiteLocationOverlay(context, mv).apply { enableMyLocation() }
+                mv.overlays.add(0, overlay); myLocation.value = overlay
             }
             mv.controller.animateTo(GeoPoint(here.first, here.second), 15.0, 600L)
         }
@@ -243,8 +243,8 @@ fun MapScreen(nav: AppNav) {
                     })
                     mv.addOnFirstLayoutListener { _, _, _, _, _ -> zoomStep = kotlin.math.round(mv.zoomLevelDouble * 2) / 2; laidOut++; report(mv, vm) }
                     if (DeviceLocation.granted(context)) {
-                        val overlay = MyLocationNewOverlay(GpsMyLocationProvider(context), mv).apply { enableMyLocation() }
-                        mv.overlays.add(overlay); myLocation.value = overlay
+                        val overlay = WebsiteLocationOverlay(context, mv).apply { enableMyLocation() }
+                        mv.overlays.add(0, overlay); myLocation.value = overlay
                     }
                 },
                 update = { mv ->
