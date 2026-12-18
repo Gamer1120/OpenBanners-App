@@ -1,0 +1,1 @@
+Fix: 'Open on Bannergress' and 'Open on openbanners.org' open your browser again instead of the app.
