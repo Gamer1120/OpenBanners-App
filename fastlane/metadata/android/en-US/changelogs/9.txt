@@ -1,0 +1,1 @@
+Bannergress links: new opt-in setting under Settings → Links opens bannergress.com banner links from other apps in OpenBanners. Links tapped in a browser stay on Bannergress.

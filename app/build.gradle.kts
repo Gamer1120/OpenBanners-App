@@ -35,7 +35,7 @@ android {
         minSdk = 26
         targetSdk = 36
         // Release = tag vN with versionCode N (Overlay's scheme); the version shown is the same number.
-        versionCode = 8
+        versionCode = 9
         versionName = versionCode.toString()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
