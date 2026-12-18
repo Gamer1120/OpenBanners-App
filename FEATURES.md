@@ -101,7 +101,11 @@ and for pages of other sites (Bannergress, Google Maps, GitHub).
 
 ## Deep links
 All openbanners.org paths the app has natively open in it (`data/AppLinks.kt`, `android:autoVerify` filter for openbanners.org and
-www.openbanners.org; assetlinks.json is published for the test key): `/`, `/browse[/…]`, `/agent/…`, `/search[/…]`, `/near`, `/map`, `/lists`, `/lists/together…`, `/together/…`, `/banner/…` (+ `/walk`, `?markDone=1`), `/bannerguider/…`, `/bannerguiderwithoutlocation/…`, `/planner[/…]`, `/rerouter`, `/translate`, `/privacy`, `/overlay/connect`; bannergress.com banner links too.
+www.openbanners.org; assetlinks.json is published for the test key): `/`, `/browse[/…]`, `/agent/…`, `/search[/…]`, `/near`, `/map`, `/lists`, `/lists/together…`, `/together/…`, `/banner/…` (+ `/walk`, `?markDone=1`), `/bannerguider/…`, `/bannerguiderwithoutlocation/…`, `/planner[/…]`, `/rerouter`, `/translate`, `/privacy`, `/overlay/connect`; bannergress.com banner links shared to the app too.
+Opt-in, like OpenBanners Overlay: Settings → Links → "Open Bannergress links on OpenBanners" (off by default) enables
+`BannergressLinkActivity` for `https://(www.)bannergress.com/banner/…` (no autoVerify; Android 12+ needs the user's OK
+under "Open by default", the settings card leads there and shows the status). Links from other apps open the banner in
+the app; links tapped in a browser stay on Bannergress.
 
 ## What is not exercised live (by rule: no test writes on Michael's account or real Bannergress data)
 To do/Done/Hide, notes, passphrase votes/suggestions/bulk fill/author choices, settings sync writes, data download,

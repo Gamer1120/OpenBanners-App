@@ -71,6 +71,28 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- Settings → Links: bannergress.com banner links from other apps open the same banner in this app. Disabled
+             until the user turns it on (no autoVerify: bannergress.com isn't ours, Android 12+ needs the user's OK
+             under "Open by default"). Links tapped in a browser stay on Bannergress. -->
+        <activity
+            android:name=".BannergressLinkActivity"
+            android:enabled="false"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter tools:ignore="AppLinkWarning">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="bannergress.com" />
+                <data android:host="www.bannergress.com" />
+                <data android:pathPrefix="/banner/" />
+            </intent-filter>
+        </activity>
     </application>
 
     <queries>
@@ -78,6 +100,12 @@
         <package android:name="org.openbanners.overlay" />
         <intent>
             <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+        <!-- Browsers, so Bannergress links tapped in a browser go back to it instead of to this app. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
         </intent>
     </queries>
 </manifest>
