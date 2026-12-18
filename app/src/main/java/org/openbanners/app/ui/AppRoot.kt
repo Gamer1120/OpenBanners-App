@@ -38,6 +38,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import org.openbanners.app.Browsers
+import org.openbanners.app.data.OwnSiteLinks
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import org.openbanners.app.data.BannerLinks
@@ -118,14 +120,23 @@ class AppNav(private val controller: NavHostController, private val context: Con
     }
 
     fun openCustomTab(uri: Uri) {
+        // openbanners.org / bannergress.com pages: a plain Custom Tab resolves to this app's own link filters and
+        // reopens the app, so pin the browser (no browser at all: Browsers.open shows the message).
+        val ownSite = OwnSiteLinks.isOwnSite(uri.toString())
+        val browser = if (ownSite) Browsers.anyBrowser(context) else null
+        if (ownSite && browser == null) { Browsers.open(context, uri); return }
         try {
-            CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, uri)
+            val tab = CustomTabsIntent.Builder().setShowTitle(true).build()
+            if (browser != null) tab.intent.setPackage(browser)
+            tab.launchUrl(context, uri)
         } catch (e: ActivityNotFoundException) {
             openExternal(uri.toString())
         }
     }
 
     fun openExternal(url: String, fallback: String? = null) {
+        // Never back into this app: openbanners.org / bannergress.com pages go to the browser.
+        if (OwnSiteLinks.isOwnSite(url)) { Browsers.open(context, Uri.parse(url)); return }
         try {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: ActivityNotFoundException) {
