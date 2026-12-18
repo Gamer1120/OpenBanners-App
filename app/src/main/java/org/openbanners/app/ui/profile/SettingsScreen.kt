@@ -4,6 +4,7 @@ import android.os.Build
 import org.openbanners.app.data.friendlyError
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -49,11 +51,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.openbanners.app.BannergressLinkActivity
 import org.openbanners.app.container
 import org.openbanners.app.data.ApiException
 import org.openbanners.app.data.BannerFacts
@@ -177,6 +181,7 @@ fun SettingsScreen(nav: AppNav) {
                     if (layer == MapLayer.STREETS || layer == MapLayer.SATELLITE) Text(t("If you pick the Streets or Satellite map layer, its map tiles come from Esri."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            item { LinksCard() }
             item {
                 SettingCard(Icons.Outlined.CloudSync, t("Sync between devices")) {
                     if (!auth.signedIn) {
@@ -272,6 +277,49 @@ fun SettingsScreen(nav: AppNav) {
             }
         }
     }
+}
+
+/**
+ * Links → "Open Bannergress links on OpenBanners" (off by default, like OpenBanners Overlay): switches
+ * BannergressLinkActivity on or off. Android 12+ also needs the user's OK under "Open by default" (bannergress.com
+ * isn't ours, so no verified link): a dialog leads there, and the status line shows whether it's done.
+ */
+@Composable
+private fun LinksCard() {
+    val context = LocalContext.current
+    var on by remember { mutableStateOf(runCatching { BannergressLinkActivity.isEnabled(context) }.getOrDefault(false)) }
+    var approved by remember { mutableStateOf(BannergressLinkActivity.isLinkHandlingApproved(context)) }
+    var setup by remember { mutableStateOf(false) }
+    // Back from Android settings: the OK may have changed there.
+    LifecycleResumeEffect(Unit) {
+        on = runCatching { BannergressLinkActivity.isEnabled(context) }.getOrDefault(false)
+        approved = BannergressLinkActivity.isLinkHandlingApproved(context)
+        onPauseOrDispose { }
+    }
+    SettingCard(Icons.Outlined.Link, t("Links")) {
+        SwitchRow(t("Open Bannergress links on OpenBanners"),
+            t("Banner links to bannergress.com from other apps open the same banner in this app. Links in your browser stay on Bannergress."), on) { next ->
+            if (runCatching { BannergressLinkActivity.setEnabled(context, next) }.isSuccess) {
+                on = next
+                approved = BannergressLinkActivity.isLinkHandlingApproved(context)
+                if (next && !approved) setup = true
+            }
+        }
+        if (on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Column(Modifier.fillMaxWidth().clickable { BannergressLinkActivity.openLinkSettings(context) }.padding(vertical = 6.dp)) {
+                Text(t("Status"), style = MaterialTheme.typography.bodyLarge)
+                Text(if (approved) t("Active") else t("Not set up yet: tap to finish in Android settings"), style = MaterialTheme.typography.bodySmall,
+                    color = if (approved) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+    if (setup) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { setup = false },
+        title = { Text(t("One more step")) },
+        text = { Text(t("Android needs your OK once before this app may open bannergress.com links. On the next screen, tap “Add link”, tick bannergress.com and www.bannergress.com, and tap “Add”.")) },
+        confirmButton = { TextButton(onClick = { setup = false; BannergressLinkActivity.openLinkSettings(context) }) { Text(t("Open settings")) } },
+        dismissButton = { TextButton(onClick = { setup = false }) { Text(t("Later")) } },
+    )
 }
 
 @Suppress("unused") private val keepImport = BannerFacts
