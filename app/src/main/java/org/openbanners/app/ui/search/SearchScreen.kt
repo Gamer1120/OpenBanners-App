@@ -21,7 +21,6 @@ import org.openbanners.app.ui.LocalNavigationRail
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -68,6 +67,14 @@ import org.openbanners.app.data.BannerQuery
 import org.openbanners.app.data.BannerSort
 import org.openbanners.app.data.Place
 import org.openbanners.app.i18n.t
+import org.openbanners.app.i18n.tn
+import androidx.compose.ui.layout.Layout
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.stateDescription
 import org.openbanners.app.ui.AppNav
 import org.openbanners.app.ui.components.BannerListDetail
 import org.openbanners.app.ui.components.BrowseFeed
@@ -301,15 +308,68 @@ private fun MutedLine(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp))
 }
 
+/** Rows of places shown until "Show all N places" (Michael 2026-12-19: "ens" listed ~100 places above the banners). */
+private const val PLACE_ROWS = 3
+
+/**
+ * How many items fit in the first [rows] rows when items [widths] wide wrap in [maxWidth] with [spacing] between
+ * them, like a FlowRow; null when they all fit.
+ */
+internal fun itemsInRows(widths: List<Int>, maxWidth: Int, spacing: Int, rows: Int): Int? {
+    var row = 1
+    var x = 0
+    widths.forEachIndexed { i, w ->
+        if (i > 0 && x + spacing + w > maxWidth) { row++; x = 0 } else if (i > 0) x += spacing
+        if (row > rows) return i
+        x += w
+    }
+    return null
+}
+
+/**
+ * A FlowRow that places only the items of its first [rows] rows (all when [rows] is null) and reports how many it
+ * shows through [onLimit] (null: everything fits). Items past the rows aren't placed, so TalkBack skips them too.
+ */
+@Composable
+private fun FoldedFlow(rows: Int?, spacing: androidx.compose.ui.unit.Dp, onLimit: (Int?) -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier) { measurables, constraints ->
+        val gap = spacing.roundToPx()
+        val placeables = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val limit = rows?.let { itemsInRows(placeables.map { it.width }, constraints.maxWidth, gap, it) }
+        onLimit(limit)
+        val shown = placeables.take(limit ?: placeables.size)
+        val positions = ArrayList<Pair<Int, Int>>(shown.size)
+        var x = 0; var y = 0; var rowHeight = 0; var width = 0
+        shown.forEachIndexed { i, p ->
+            if (i > 0 && x + gap + p.width > constraints.maxWidth) { x = 0; y += rowHeight + gap; rowHeight = 0 } else if (i > 0) x += gap
+            positions += x to y
+            x += p.width
+            width = maxOf(width, x)
+            rowHeight = maxOf(rowHeight, p.height)
+        }
+        val height = if (shown.isEmpty()) 0 else y + rowHeight
+        layout(if (constraints.hasBoundedWidth) constraints.maxWidth else width, height.coerceIn(constraints.minHeight, constraints.maxHeight)) {
+            shown.forEachIndexed { i, p -> p.place(positions[i].first, positions[i].second) }
+        }
+    }
+}
+
 /**
  * Website SearchResults "Places": every ranked place (up to the API's 100) as chips with flag / city icon, short name
- * and banner count; "Loading places..." only while there's nothing to show yet, the old places dimmed while the
- * next query loads; an error with Retry; "No matching places found.".
+ * and banner count, folded to three measured rows with "Show all N places" / "Show fewer" (a new query folds them
+ * again); "Loading places..." only while there's nothing to show yet, the old places dimmed while the next query
+ * loads; an error with Retry; "No matching places found.".
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PlacesSection(state: PlacesState, nf: NumberFormat, onOpen: (Place) -> Unit, onRetry: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+    var expanded by rememberSaveable(state.query) { mutableStateOf(false) }
+    var limit by remember { mutableStateOf<Int?>(null) }
+    // "Show fewer" sits below up to 100 places: scroll back to the top of Places first, or the shorter list would
+    // leave you down among the banners.
+    val top = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxWidth().bringIntoViewRequester(top).padding(bottom = 4.dp)) {
         SectionTitle(t("Places"))
         Spacer(Modifier.size(8.dp))
         when {
@@ -317,11 +377,24 @@ private fun PlacesSection(state: PlacesState, nf: NumberFormat, onOpen: (Place) 
                 Text(state.error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
                 TextButton(onClick = onRetry) { Text(t("Retry")) }
             }
-            state.results.isNotEmpty() -> FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.alpha(if (state.loading) 0.6f else 1f),
-            ) {
-                state.results.forEach { p -> PlaceChip(p, countries = false, nf = nf, onOpen = onOpen, label = p.shortName ?: p.name) }
+            state.results.isNotEmpty() -> Column {
+                FoldedFlow(
+                    rows = if (expanded) null else PLACE_ROWS, spacing = 8.dp,
+                    onLimit = { if (!expanded && it != limit) limit = it },
+                    modifier = Modifier.fillMaxWidth().alpha(if (state.loading) 0.6f else 1f),
+                ) {
+                    state.results.forEach { p -> PlaceChip(p, countries = false, nf = nf, onOpen = onOpen, label = p.shortName ?: p.name) }
+                }
+                if (expanded || limit != null) {
+                    val stateText = if (expanded) t("Expanded") else t("Collapsed")
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.Center) {
+                        TextButton(onClick = {
+                            if (expanded) scope.launch { top.bringIntoView(Rect(0f, 0f, 1f, 1f)); expanded = false } else expanded = true
+                        }, modifier = Modifier.semantics { stateDescription = stateText }) {
+                            Text(if (expanded) t("Show fewer") else tn("Show all {count} place", "Show all {count} places", state.results.size))
+                        }
+                    }
+                }
             }
             state.loading || state.query == null -> MutedLine(t("Loading places..."))
             else -> MutedLine(t("No matching places found."))
