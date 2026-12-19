@@ -1,0 +1,1 @@
+Foldables and tablets: the menu on the left now sits in the middle of the screen. Smoother zooming on the map. Your lists: the tabs bar now covers the whole width, so the list no longer shows through next to 'Yours'.
