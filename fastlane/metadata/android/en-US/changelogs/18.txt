@@ -1,0 +1,1 @@
+The map on a banner page now has the same buttons as the main map: "Near me" shows your location as a blue dot and centres the map on you, and the layers button switches between Dark, OpenStreetMap, Streets and Satellite. Your layer choice is shared with the main map. The BannerGuider map also has the layers button now.

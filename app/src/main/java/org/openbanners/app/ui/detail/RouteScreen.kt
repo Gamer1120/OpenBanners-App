@@ -51,6 +51,15 @@ import org.openbanners.app.data.BannerLinks
 import org.openbanners.app.data.Format
 import org.openbanners.app.ui.AppNav
 import org.openbanners.app.ui.theme.isDarkTheme
+import org.openbanners.app.ui.map.MapLayerFab
+import org.openbanners.app.ui.map.MyLocationFab
+import org.openbanners.app.ui.map.rememberMapLocation
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 
 /** Full-screen, interactive route map of one banner. Tap a numbered start to see that mission. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -83,14 +92,34 @@ fun RouteScreen(bannerId: String, nav: AppNav) {
 fun RouteMapPanel(detail: org.openbanners.app.data.BannerDetail, dark: Boolean, nav: AppNav, modifier: Modifier = Modifier, bottomInset: Boolean = false) {
     var picked by remember(detail.id) { mutableStateOf<Int?>(null) }
     var portal by remember(detail.id) { mutableStateOf<RoutePortal?>(null) }
-    val cardModifier = Modifier.fillMaxWidth().let { if (bottomInset) it.navigationBarsPadding() else it }.padding(12.dp)
-    Box(modifier) {
+    // At most 560 dp wide, so on wide or landscape screens the map buttons stay beside the card.
+    val cardModifier = Modifier.widthIn(max = 560.dp).fillMaxWidth().let { if (bottomInset) it.navigationBarsPadding() else it }.padding(12.dp)
+    val location = rememberMapLocation()
+    // Size of the mission or portal card at the bottom: the map buttons move above it when it would cover them.
+    var missionCard by remember { mutableStateOf(IntSize.Zero) }
+    var portalCard by remember { mutableStateOf(IntSize.Zero) }
+    BoxWithConstraints(modifier) {
+        val density = LocalDensity.current
+        val card = if (missionCard.height >= portalCard.height) missionCard else portalCard
+        // The button column (40 dp + 12 dp margin) sits in the right edge; the card is centred.
+        val covers = with(density) { card.height > 0 && (maxWidth - card.width.toDp()) / 2 < 64.dp }
+        val cardHeight by animateDpAsState(if (covers) with(density) { card.height.toDp() } else 0.dp, label = "cardHeight")
         RouteMap(detail, dark, Modifier.fillMaxSize(), selectedMission = picked ?: -1,
-            onMissionClick = { picked = it; portal = null }, onPortalClick = { portal = it })
+            onMissionClick = { picked = it; portal = null }, onPortalClick = { portal = it }, onMapCreated = location::attach)
+        // Location and layers like the Map tab: bottom right (website banner page .bp-mapctl).
+        Column(
+            Modifier.align(Alignment.BottomEnd)
+                .let { if (bottomInset && cardHeight == 0.dp) it.navigationBarsPadding() else it }
+                .padding(bottom = cardHeight).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            MyLocationFab(location)
+            MapLayerFab()
+        }
         val missions = detail?.orderedMissions.orEmpty()
         AnimatedVisibility(
             visible = picked != null && portal == null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut(),
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { missionCard = it },
         ) {
             val index = picked ?: 0
             val m = missions.getOrNull(index)
@@ -126,7 +155,7 @@ fun RouteMapPanel(detail: org.openbanners.app.data.BannerDetail, dark: Boolean, 
         // A tapped waypoint or the finish: navigate there or open it in a maps app (website map popup).
         AnimatedVisibility(
             visible = portal != null, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut(),
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { portalCard = it },
         ) {
             val p = portal
             if (p != null) Card(

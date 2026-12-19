@@ -46,6 +46,7 @@ fun RouteMap(
     selectedMission: Int = -1,
     onMissionClick: (Int) -> Unit = {},
     onPortalClick: ((RoutePortal) -> Unit)? = null,
+    onMapCreated: (MapView) -> Unit = {},
 ) {
     val context = LocalContext.current
     val missions = remember(detail) { detail.orderedMissions }
@@ -72,6 +73,7 @@ fun RouteMap(
             layers.value = FolderOverlay() to FolderOverlay()
             mv.overlays.add(layers.value!!.first)
             mv.overlays.add(layers.value!!.second)
+            onMapCreated(mv)
             mv.addMapListener(object : MapListener {
                 override fun onScroll(event: ScrollEvent?): Boolean { mv.removeCallbacks(bump); mv.postDelayed(bump, 150); return false }
                 override fun onZoom(event: ZoomEvent?): Boolean { mv.removeCallbacks(bump); mv.postDelayed(bump, 150); return false }
