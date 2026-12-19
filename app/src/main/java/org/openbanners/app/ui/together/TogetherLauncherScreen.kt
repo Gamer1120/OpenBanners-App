@@ -171,8 +171,8 @@ fun TogetherLauncherScreen(nav: AppNav) {
 
 @Composable
 private fun PlaceRow(place: Place, onClick: () -> Unit) {
-    // Banner Together loads every banner of the place, at most TogetherData.MAX_BANNERS (like the website). Bigger
-    // places (2026-12: the United States, Japan, Germany) would only fail later with "exceeded the safe page limit".
+    // Banner Together loads every banner of the place, at most TogetherData.MAX_BANNERS (100,000, like the website;
+    // 2026-12-19 raised from 10,000 so the United States, Japan and Germany work). Bigger places would only fail later.
     val tooBig = place.numberOfBanners > org.openbanners.app.together.TogetherData.MAX_BANNERS
     ListItem(
         headlineContent = { Text(place.longName ?: place.name) },

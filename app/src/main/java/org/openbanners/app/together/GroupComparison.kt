@@ -158,11 +158,11 @@ object GroupComparison {
         fun matches(r: GroupResult) = normalizedClauses.any { c -> normalized.all { p -> r.participantStatuses[p.id] in c.participantStatuses.getValue(p.id) } }
         val collator = Collator.getInstance().apply { strength = Collator.PRIMARY }
         val idCollator = Collator.getInstance()
-        val results = catalogById.map { (id, banner) -> result(id, banner) }.filter { matches(it) }.sortedWith { a, b ->
-            val ta = a.banner?.title?.takeIf { it.isNotEmpty() } ?: a.id
-            val tb = b.banner?.title?.takeIf { it.isNotEmpty() } ?: b.id
-            collator.compare(ta, tb).takeIf { it != 0 } ?: idCollator.compare(a.id, b.id)
-        }
+        // Collation keys once per result, so ~14,000 banners sort quickly.
+        val results = catalogById.map { (id, banner) -> result(id, banner) }.filter { matches(it) }
+            .map { r -> Triple(collator.getCollationKey(r.banner?.title?.takeIf { it.isNotEmpty() } ?: r.id), idCollator.getCollationKey(r.id), r) }
+            .sortedWith { a, b -> a.first.compareTo(b.first).takeIf { it != 0 } ?: a.second.compareTo(b.second) }
+            .map { it.third }
         val missingMatching = missing.map { result(it, null) }.count { matches(it) }
         return GroupEvaluation(results, missing.size, missingMatching)
     }
