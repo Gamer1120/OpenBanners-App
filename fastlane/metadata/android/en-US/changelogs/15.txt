@@ -1,0 +1,3 @@
+Big screens: drag the divider between the list and the banner. All the way left gives the banner the whole screen, all the way right the list; Back brings the split back. Banners now also open beside the Map and in Banner Together, and Back closes the banner instead of leaving the screen.
+
+Smoother map: zooming in and out quickly no longer stutters, and tiles you just saw stay sharp when you zoom back.

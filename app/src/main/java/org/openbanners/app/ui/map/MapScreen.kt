@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -70,6 +71,7 @@ import org.openbanners.app.data.ListType
 import org.openbanners.app.data.Format
 import org.openbanners.app.ui.AppNav
 import org.openbanners.app.ui.components.BannerCard
+import org.openbanners.app.ui.components.BannerListDetail
 import org.openbanners.app.ui.components.BannerRow
 import org.openbanners.app.ui.components.DeviceLocation
 import org.openbanners.app.ui.theme.isDarkTheme
@@ -103,8 +105,11 @@ class MapViewModel(private val c: AppContainer) : ViewModel() {
     private var area: BannerQuery.Bounds? = null
     private var job: Job? = null
 
+    /** The camera of the map on screen, kept when the map view is rebuilt (e.g. the banner opens beside it). */
+    var liveCamera: Triple<Double, Double, Double>? = null
+
     fun startCamera(): Triple<Double, Double, Double> =
-        c.settings.mapCamera ?: c.settings.lastLocation?.let { Triple(it.first, it.second, 14.0) } ?: Triple(52.3676, 4.9041, 13.0)
+        liveCamera ?: c.settings.mapCamera ?: c.settings.lastLocation?.let { Triple(it.first, it.second, 14.0) } ?: Triple(52.3676, 4.9041, 13.0)
 
     fun saveCamera(lat: Double, lng: Double, zoom: Double) { c.settings.mapCamera = Triple(lat, lng, zoom) }
 
@@ -173,12 +178,11 @@ fun MapScreen(nav: AppNav) {
     val tooFar by vm.tooFar.collectAsStateWithLifecycle()
     val selectedId by vm.selected.collectAsStateWithLifecycle()
     val online by vm.onlineOnly.collectAsStateWithLifecycle()
-    val center by vm.center.collectAsStateWithLifecycle()
     val error by vm.error.collectAsStateWithLifecycle()
     val theme by context.container.settings.theme.collectAsStateWithLifecycle()
     val dark = isDarkTheme(theme)
     val scope = rememberCoroutineScope()
-    val wide = currentWindowAdaptiveInfo().windowSizeClass.windowWidthSizeClass == WindowWidthSizeClass.EXPANDED
+    val wideWindow = currentWindowAdaptiveInfo().windowSizeClass.windowWidthSizeClass == WindowWidthSizeClass.EXPANDED
     val mapRef = remember { mutableStateOf<MapView?>(null) }
     // One pair of layers per MapView: osmdroid empties a FolderOverlay when its map is detached,
     // so reusing it on a recreated map (leaving and reopening the tab) crashed on items.clear().
@@ -200,6 +204,10 @@ fun MapScreen(nav: AppNav) {
     // Bumped once the map has a size: clusters need screen positions (coming back to the map they were
     // computed before layout, so every banner showed as its own dot).
     var laidOut by remember { mutableStateOf(0) }
+    // Markers drawn for these inputs (a plain holder like drawnRoute); new banners that arrive mid-gesture wait for
+    // the map to settle ([rebuildTick]), so a pinch is never interrupted by regrouping 100 markers.
+    val drawnMarkers = remember { arrayOf<Any?>(Unit, false) }
+    var rebuildTick by remember { mutableStateOf(0) }
 
     fun focus(b: BannerSummary) {
         vm.selected.value = b.id
@@ -230,7 +238,8 @@ fun MapScreen(nav: AppNav) {
         }
     }
 
-    val map: @Composable (Modifier) -> Unit = { modifier ->
+    // wide: banner list beside the map; otherwise the list is a bottom sheet (phones, or the map pane next to a banner).
+    val map: @Composable (Modifier, Boolean) -> Unit = { modifier, wide ->
         Box(modifier) {
             OsmMap(
                 modifier = Modifier.fillMaxSize(),
@@ -244,11 +253,22 @@ fun MapScreen(nav: AppNav) {
                     mv.overlays.add(layers.value.first)
                     mv.overlays.add(layers.value.second)
                     // Camera moves fire for every frame of a pinch, fling or animation. Do the work once the camera has
-                    // been still for a moment, so the gesture itself only redraws the map.
-                    val settled = Runnable { MapPerf.settles++; MapPerf.log("settle"); zoomStep = kotlin.math.round(mv.zoomLevelDouble * 2) / 2; report(mv, vm) }
+                    // been still for a moment and no finger is on the map, so the gesture itself only redraws the map.
+                    // (Settling 150 ms after the last move regrouped the markers between two quick pinches, while the
+                    // fingers were already coming down for the next one.)
+                    val settled = object : Runnable {
+                        override fun run() {
+                            if ((mv as? SmoothMapView)?.idle == false) { mv.postDelayed(this, SETTLE_MS); return }
+                            MapPerf.settles++; MapPerf.log("settle")
+                            vm.liveCamera = Triple(mv.mapCenter.latitude, mv.mapCenter.longitude, mv.zoomLevelDouble)
+                            zoomStep = kotlin.math.round(mv.zoomLevelDouble * 2) / 2
+                            if (drawnMarkers[1] == true) rebuildTick++
+                            report(mv, vm)
+                        }
+                    }
                     mv.addMapListener(object : MapListener {
-                        override fun onScroll(event: ScrollEvent?): Boolean { mv.removeCallbacks(settled); mv.postDelayed(settled, 150); return false }
-                        override fun onZoom(event: ZoomEvent?): Boolean { mv.removeCallbacks(settled); mv.postDelayed(settled, 150); return false }
+                        override fun onScroll(event: ScrollEvent?): Boolean { mv.removeCallbacks(settled); mv.postDelayed(settled, SETTLE_MS); return false }
+                        override fun onZoom(event: ZoomEvent?): Boolean { mv.removeCallbacks(settled); mv.postDelayed(settled, SETTLE_MS); return false }
                     })
                     mv.addOnFirstLayoutListener { _, _, _, _, _ -> zoomStep = kotlin.math.round(mv.zoomLevelDouble * 2) / 2; laidOut++; report(mv, vm) }
                     if (DeviceLocation.granted(context)) {
@@ -286,12 +306,18 @@ fun MapScreen(nav: AppNav) {
                             if (next != null && last != null) line(listOf(last, next), 0x99FFFFFF.toInt(), 2f, dashed = true)
                         }
                     }
+                    // Website DiscoveryMap: status dots, nearby dots merged into a count bubble
+                    // (34 px, greedy in list order); the selected banner is drawn on top separately.
+                    if (zoomStep < 0 || laidOut < 0 || rebuildTick < 0) return@OsmMap // reading these re-runs this on zoom changes and after layout
+                    // Only when something they show changed: this also runs for every other change on the screen
+                    // (loading bar, messages), and rebuilding then cost a full regroup each time.
+                    val markerKey = listOf(markers, banners, selectedId, zoomStep, laidOut, missionsRoute)
+                    if (drawnMarkers[0] == markerKey) return@OsmMap
+                    if ((mv as? SmoothMapView)?.touching == true && drawnMarkers[0] != Unit) { drawnMarkers[1] = true; return@OsmMap }
+                    drawnMarkers[0] = markerKey; drawnMarkers[1] = false
                     val rebuildStart = android.os.SystemClock.elapsedRealtimeNanos()
                     MapPerf.rebuilds++
                     markers.items.clear()
-                    // Website DiscoveryMap: status dots, nearby dots merged into a count bubble
-                    // (34 px, greedy in list order); the selected banner is drawn on top separately.
-                    if (zoomStep < 0 || laidOut < 0) return@OsmMap // reading these re-runs this on zoom changes and after layout
                     val placed = banners.mapNotNull { b ->
                         val lat = b.startLatitude ?: return@mapNotNull null
                         val lng = b.startLongitude ?: return@mapNotNull null
@@ -409,16 +435,17 @@ fun MapScreen(nav: AppNav) {
         }
     }
 
-    val sheetContent: @Composable () -> Unit = {
+    // open: the banner page (beside the map on wide screens); detailId: the banner open beside the map.
+    val sheetContent: @Composable (Boolean, (String) -> Unit, String?) -> Unit = { wide, open, detailId ->
         val selected = banners.firstOrNull { it.id == selectedId }
         Column(Modifier.fillMaxWidth()) {
             AnimatedContent(selected, label = "selected") { sel ->
                 if (sel != null) {
                     Column(Modifier.padding(horizontal = 16.dp)) {
-                        BannerRow(sel, onClick = { nav.openBanner(sel.id) }, selected = true,
+                        BannerRow(sel, onClick = { open(sel.id) }, selected = true,
                             walkTime = true)
                         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.End) {
-                            Button(onClick = { nav.openBanner(sel.id) }) {
+                            Button(onClick = { open(sel.id) }) {
                                 Text(t("Banner page")); Spacer(Modifier.width(6.dp)); Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(18.dp))
                             }
                         }
@@ -442,7 +469,8 @@ fun MapScreen(nav: AppNav) {
             LazyColumn(state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth().let { if (wide) it.fillMaxHeight() else it.height(520.dp) }) {
                 items(banners, key = { it.id }) { b ->
-                    BannerRow(b, onClick = { focus(b) }, selected = b.id == selectedId,
+                    // With a banner open beside the map, the next one tapped opens there too.
+                    BannerRow(b, onClick = { focus(b); if (detailId != null) open(b.id) }, selected = b.id == selectedId,
                         walkTime = true,
                         modifier = Modifier.animateItem())
                 }
@@ -450,24 +478,33 @@ fun MapScreen(nav: AppNav) {
         }
     }
 
-    if (wide) {
-        Row(Modifier.fillMaxSize()) {
-            Surface(Modifier.width(400.dp).fillMaxHeight(), color = MaterialTheme.colorScheme.surface) {
-                Column(Modifier.statusBarsPadding().padding(top = 8.dp)) { sheetContent() }
+    // Unfolded Fold / tablet: "Banner page" opens the banner beside the map, with the draggable divider of the
+    // other lists. Phones keep opening it as its own page.
+    BannerListDetail(nav, hideEmptyDetail = true, phoneOpensPage = true) { open, detailId ->
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            if (wideWindow && maxWidth >= 600.dp) {
+                Row(Modifier.fillMaxSize()) {
+                    Surface(Modifier.width(400.dp).fillMaxHeight(), color = MaterialTheme.colorScheme.surface) {
+                        Column(Modifier.statusBarsPadding().padding(top = 8.dp)) { sheetContent(true, open, detailId) }
+                    }
+                    map(Modifier.weight(1f).fillMaxHeight(), true)
+                }
+            } else {
+                BottomSheetScaffold(
+                    scaffoldState = sheet,
+                    sheetPeekHeight = if (selectedId != null) 210.dp else 96.dp,
+                    sheetContent = { sheetContent(false, open, detailId) },
+                    sheetContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) { map(Modifier.fillMaxSize(), false) }
             }
-            map(Modifier.weight(1f).fillMaxHeight())
         }
-    } else {
-        BottomSheetScaffold(
-            scaffoldState = sheet,
-            sheetPeekHeight = if (selectedId != null) 210.dp else 96.dp,
-            sheetContent = { sheetContent() },
-            sheetContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ) { map(Modifier.fillMaxSize()) }
     }
     LaunchedEffect(selectedId, banners) { if (selectedId != null && banners.none { it.id == selectedId }) vm.selected.value = null }
     if (filterSheet) MapFilterSheet(mapFilters, auth.signedIn, showOffline = !online, onShowOffline = { vm.setOnline(!it) }, onDismiss = { filterSheet = false }) { context.container.settings.setMapFilters(it) }
 }
+
+/** How long the camera must be still (and no finger on the map) before markers regroup and banners load. */
+private const val SETTLE_MS = 250L
 
 private fun report(mv: MapView, vm: MapViewModel) {
     val box = mv.boundingBox ?: return

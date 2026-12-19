@@ -48,6 +48,9 @@ class SharpTilesOverlay(
     private val part = Rect()
     private val src = Rect()
     private val protectViewPort = RectL()
+    private val protectedArea = Rect()
+    private val lastProtected = Rect()
+    private var lastProtectedZoom = -1
 
     override fun setColorFilter(filter: ColorFilter?) {
         super.setColorFilter(filter)
@@ -70,16 +73,22 @@ class SharpTilesOverlay(
         out.bottom = TileSystem.getTileFromMercator(viewPort.bottom, size)
     }
 
-    /** Keeps the tiles on screen (of the level we draw) in the memory cache. */
+    /**
+     * Keeps the tiles on screen (of the level we draw) in the memory cache. osmdroid ran this cache upkeep on every
+     * frame, and each run started a new background thread to preload the level around; now it runs only when the
+     * tiles on screen change (a new level, or the map moved by a tile).
+     */
     override fun protectDisplayedTilesForCache(pCanvas: Canvas, pProjection: Projection) {
         pProjection.getMercatorViewPort(protectViewPort)
         val zoom = pProjection.zoomLevel
         val z = tileZoom(zoom)
-        val area = Rect()
-        tileRange(protectViewPort, tileSize(zoom, z), area)
-        mTileProvider.tileCache.mapTileArea.set(z, area)
+        tileRange(protectViewPort, tileSize(zoom, z), protectedArea)
+        if (z == lastProtectedZoom && protectedArea == lastProtected) return
+        lastProtectedZoom = z
+        lastProtected.set(protectedArea)
+        mTileProvider.tileCache.mapTileArea.set(z, protectedArea)
         MapPerf.maintenance++
-        mTileProvider.tileCache.maintenance()
+        MapPerf.trace("map.tileCacheMaintenance") { mTileProvider.tileCache.maintenance() }
     }
 
     override fun drawTiles(c: Canvas, projection: Projection, zoomLevel: Double, viewPort: RectL) {
@@ -88,7 +97,10 @@ class SharpTilesOverlay(
         val size = tileSize(zoomLevel, z)
         tileRange(viewPort, size, tiles)
         val count = 1 shl z
-        mTileProvider.ensureCapacity((tiles.width() + 1) * (tiles.height() + 1) + Configuration.getInstance().cacheMapTileOvershoot)
+        // Room for three screens of tiles, not one: zooming in and out quickly goes back and forth between levels,
+        // and with room for only the current level each change dropped the other level's tiles (and their stand-ins
+        // for the level below), so they were read from disk and decoded again (~0.25 MB per tile at most 3x).
+        mTileProvider.ensureCapacity(3 * (tiles.width() + 1) * (tiles.height() + 1) + Configuration.getInstance().cacheMapTileOvershoot)
         val offsetX = projection.offsetX
         val offsetY = projection.offsetY
         fun px(i: Int) = ((i * size).roundToLong() + offsetX).toInt()
