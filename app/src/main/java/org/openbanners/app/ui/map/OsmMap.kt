@@ -121,10 +121,25 @@ fun OsmMap(
     AndroidView(factory = { mapView }, modifier = modifier.clipToBounds(), update = { mv ->
         val source = tileSourceFor(chosen)
         if (mv.tileProvider.tileSource.name() != source.name()) mv.setTileSource(source)
-        mv.overlayManager.tilesOverlay.setColorFilter(if (darkTiles(chosen, dark)) darkTilesFilter() else null)
+        mv.overlayManager.tilesOverlay.setColorFilter(if (darkTiles(chosen, dark)) DARK_TILES else null)
         update(mv)
         mv.invalidate()
     })
+}
+
+private val DARK_TILES by lazy { darkTilesFilter() }
+
+/**
+ * Marker bitmaps by look, made once and shared by every marker that looks the same. Drawing a fresh bitmap for each
+ * marker on every rebuild (100 banners, several times per zoom) kept the main thread and the GC busy while zooming.
+ */
+class MarkerIcons(private val context: Context) {
+    private val cache = HashMap<Any, BitmapDrawable>()
+    private fun get(key: Any, make: () -> BitmapDrawable) = cache.getOrPut(key, make)
+    fun statusDot(color: Int, selected: Boolean = false) = get(Triple("dot", color, selected)) { statusDotMarker(context, color, selected) }
+    fun cluster(todo: Int, done: Int, none: Int) = get(listOf("cluster", todo, done, none)) { clusterMarker(context, todo, done, none) }
+    fun missionStart(index: Int, color: Int) = get(Triple("start", index, color)) { missionStartMarker(context, index, color) }
+    fun finish() = get("finish") { finishMarker(context) }
 }
 
 /** Round marker with a label (mission number or count), drawn as a bitmap for osmdroid. */

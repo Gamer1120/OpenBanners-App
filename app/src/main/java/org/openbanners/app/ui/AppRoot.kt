@@ -23,7 +23,25 @@ import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.only
+import androidx.compose.material3.DrawerDefaults
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarDefaults
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailDefaults
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Surface
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldLayout
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -181,19 +199,7 @@ fun AppRoot(deepLinks: Flow<String>) {
             else -> entry?.let { nav.activeTab() }
         }
 
-    NavigationSuiteScaffold(
-        navigationSuiteItems = {
-            Tab.entries.forEach { tab ->
-                val selected = tab == currentTab
-                item(
-                    selected = selected,
-                    onClick = { nav.openTab(tab) },
-                    icon = { Icon(if (selected) tab.selectedIcon else tab.icon, contentDescription = null) },
-                    label = { Text(t(tab.label)) },
-                )
-            }
-        },
-    ) {
+    AppNavigationScaffold(currentTab, onTab = { nav.openTab(it) }) {
         NavHost(
             navController = controller,
             startDestination = Tab.EXPLORE.route,
@@ -265,6 +271,47 @@ fun AppRoot(deepLinks: Flow<String>) {
                 PlaceScreen(placeId = e.arguments?.getString("id").orEmpty(), nav = nav)
             }
             togetherRoutes(nav)
+        }
+    }
+}
+
+/**
+ * NavigationSuiteScaffold (bottom bar on phones, rail on foldables and tablets), with the rail's items centred
+ * vertically as Material 3 recommends for large screens. NavigationSuiteScaffold 1.3 always puts them at the top.
+ */
+@Composable
+private fun AppNavigationScaffold(currentTab: Tab?, onTab: (Tab) -> Unit, content: @Composable () -> Unit) {
+    val layoutType = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
+    @Composable fun TabIcon(tab: Tab) = Icon(if (tab == currentTab) tab.selectedIcon else tab.icon, contentDescription = null)
+    Surface(color = NavigationSuiteScaffoldDefaults.containerColor, contentColor = NavigationSuiteScaffoldDefaults.contentColor) {
+        NavigationSuiteScaffoldLayout(
+            layoutType = layoutType,
+            navigationSuite = {
+                if (layoutType == NavigationSuiteType.NavigationBar) {
+                    NavigationBar {
+                        Tab.entries.forEach { tab ->
+                            NavigationBarItem(selected = tab == currentTab, onClick = { onTab(tab) }, icon = { TabIcon(tab) }, label = { Text(t(tab.label)) })
+                        }
+                    }
+                } else {
+                    NavigationRail {
+                        Spacer(Modifier.weight(1f))
+                        Tab.entries.forEach { tab ->
+                            NavigationRailItem(selected = tab == currentTab, onClick = { onTab(tab) }, icon = { TabIcon(tab) }, label = { Text(t(tab.label)) })
+                        }
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            },
+        ) {
+            // Like NavigationSuiteScaffold: the screens don't pad for the side the bar or rail already covers.
+            val covered = when (layoutType) {
+                NavigationSuiteType.NavigationBar -> NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom)
+                NavigationSuiteType.NavigationRail -> NavigationRailDefaults.windowInsets.only(WindowInsetsSides.Start)
+                NavigationSuiteType.NavigationDrawer -> DrawerDefaults.windowInsets.only(WindowInsetsSides.Start)
+                else -> WindowInsets(0, 0, 0, 0)
+            }
+            Box(Modifier.consumeWindowInsets(covered)) { content() }
         }
     }
 }
