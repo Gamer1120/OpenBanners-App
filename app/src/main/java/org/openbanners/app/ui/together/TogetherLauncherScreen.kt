@@ -49,6 +49,12 @@ import org.openbanners.app.i18n.t
 import org.openbanners.app.i18n.tn
 import org.openbanners.app.together.LiveAccess
 import org.openbanners.app.ui.AppNav
+import org.openbanners.app.ui.explore.flag
+import org.openbanners.app.ui.components.DeviceLocation
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.openbanners.app.data.BannerQuery
+import org.openbanners.app.data.BannerSort
+import java.text.NumberFormat
 
 /** Lists → Banner Together: pick the place to compare To do / Done / Hidden in (website BannerTogetherLauncher). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,7 +69,22 @@ fun TogetherLauncherScreen(nav: AppNav) {
     var rooms by remember { mutableStateOf<List<LiveAccess>>(emptyList()) }
     var roomPlaces by remember { mutableStateOf<Map<String, Place>>(emptyMap()) }
     val trimmed = query.trim()
+    // Same places as the Banners start page: country, province, city (website BannerTogetherLauncher yourPlaces);
+    // the city you browsed last until those are known.
+    val chain by c.yourPlaces.chain.collectAsStateWithLifecycle()
+    val lastCity by c.settings.city.collectAsStateWithLifecycle()
+    val yourPlaces = chain.let { p ->
+        if (p?.city != null || p?.country != null) listOf(p.country, p.region, p.city) else listOf(lastCity)
+    }.filterNotNull().distinctBy { it.id }
 
+    LaunchedEffect(Unit) {
+        // Normally loaded by the Banners tab already; this covers opening Lists first.
+        val here = c.settings.lastLocation
+            ?: (if (DeviceLocation.granted(context)) DeviceLocation.current(context)?.also { c.settings.lastLocation = it } else null)
+        c.yourPlaces.load(here) { at ->
+            c.bannergress.banners(BannerQuery(near = at, sort = BannerSort.CLOSEST, limit = 5)).map { it.startPlaceId }
+        }
+    }
     LaunchedEffect(Unit) {
         rooms = services.access.activeRooms()
         roomPlaces = rooms.map { it.placeId }.distinct().mapNotNull { id -> runCatching { c.places.place(id) }.getOrNull()?.let { id to it } }.toMap()
@@ -119,6 +140,10 @@ fun TogetherLauncherScreen(nav: AppNav) {
                     )
                 }
             }
+            if (yourPlaces.isNotEmpty()) {
+                item { Text(t("Your places"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp)) }
+                items(yourPlaces, key = { "yours-" + it.id }) { place -> PlaceRow(place) { nav.openTogetherPlace(place.id) } }
+            }
             item {
                 OutlinedTextField(
                     value = query,
@@ -146,14 +171,25 @@ fun TogetherLauncherScreen(nav: AppNav) {
 
 @Composable
 private fun PlaceRow(place: Place, onClick: () -> Unit) {
+    // Banner Together loads every banner of the place, at most TogetherData.MAX_BANNERS (like the website). Bigger
+    // places (2026-12: the United States, Japan, Germany) would only fail later with "exceeded the safe page limit".
+    val tooBig = place.numberOfBanners > org.openbanners.app.together.TogetherData.MAX_BANNERS
     ListItem(
         headlineContent = { Text(place.longName ?: place.name) },
         supportingContent = {
-            Text(listOfNotNull(place.formattedAddress, if (place.numberOfBanners > 0) tn("{count} banner", "{count} banners", place.numberOfBanners) else null).joinToString(" · "))
+            val count = place.numberOfBanners
+            Column {
+                Text(listOfNotNull(place.formattedAddress, if (count > 0) tn("{count} banner", "{count} banners", count, "count" to NumberFormat.getIntegerInstance().format(count)) else null).joinToString(" · "))
+                if (tooBig) Text(t("Too many banners for Banner Together. Pick a province or city."), color = MaterialTheme.colorScheme.error)
+            }
         },
-        leadingContent = { Icon(if (place.type == "locality") Icons.Outlined.LocationCity else Icons.Outlined.Place, null) },
-        trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null) },
+        leadingContent = {
+            val countryFlag = if (place.type == "country") flag(place.shortName) else ""
+            if (countryFlag.isNotEmpty()) Text(countryFlag, style = MaterialTheme.typography.titleLarge)
+            else Icon(if (place.type == "locality") Icons.Outlined.LocationCity else Icons.Outlined.Place, null)
+        },
+        trailingContent = { if (!tooBig) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null) },
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(enabled = !tooBig, onClick = onClick),
     )
 }

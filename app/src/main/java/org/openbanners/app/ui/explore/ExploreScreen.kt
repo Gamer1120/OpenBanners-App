@@ -90,8 +90,7 @@ class ExploreViewModel(private val c: AppContainer) : ViewModel() {
     val location = MutableStateFlow(c.settings.lastLocation)
     val locating = MutableStateFlow(false)
     /** Your country / province / city for the buttons on top (website start page). */
-    val places = MutableStateFlow<org.openbanners.app.data.PlaceChain?>(null)
-    private var placesFor: Any? = null
+    val places = c.yourPlaces.chain
     val recent = c.repo.recent(15).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     /** Where "near" is measured from: your location, else the city you browsed last. */
     private fun origin(): Pair<Double, Double>? = location.value ?: c.settings.city.value?.center()
@@ -104,16 +103,7 @@ class ExploreViewModel(private val c: AppContainer) : ViewModel() {
     /** With a location: from the nearest banners' start places; without: the city you browsed last. */
     fun loadPlaces(nearest: List<BannerSummary>) {
         val here = location.value
-        val city = c.settings.city.value
-        val key: Any = here ?: city?.id ?: return
-        if (key == placesFor || (here != null && nearest.isEmpty())) return
-        placesFor = key
-        viewModelScope.launch {
-            places.value = runCatching {
-                if (here != null) c.places.chainAt(here.first, here.second, nearest.map { it.startPlaceId })
-                else c.places.withParents(city!!.id)?.let { org.openbanners.app.data.PlaceChain.of(it) }
-            }.getOrNull() ?: org.openbanners.app.data.PlaceChain.EMPTY
-        }
+        viewModelScope.launch { c.yourPlaces.load(here) { nearest.map { it.startPlaceId } } }
     }
 
     fun locate(context: android.content.Context) = viewModelScope.launch {
