@@ -294,8 +294,9 @@ private fun PlaceCloud(places: List<Place>, countries: Boolean, heading: String,
     }
 }
 
+/** A place chip: flag (countries), city or pin icon, [label] and banner count. Also Search's Places (label = shortName, like the website). */
 @Composable
-private fun PlaceChip(p: Place, countries: Boolean, nf: NumberFormat, onOpen: (Place) -> Unit) {
+internal fun PlaceChip(p: Place, countries: Boolean, nf: NumberFormat, onOpen: (Place) -> Unit, label: String = p.name) {
     Surface(
         onClick = { onOpen(p) },
         shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
@@ -310,7 +311,7 @@ private fun PlaceChip(p: Place, countries: Boolean, nf: NumberFormat, onOpen: (P
                 p.type == "locality" -> Icon(Icons.Outlined.LocationCity, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 else -> Icon(Icons.Outlined.Place, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Text(p.name, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
             Text(nf.format(p.numberOfBanners), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

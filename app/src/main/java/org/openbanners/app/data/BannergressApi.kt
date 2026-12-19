@@ -158,9 +158,10 @@ class BannergressApi(
         return ApiJson.decodeFromString(BannerDetail.serializer(), get(url, true))
     }
 
+    /** /places; a [query] is sent like the website's search (SearchResults.jsx): collapsePlaces, limit 100, offset 0. */
     suspend fun places(query: String? = null, type: String? = null, parentPlaceId: String? = null): List<Place> {
         val b = "$base/places".toHttpUrl().newBuilder().addQueryParameter("used", "true")
-        query?.let { b.addQueryParameter("collapsePlaces", "true").addQueryParameter("query", it) }
+        query?.let { b.addQueryParameter("collapsePlaces", "true").addQueryParameter("query", it).addQueryParameter("limit", "100").addQueryParameter("offset", "0") }
         type?.let { b.addQueryParameter("type", it) }
         parentPlaceId?.let { b.addQueryParameter("parentPlaceId", it) }
         return ApiJson.decodeFromString(ListSerializer(Place.serializer()), get(b.build(), false))

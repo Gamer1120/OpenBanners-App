@@ -1,0 +1,1 @@
+Search now works like the website: matching cities and regions are shown on top, with the best name matches first (typing "ens" puts Enschede and Ensenada first), followed by the banners. All matching places are listed with their banner counts, and the previous results stay visible while you keep typing.

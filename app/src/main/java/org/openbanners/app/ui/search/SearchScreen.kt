@@ -28,21 +28,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -76,7 +71,14 @@ import org.openbanners.app.i18n.t
 import org.openbanners.app.ui.AppNav
 import org.openbanners.app.ui.components.BannerListDetail
 import org.openbanners.app.ui.components.BrowseFeed
-import org.openbanners.app.ui.components.EmptyState
+import org.openbanners.app.data.PlaceRanking
+import org.openbanners.app.ui.explore.PlaceChip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.alpha
+import java.text.NumberFormat
 import org.openbanners.app.ui.components.FeedList
 import org.openbanners.app.ui.components.ListControls
 import org.openbanners.app.ui.components.fullItem
@@ -88,10 +90,21 @@ const val MIN_QUERY_LENGTH = 2
 const val SEARCH_DEBOUNCE_MS = 300L
 const val RECENT_SEARCH_IDLE_MS = 1500L
 
+/**
+ * The Places section of a search (website SearchResults.jsx): [query] is the query the shown [results] belong to;
+ * they stay while the next query loads ([loading]) and are replaced only when its answer is in.
+ */
+data class PlacesState(
+    val query: String? = null,
+    val results: List<Place> = emptyList(),
+    val loading: Boolean = false,
+    val error: String? = null,
+)
+
 class SearchViewModel(private val c: AppContainer) : ViewModel() {
     val submitted = MutableStateFlow("")
     val browse = BrowseFeed(viewModelScope, c, BannerSort.RELEVANCE) { submitted.value.takeIf { it.isNotEmpty() }?.let { BannerQuery(query = it) } }
-    val places = MutableStateFlow<List<Place>>(emptyList())
+    val places = MutableStateFlow(PlacesState())
     val recent = MutableStateFlow(c.settings.recentSearches)
     private var placesJob: Job? = null
     /** The Search tab tap (AppNav.searchFocusRequest) that already opened the keyboard. */
@@ -104,12 +117,27 @@ class SearchViewModel(private val c: AppContainer) : ViewModel() {
         if (query.isEmpty() || query == submitted.value) return
         submitted.value = query
         browse.reload()
+        loadPlaces(query)
+    }
+
+    /** Places for [query]; a newer query cancels this one and its late answer is dropped. */
+    private fun loadPlaces(query: String) {
         placesJob?.cancel()
+        places.value = places.value.copy(loading = true, error = null)
         placesJob = viewModelScope.launch {
-            places.value = emptyList()
-            runCatching { c.places.search(query) }.onSuccess { places.value = it.take(12) }
+            val home = PlaceRanking.country(c.settings.city.value)
+            val next = try {
+                PlacesState(query, c.places.search(query, home))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                PlacesState(query, emptyList(), error = t("Couldn't load matching places."))
+            }
+            if (submitted.value == query) places.value = next
         }
     }
+
+    fun retryPlaces() { submitted.value.takeIf { it.isNotEmpty() }?.let(::loadPlaces) }
 
     fun addRecent(query: String) {
         // "Ensche" saved during a typing pause makes way for "Enschede".
@@ -117,8 +145,11 @@ class SearchViewModel(private val c: AppContainer) : ViewModel() {
         c.settings.recentSearches = recent.value
     }
 
-    /** Text cleared: back to Recent searches. */
-    fun clear() { submitted.value = ""; placesJob?.cancel(); places.value = emptyList() }
+    /** Opening a result counts as a finished search (website SearchPage). */
+    fun rememberSubmitted() { submitted.value.takeIf { it.length >= MIN_QUERY_LENGTH }?.let(::addRecent) }
+
+    /** Text cleared or too short: back to Recent searches. */
+    fun clear() { submitted.value = ""; placesJob?.cancel(); places.value = PlacesState() }
 
     fun clearRecent() { recent.value = emptyList(); c.settings.recentSearches = emptyList() }
 }
@@ -143,12 +174,13 @@ fun SearchScreen(nav: AppNav, initialQuery: String? = null) {
     val focus = LocalFocusManager.current
     LaunchedEffect(initialQuery) { initialQuery?.takeIf { it.isNotBlank() }?.let { vm.submit(it) } }
     // Search as you type (website SearchForm): from 2 characters, 300 ms after the last key; it joins
-    // Recent searches once typing has paused for 1.5 s.
+    // Recent searches once typing has paused for 1.5 s. Clearing the field shows Recent searches at once;
+    // a 1-letter query drops the results after the same 300 ms.
     LaunchedEffect(text) {
         val q = text.trim()
-        // Too short (or cleared): drop the old results so they don't sit under the new text.
-        if (q.length < MIN_QUERY_LENGTH) { vm.clear(); return@LaunchedEffect }
+        if (q.isEmpty()) { vm.clear(); return@LaunchedEffect }
         kotlinx.coroutines.delay(SEARCH_DEBOUNCE_MS)
+        if (q.length < MIN_QUERY_LENGTH) { vm.clear(); return@LaunchedEffect }
         vm.submit(q, remember = false)
         kotlinx.coroutines.delay(RECENT_SEARCH_IDLE_MS - SEARCH_DEBOUNCE_MS)
         vm.addRecent(q)
@@ -173,10 +205,12 @@ fun SearchScreen(nav: AppNav, initialQuery: String? = null) {
     // Unfolded foldables and tablets (rail shown): the field sits at the bottom, in reach of the thumb, and rises
     // with the keyboard. Phones keep it at the top, under the status bar, as in most Android apps.
     val bottomField = LocalNavigationRail.current
+    val nf = remember { NumberFormat.getIntegerInstance() }
 
     BannerListDetail(nav) { openBanner, selected ->
-        // Opening a result closes the keyboard; going back doesn't reopen it.
-        val open: (String) -> Unit = { id -> focus.clearFocus(); openBanner(id) }
+        // Opening a result closes the keyboard and counts as a finished search; going back doesn't reopen it.
+        val open: (String) -> Unit = { id -> focus.clearFocus(); vm.rememberSubmitted(); openBanner(id) }
+        val openPlace: (Place) -> Unit = { p -> focus.clearFocus(); vm.rememberSubmitted(); nav.openPlace(p.id) }
         val searchField = @Composable {
             TextField(
                 value = field,
@@ -185,7 +219,7 @@ fun SearchScreen(nav: AppNav, initialQuery: String? = null) {
                     .focusRequester(fieldFocus)
                     // TalkBack: the search field first, also when it sits at the bottom.
                     .semantics { traversalIndex = -1f },
-                placeholder = { Text(t("Search banners and places")) },
+                placeholder = { Text(t("Banners, cities or regions")) },
                 leadingIcon = { Icon(Icons.Outlined.Search, null) },
                 trailingIcon = { if (text.isNotEmpty()) IconButton(onClick = { setText("") }) { Icon(Icons.Outlined.Close, t("Clear")) } },
                 singleLine = true,
@@ -204,42 +238,51 @@ fun SearchScreen(nav: AppNav, initialQuery: String? = null) {
             if (!bottomField) searchField()
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = if (bottomField) Alignment.BottomStart else Alignment.TopStart) {
                 if (submitted.isEmpty()) {
-                    // Website SearchPage: a hint while the query is still under MIN_QUERY_LENGTH, next to the field.
-                    val hint = @Composable { if (text.isNotBlank()) Text(t("Keep typing…"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp)) }
+                    // Website SearchPage without results: Recent searches (or a hint) while the field is empty,
+                    // "Keep typing…" under 2 characters, "Searching…" until the first query goes out.
+                    val typing = text.trim()
                     Column(Modifier.padding(horizontal = 16.dp)) {
-                        if (!bottomField) hint()
-                        if (recent.isNotEmpty()) {
-                            Row { Box(Modifier.weight(1f)) { SectionTitle(t("Recent searches")) }; TextButton(onClick = { vm.clearRecent() }) { Text(t("Clear")) } }
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                recent.forEach { r -> SuggestionChip(onClick = { setText(r); vm.submit(r) }, label = { Text(r) }, icon = { Icon(Icons.Outlined.History, null) }) }
-                            }
-                        } else {
-                            EmptyState(t("Find a banner"), t("Banners, cities or regions"), Icons.Outlined.Search)
-                        }
-                        if (bottomField) hint()
-                    }
-                } else {
-                    FeedList(
-                        state = feed,
-                        onRefresh = { vm.browse.reload(refresh = true) },
-                        onLoadMore = { vm.browse.feed.loadMore() },
-                        onOpen = open,
-                        selectedId = selected,
-                        emptyTitle = t("No matching banners found."),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = if (bottomField) 8.dp else 24.dp),
-                        header = {
-                            if (places.isNotEmpty()) fullItem("places") {
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    items(places, key = { it.id }) { p ->
-                                        AssistChip(onClick = { focus.clearFocus(); nav.openPlace(p.id) }, label = { Text(p.formattedAddress ?: p.name) }, leadingIcon = { Icon(Icons.Outlined.Place, null) })
+                        when {
+                            typing.isNotEmpty() -> MutedLine(if (typing.length < MIN_QUERY_LENGTH) t("Keep typing…") else t("Searching…"))
+                            recent.isNotEmpty() -> {
+                                Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.weight(1f)) { SectionTitle(t("Recent searches")) }; TextButton(onClick = { vm.clearRecent() }) { Text(t("Clear")) } }
+                                recent.forEach { r ->
+                                    Row(
+                                        Modifier.fillMaxWidth().clickable { setText(r); vm.submit(r) }.padding(vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(Icons.Outlined.History, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Spacer(Modifier.width(16.dp))
+                                        Text(r, style = MaterialTheme.typography.bodyLarge)
                                     }
                                 }
                             }
+                            else -> MutedLine(t("Type a banner title, a city or a region. Results show up as you type."))
+                        }
+                    }
+                } else {
+                    val noResults = places.query == submitted && !places.loading && places.error == null && places.results.isEmpty() &&
+                        feed.loaded && !feed.loading && feed.error == null && feed.items.isEmpty() && feed.fetched == 0
+                    FeedList(
+                        state = feed,
+                        onRefresh = { vm.browse.reload(refresh = true); vm.retryPlaces() },
+                        onLoadMore = { vm.browse.feed.loadMore() },
+                        onOpen = open,
+                        selectedId = selected,
+                        emptyTitle = if (noResults) t("No results found for \"{query}\".", "query" to submitted) else t("No matching banners found."),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = if (bottomField) 8.dp else 24.dp),
+                        header = {
+                            // Always the first item, with the same key: the grid never inserts it above the banners
+                            // later (which kept the banners in view and scrolled the places away).
+                            fullItem("places") { PlacesSection(places, nf, onOpen = openPlace, onRetry = vm::retryPlaces) }
                             fullItem("controls") {
-                                ListControls(
-                                    sort = sort, sorts = browseSorts(search = true), onSort = vm.browse::setSort,
-                                    filters = filters, onFilters = vm.browse::setFilters, signedIn = auth.signedIn,
-                                )
+                                Column {
+                                    SectionTitle(t("Banners"))
+                                    ListControls(
+                                        sort = sort, sorts = browseSorts(search = true), onSort = vm.browse::setSort,
+                                        filters = filters, onFilters = vm.browse::setFilters, signedIn = auth.signedIn,
+                                    )
+                                }
                             }
                         },
                     )
@@ -249,6 +292,39 @@ fun SearchScreen(nav: AppNav, initialQuery: String? = null) {
                 // Above the keyboard when it's open, above the gesture/navigation bar when it's closed.
                 Box(Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom))) { searchField() }
             }
+        }
+    }
+}
+
+@Composable
+private fun MutedLine(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp))
+}
+
+/**
+ * Website SearchResults "Places": every ranked place (up to the API's 100) as chips with flag / city icon, short name
+ * and banner count; "Loading places..." only while there's nothing to show yet, the old places dimmed while the
+ * next query loads; an error with Retry; "No matching places found.".
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PlacesSection(state: PlacesState, nf: NumberFormat, onOpen: (Place) -> Unit, onRetry: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+        SectionTitle(t("Places"))
+        Spacer(Modifier.size(8.dp))
+        when {
+            state.error != null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(state.error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+                TextButton(onClick = onRetry) { Text(t("Retry")) }
+            }
+            state.results.isNotEmpty() -> FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.alpha(if (state.loading) 0.6f else 1f),
+            ) {
+                state.results.forEach { p -> PlaceChip(p, countries = false, nf = nf, onOpen = onOpen, label = p.shortName ?: p.name) }
+            }
+            state.loading || state.query == null -> MutedLine(t("Loading places..."))
+            else -> MutedLine(t("No matching places found."))
         }
     }
 }

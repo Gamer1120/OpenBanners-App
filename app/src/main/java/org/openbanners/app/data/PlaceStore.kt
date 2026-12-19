@@ -15,7 +15,8 @@ class PlaceStore(private val dir: File, private val api: BannergressApi) {
 
     suspend fun countries(): List<Place> = store("countries", api.places(type = "country"))
     suspend fun children(parentId: String): List<Place> = store("children-$parentId", api.places(parentPlaceId = parentId))
-    suspend fun search(query: String): List<Place> = api.places(query = query)
+    /** Places for a typed search, ranked like the website (PlaceRanking); [homeCountry] from the last city. */
+    suspend fun search(query: String, homeCountry: String = ""): List<Place> = PlaceRanking.rank(api.places(query = query), query, homeCountry)
 
     suspend fun place(id: String): Place? = cachedPlace(id) { true }
 
