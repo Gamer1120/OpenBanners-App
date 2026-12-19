@@ -189,8 +189,14 @@ fun MapScreen(nav: AppNav) {
     val sheet = rememberBottomSheetScaffoldState()
     val listState = rememberLazyListState()
 
-    // Clusters depend on the zoom; half-level steps are enough to regroup (and keep pinches cheap).
+    // Clusters depend on the zoom; half-level steps are enough to regroup. Only regrouped once the zoom settles
+    // (like Leaflet's zoomend on the website): rebuilding every marker mid-pinch or mid-animation made zooming stutter.
     var zoomStep by remember { mutableStateOf(0.0) }
+    // Marker bitmaps, drawn once per look instead of once per marker on every rebuild.
+    val icons = remember(context) { MarkerIcons(context) }
+    // The route lines are rebuilt only when the route itself changes, not on every marker rebuild.
+    // A plain holder, not state: the update block below writes it, and state would make that block run again.
+    val drawnRoute = remember { arrayOf<Any?>(Unit) }
     // Bumped once the map has a size: clusters need screen positions (coming back to the map they were
     // computed before layout, so every banner showed as its own dot).
     var laidOut by remember { mutableStateOf(0) }
@@ -237,9 +243,12 @@ fun MapScreen(nav: AppNav) {
                     layers.value = FolderOverlay() to FolderOverlay()
                     mv.overlays.add(layers.value.first)
                     mv.overlays.add(layers.value.second)
+                    // Camera moves fire for every frame of a pinch, fling or animation. Do the work once the camera has
+                    // been still for a moment, so the gesture itself only redraws the map.
+                    val settled = Runnable { zoomStep = kotlin.math.round(mv.zoomLevelDouble * 2) / 2; report(mv, vm) }
                     mv.addMapListener(object : MapListener {
-                        override fun onScroll(event: ScrollEvent?): Boolean { report(mv, vm); return false }
-                        override fun onZoom(event: ZoomEvent?): Boolean { zoomStep = kotlin.math.round(mv.zoomLevelDouble * 2) / 2; report(mv, vm); return false }
+                        override fun onScroll(event: ScrollEvent?): Boolean { mv.removeCallbacks(settled); mv.postDelayed(settled, 150); return false }
+                        override fun onZoom(event: ZoomEvent?): Boolean { mv.removeCallbacks(settled); mv.postDelayed(settled, 150); return false }
                     })
                     mv.addOnFirstLayoutListener { _, _, _, _, _ -> zoomStep = kotlin.math.round(mv.zoomLevelDouble * 2) / 2; laidOut++; report(mv, vm) }
                     if (DeviceLocation.granted(context)) {
@@ -249,12 +258,14 @@ fun MapScreen(nav: AppNav) {
                 },
                 update = { mv ->
                     val (routeOverlay, markers) = layers.value
-                    routeOverlay.items.clear()
                     // Website DiscoveryMap RouteLayer: dark casing under the whole walk, each mission in its
                     // rainbow colour (missionColors: hsl(i*300/n, 80%, 42%)), dashed white hops between missions.
                     val density = context.resources.displayMetrics.density
                     val missionsRoute = route?.takeIf { it.first == selectedId }?.second.orEmpty()
                     val colors = missionColors(missionsRoute.size)
+                    val routeKey = routeOverlay to missionsRoute
+                    val redrawRoute = drawnRoute[0] != routeKey
+                    if (redrawRoute) { routeOverlay.items.clear(); drawnRoute[0] = routeKey }
                     fun line(pts: List<Pair<Double, Double>>, color: Int, widthDp: Float, dashed: Boolean = false) =
                         routeOverlay.add(org.osmdroid.views.overlay.Polyline(mv).apply {
                             setPoints(pts.map { GeoPoint(it.first, it.second) })
@@ -266,12 +277,14 @@ fun MapScreen(nav: AppNav) {
                             setOnClickListener { _, _, _ -> false }
                         })
                     val walk = missionsRoute.flatten()
-                    if (walk.size > 1) line(walk, 0x8C0B0F12.toInt(), 8f)
-                    missionsRoute.forEachIndexed { i, pts -> if (pts.size > 1) line(pts, (colors[i] and 0x00FFFFFF) or 0xF2000000.toInt(), 4f) }
-                    missionsRoute.forEachIndexed { i, pts ->
-                        val next = missionsRoute.getOrNull(i + 1)?.firstOrNull()
-                        val last = pts.lastOrNull()
-                        if (next != null && last != null) line(listOf(last, next), 0x99FFFFFF.toInt(), 2f, dashed = true)
+                    if (redrawRoute) {
+                        if (walk.size > 1) line(walk, 0x8C0B0F12.toInt(), 8f)
+                        missionsRoute.forEachIndexed { i, pts -> if (pts.size > 1) line(pts, (colors[i] and 0x00FFFFFF) or 0xF2000000.toInt(), 4f) }
+                        missionsRoute.forEachIndexed { i, pts ->
+                            val next = missionsRoute.getOrNull(i + 1)?.firstOrNull()
+                            val last = pts.lastOrNull()
+                            if (next != null && last != null) line(listOf(last, next), 0x99FFFFFF.toInt(), 2f, dashed = true)
+                        }
                     }
                     markers.items.clear()
                     // Website DiscoveryMap: status dots, nearby dots merged into a count bubble
@@ -294,7 +307,7 @@ fun MapScreen(nav: AppNav) {
                             val (b, at) = members[0]
                             markers.add(Marker(mv).apply {
                                 position = at
-                                icon = statusDotMarker(context, MapStatusColors.of(b.listType))
+                                icon = icons.statusDot(MapStatusColors.of(b.listType))
                                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                                 setOnMarkerClickListener { _, _ ->
                                     vm.selected.value = if (vm.selected.value == b.id) null else b.id
@@ -311,7 +324,7 @@ fun MapScreen(nav: AppNav) {
                             val done = members.count { ListType.fromApi(it.first.listType) == ListType.DONE }
                             markers.add(Marker(mv).apply {
                                 position = GeoPoint(members.sumOf { it.second.latitude } / members.size, members.sumOf { it.second.longitude } / members.size)
-                                icon = clusterMarker(context, todo, done, members.size - todo - done)
+                                icon = icons.cluster(todo, done, members.size - todo - done)
                                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                                 setOnMarkerClickListener { _, _ ->
                                     // Zoom in on the group so it splits (website openCluster).
@@ -326,7 +339,7 @@ fun MapScreen(nav: AppNav) {
                     placed.firstOrNull { it.first.id == selectedId }?.let { (b, at) ->
                         markers.add(Marker(mv).apply {
                             position = at
-                            icon = statusDotMarker(context, MapStatusColors.of(b.listType), selected = true)
+                            icon = icons.statusDot(MapStatusColors.of(b.listType), selected = true)
                             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                             setOnMarkerClickListener { _, _ -> vm.selected.value = null; true }
                         })
@@ -336,7 +349,7 @@ fun MapScreen(nav: AppNav) {
                         val start = missionsRoute[i].firstOrNull() ?: return@forEach
                         markers.add(Marker(mv).apply {
                             position = GeoPoint(start.first, start.second)
-                            icon = missionStartMarker(context, i, colors[i])
+                            icon = icons.missionStart(i, colors[i])
                             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                             infoWindow = null
                             setOnMarkerClickListener { _, _ -> false }
@@ -347,7 +360,7 @@ fun MapScreen(nav: AppNav) {
                         val shifted = missionsRoute.any { m -> m.firstOrNull()?.let { sameSpot(it, end) } == true }
                         markers.add(Marker(mv).apply {
                             position = GeoPoint(end.first, end.second)
-                            icon = finishMarker(context)
+                            icon = icons.finish()
                             if (shifted) setAnchor(-3f / 22f, 25f / 22f) else setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                             infoWindow = null
                             setOnMarkerClickListener { _, _ -> false }

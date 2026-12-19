@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
@@ -138,11 +139,15 @@ fun ListsScreen(nav: AppNav) {
 
     BannerListDetail(nav) { open, selected ->
         Scaffold(topBar = {
-            Column {
+            // fillMaxWidth: the top bar slot doesn't stretch its content, and a scrollable tab row is only as wide as its
+            // tabs, which left a see-through gap right of "Yours" with the list scrolling under it. Its own divider is
+            // still only as wide as the tabs, so the divider is drawn below the row instead, across the whole width.
+            Column(Modifier.fillMaxWidth()) {
                 TopAppBar(title = { Text(t("Your lists"), fontWeight = FontWeight.SemiBold) }, actions = { TogetherAction(nav) })
-                PrimaryScrollableTabRow(selectedTabIndex = tab.ordinal, edgePadding = 8.dp) {
+                PrimaryScrollableTabRow(selectedTabIndex = tab.ordinal, modifier = Modifier.fillMaxWidth(), edgePadding = 8.dp, divider = {}) {
                     ListTab.entries.forEach { lt -> Tab(selected = lt == tab, onClick = { vm.select(lt) }, text = { Text(t(lt.label)) }) }
                 }
+                HorizontalDivider()
             }
         }) { padding ->
             val q = query.trim()
