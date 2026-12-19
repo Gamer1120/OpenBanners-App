@@ -39,6 +39,7 @@ class AppContainer(context: Context) {
     val db = AppDatabase.create(context)
     val repo = BannerRepository(db.cache(), bannergress)
     val places = org.openbanners.app.data.PlaceStore(context.filesDir.resolve("places"), bannergress)
+    val yourPlaces = org.openbanners.app.data.YourPlaces(places, settings)
     val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
     val sync = org.openbanners.app.data.SettingsSync(context, openBanners, { auth.state.value.signedIn }, appScope)
 

@@ -62,6 +62,12 @@ fun tileSourceFor(layer: MapLayer): ITileSource = when (layer) {
     else -> TileSourceFactory.MAPNIK
 }
 
+/**
+ * How much finer than the map zoom the tiles are (see [SharpTilesOverlay]): the nearest level for maps with labels,
+ * one level finer for satellite photos, which have no text to shrink.
+ */
+fun extraDetailFor(layer: MapLayer) = if (layer == MapLayer.SATELLITE) 1.0 else 0.5
+
 /** Dark tiles: the "Dark" layer, or "Automatic" in dark theme. */
 fun darkTiles(layer: MapLayer, darkTheme: Boolean) = layer == MapLayer.DARK || (layer == MapLayer.AUTO && darkTheme)
 
@@ -86,6 +92,8 @@ fun OsmMap(
             maxZoomLevel = 19.5
             isVerticalMapRepetitionEnabled = false
             setScrollableAreaLimitLatitude(MapView.getTileSystem().maxLatitude, MapView.getTileSystem().minLatitude, 0)
+            // Tiles from the nearest zoom level rather than the one below (sharper on high-density screens).
+            overlayManager.tilesOverlay = SharpTilesOverlay(tileProvider, context, isHorizontalMapRepetitionEnabled, isVerticalMapRepetitionEnabled)
             if (interceptParentScroll) {
                 setOnTouchListener { v, event ->
                     if (event.action == MotionEvent.ACTION_DOWN || event.action == MotionEvent.ACTION_MOVE) v.parent?.requestDisallowInterceptTouchEvent(true)
@@ -122,6 +130,7 @@ fun OsmMap(
         val source = tileSourceFor(chosen)
         if (mv.tileProvider.tileSource.name() != source.name()) mv.setTileSource(source)
         mv.overlayManager.tilesOverlay.setColorFilter(if (darkTiles(chosen, dark)) DARK_TILES else null)
+        (mv.overlayManager.tilesOverlay as? SharpTilesOverlay)?.extraDetail = extraDetailFor(chosen)
         update(mv)
         mv.invalidate()
     })
