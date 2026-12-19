@@ -239,6 +239,9 @@ private fun GuiderMap(
             },
         )
 
+        // Map layers top right, across from the back button (website BannerGuider MapLayerControl).
+        org.openbanners.app.ui.map.MapLayerFab(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp))
+
         // Routes and steps: all missions before the start and at the end, else the one in progress and the next.
         val routeOverlays = remember { mutableListOf<Overlay>() }
         LaunchedEffect(mapView, currentMission, missions) {

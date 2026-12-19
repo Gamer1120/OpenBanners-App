@@ -1,8 +1,6 @@
 package org.openbanners.app.ui.map
 
-import androidx.activity.compose.rememberLauncherForActivityResult
 import org.openbanners.app.data.friendlyError
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,7 +22,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -73,17 +70,11 @@ import org.openbanners.app.ui.AppNav
 import org.openbanners.app.ui.components.BannerCard
 import org.openbanners.app.ui.components.BannerListDetail
 import org.openbanners.app.ui.components.BannerRow
-import org.openbanners.app.ui.components.DeviceLocation
 import org.openbanners.app.ui.theme.isDarkTheme
 import org.openbanners.app.i18n.t
 import org.openbanners.app.i18n.tn
 import org.openbanners.app.data.MapFilters
-import org.openbanners.app.data.MapLayer
 import androidx.compose.material.icons.outlined.FilterList
-import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.setValue
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
@@ -92,7 +83,6 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.FolderOverlay
 import org.osmdroid.views.overlay.Marker
-import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 
 class MapViewModel(private val c: AppContainer) : ViewModel() {
     val banners = MutableStateFlow<List<BannerSummary>>(emptyList())
@@ -144,7 +134,6 @@ class MapViewModel(private val c: AppContainer) : ViewModel() {
         onArea(b, ctr.first, ctr.second, 12.0)
     }
 
-    fun rememberLocation(here: Pair<Double, Double>) { c.settings.lastLocation = here }
 
     /** The selected banner's walking route (website discoveryMap/bannerRoute.js): mission-by-mission positions. */
     val route = MutableStateFlow<Pair<String, List<List<Pair<Double, Double>>>>?>(null)
@@ -169,11 +158,9 @@ fun MapScreen(nav: AppNav) {
     val allBanners by vm.banners.collectAsStateWithLifecycle()
     val mapFilters by context.container.settings.mapFilters.collectAsStateWithLifecycle()
     val auth by context.container.auth.state.collectAsStateWithLifecycle()
-    val layer by context.container.settings.mapLayer.collectAsStateWithLifecycle()
     val effectiveFilters = mapFilters.forSignedIn(auth.signedIn)
     val banners = remember(allBanners, effectiveFilters) { effectiveFilters.apply(allBanners) }
     var filterSheet by remember { mutableStateOf(false) }
-    var layerMenu by remember { mutableStateOf(false) }
     val loading by vm.loading.collectAsStateWithLifecycle()
     val tooFar by vm.tooFar.collectAsStateWithLifecycle()
     val selectedId by vm.selected.collectAsStateWithLifecycle()
@@ -189,7 +176,7 @@ fun MapScreen(nav: AppNav) {
     val layers = remember { mutableStateOf(FolderOverlay() to FolderOverlay()) }
     val route by vm.route.collectAsStateWithLifecycle()
     LaunchedEffect(selectedId) { vm.loadRoute(selectedId) }
-    val myLocation = remember { mutableStateOf<MyLocationNewOverlay?>(null) }
+    val myLocation = rememberMapLocation()
     val sheet = rememberBottomSheetScaffoldState()
     val listState = rememberLazyListState()
 
@@ -216,24 +203,8 @@ fun MapScreen(nav: AppNav) {
         mapRef.value?.controller?.animateTo(GeoPoint(lat, lng))
     }
 
-    val locate: () -> Unit = {
-        scope.launch {
-            val here = DeviceLocation.current(context) ?: return@launch
-            vm.rememberLocation(here)
-            val mv = mapRef.value ?: return@launch
-            if (myLocation.value == null) {
-                // Under the banner dots, as on the website (zIndexOffset -100).
-                val overlay = WebsiteLocationOverlay(context, mv).apply { enableMyLocation() }
-                mv.overlays.add(0, overlay); myLocation.value = overlay
-            }
-            mv.controller.animateTo(GeoPoint(here.first, here.second), 15.0, 600L)
-        }
-    }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> if (r.values.any { it }) locate() }
-
     DisposableEffect(Unit) {
         onDispose {
-            myLocation.value?.disableMyLocation()
             mapRef.value?.let { mv -> vm.saveCamera(mv.mapCenter.latitude, mv.mapCenter.longitude, mv.zoomLevelDouble) }
         }
     }
@@ -271,10 +242,7 @@ fun MapScreen(nav: AppNav) {
                         override fun onZoom(event: ZoomEvent?): Boolean { mv.removeCallbacks(settled); mv.postDelayed(settled, SETTLE_MS); return false }
                     })
                     mv.addOnFirstLayoutListener { _, _, _, _, _ -> zoomStep = kotlin.math.round(mv.zoomLevelDouble * 2) / 2; laidOut++; report(mv, vm) }
-                    if (DeviceLocation.granted(context)) {
-                        val overlay = WebsiteLocationOverlay(context, mv).apply { enableMyLocation() }
-                        mv.overlays.add(0, overlay); myLocation.value = overlay
-                    }
+                    myLocation.attach(mv)
                 },
                 update = { mv ->
                     val (routeOverlay, markers) = layers.value
@@ -419,18 +387,8 @@ fun MapScreen(nav: AppNav) {
                         contentColor = if (active > 0) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
                     ) { Icon(Icons.Outlined.FilterList, t("Filters")) }
                 }
-                SmallFloatingActionButton(
-                    onClick = { if (DeviceLocation.granted(context)) locate() else permission.launch(DeviceLocation.permissions) },
-                ) { Icon(Icons.Outlined.MyLocation, t("Near me")) }
-                Box {
-                    SmallFloatingActionButton(onClick = { layerMenu = true }) { Icon(Icons.Outlined.Layers, t("Map layers")) }
-                    DropdownMenu(layerMenu, onDismissRequest = { layerMenu = false }) {
-                        MapLayer.entries.forEach { l ->
-                            DropdownMenuItem(text = { Text(t(l.label)) }, onClick = { layerMenu = false; context.container.settings.setMapLayer(l) },
-                                trailingIcon = { if (l == layer) Icon(Icons.Outlined.Check, null, tint = MaterialTheme.colorScheme.primary) })
-                        }
-                    }
-                }
+                MyLocationFab(myLocation)
+                MapLayerFab()
             }
         }
     }
