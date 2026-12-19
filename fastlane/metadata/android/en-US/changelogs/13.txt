@@ -1,0 +1,3 @@
+Easier search on big screens: tapping Search now opens the keyboard straight away, so you can start typing without reaching for the search bar. Coming back to Search keeps your results and doesn't pop the keyboard up again.
+
+On unfolded foldables and tablets the search bar now sits at the bottom of the screen, where your thumb is, and moves up with the keyboard. Your recent searches show just above it.
