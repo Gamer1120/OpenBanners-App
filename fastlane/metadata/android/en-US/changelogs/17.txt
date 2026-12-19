@@ -1,0 +1,1 @@
+Search now shows only the first three rows of matching places, so the banners are right below them. Tap "Show all N places" to see every place, and "Show fewer" to fold them again. A new search starts folded.
