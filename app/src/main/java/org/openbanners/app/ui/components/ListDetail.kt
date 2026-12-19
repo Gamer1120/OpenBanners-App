@@ -33,9 +33,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.openbanners.app.i18n.t
 import org.openbanners.app.ui.AppNav
@@ -92,6 +94,9 @@ fun BannerListDetail(
             // The list was given the whole width: make room for the banner again.
             if (listFull) restoreSplit()
             scope.launch {
+                // The scaffold lays out its panes when it navigates, not when the directive changes: wait until
+                // the two-pane directive is in place, or the banner would open over the whole width.
+                snapshotFlow { navigator.scaffoldDirective.maxHorizontalPartitions }.first { it == adaptive.maxHorizontalPartitions }
                 if (navigator.currentDestination?.contentKey != id) navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, id)
             }
         }
@@ -130,6 +135,11 @@ fun BannerListDetail(
     // instead of leaving the screen.
     BackHandler(enabled = twoPane && selected != null && !detailFull && !listFull) {
         scope.launch {
+            if (hideEmptyDetail) {
+                // Single pane first, then navigate, so the list gets the whole width back (see open).
+                detailOpen = false
+                snapshotFlow { navigator.scaffoldDirective.maxHorizontalPartitions }.first { it == 1 }
+            }
             while (navigator.currentDestination?.contentKey != null && navigator.navigateBack(BackNavigationBehavior.PopLatest)) Unit
         }
     }

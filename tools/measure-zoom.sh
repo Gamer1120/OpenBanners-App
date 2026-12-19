@@ -5,10 +5,14 @@
 cd "$(dirname "$0")/.."
 ADB=/home/michael/.cache/machina-build-tools/android-sdk/platform-tools/adb
 CX=$1; CY=$2; GAP=${GAP:-1.5}
+# CX CY are physical pixels (pinch.sh sends raw touch events); input tap wants the (possibly overridden) display size.
+read PW PH OW OH < <($ADB shell wm size | tr -d '\r' | awk -F'[ x]' '/Physical/{pw=$3;ph=$4} /Override/{ow=$3;oh=$4} END{if(!ow){ow=pw;oh=ph}; print pw,ph,ow,oh}')
+TX=$((CX * OW / PW)); TY=$((CY * OH / PH))
 $ADB shell setprop log.tag.ObMapPerf DEBUG
 $ADB shell am force-stop org.openbanners.app
 $ADB shell monkey -p org.openbanners.app -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 7
-tools/emu.sh tap_text Map >/dev/null; sleep 8
+# MAPTAP="x y": tap the Map tab there (uiautomator can't dump while something on screen animates)
+if [ -n "$MAPTAP" ]; then $ADB shell input tap $MAPTAP; else tools/emu.sh tap_text Map >/dev/null; fi; sleep 8
 # SELECT="x y": tap a banner dot first, so its route is on the map too
 if [ -n "$SELECT" ]; then $ADB shell input tap $SELECT; sleep 8; $ADB exec-out screencap -p > dist/screens/measure-selected.png; fi
 $ADB shell dumpsys gfxinfo org.openbanners.app reset >/dev/null
@@ -22,7 +26,7 @@ for c in 1 2 3; do
   tools/pinch.sh out $CX $CY; sleep $GAP
 done
 for c in 1 2; do
-  $ADB shell "input tap $CX $CY; input tap $CX $CY"; sleep $GAP
+  $ADB shell "input tap $TX $TY; input tap $TX $TY"; sleep $GAP
   tools/pinch.sh out $CX $CY; sleep $GAP
 done
 C1=$(cpu)

@@ -13,7 +13,7 @@ and for pages of other sites (Bannergress, Google Maps, GitHub).
 |---|---|---|
 | Nav: Banners / Search / Map / Lists + ⋮ menu | Bottom bar (phone) / navigation rail (unfolded Fold, tablet): Banners · Map · Search · Lists · You | ✅ |
 | Dark/light theme (System/Light/Dark) | Same three choices + dynamic colour (Android 12+) | ✅ |
-| Responsive layout | List + detail side by side when unfolded; map side panel | ✅ |
+| Responsive layout | List + detail side by side when unfolded (Banners, Search, Lists, places, agents, Map, Banner Together), with a draggable divider: left edge = banner full screen, right edge = list full width, Back restores the split; map side panel | ✅ |
 | Translations (15 languages, `src/i18n/locales`) | The website's locale files are bundled and used with the same English keys (`t()`/`tn()`, CLDR plural forms); the 62 app-only texts + 3 plurals are translated into all 15 languages (`assets/i18n-app`, `tools/i18n_app_translations.py`); approved translation-editor overrides are fetched like on the site | ✅ (app-only texts were machine-translated by Ember, not reviewed by native speakers) |
 | Language setting (Automatic (browser) + 15) | Automatic (phone language) + 15, synced with settings sync | ✅ |
 | First-visit intro | "New to OpenBanners?" card on Banners | ✅ |

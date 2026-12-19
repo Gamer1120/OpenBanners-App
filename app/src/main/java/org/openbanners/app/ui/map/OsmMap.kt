@@ -33,7 +33,6 @@ import org.osmdroid.tileprovider.MapTileProviderBase
 import org.osmdroid.tileprovider.MapTileProviderBasic
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.Projection
-import org.metalev.multitouch.controller.MultiTouchController
 import org.osmdroid.views.MapView
 
 /** Darkens OSM tiles for dark mode (like the website's dark tile filter). */
@@ -155,12 +154,11 @@ class NoRescaleTileProvider(context: Context) : MapTileProviderBasic(context.app
     override fun rescaleCache(pProjection: Projection, pNewZoomLevel: Double, pOldZoomLevel: Double, pViewPort: Rect) = Unit
 }
 
-/** The map view: knows when a finger is on it, and skips the layout pass osmdroid asks for on every zoom step. */
+/** The map view: knows when a finger is on it, and skips the layout pass osmdroid asks for on every move. */
 class SmoothMapView(context: Context, provider: MapTileProviderBase) : TimedMapView(context, provider) {
     /** A finger is on the map: a gesture is going on, so heavy work (regrouping markers, new banners) waits. */
     var touching = false
         private set
-    private var zooming = false
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         touching = event.actionMasked != MotionEvent.ACTION_UP && event.actionMasked != MotionEvent.ACTION_CANCEL
@@ -170,20 +168,12 @@ class SmoothMapView(context: Context, provider: MapTileProviderBase) : TimedMapV
     /** The camera is still: no finger down and no zoom animation running. */
     val idle: Boolean get() = !touching && !isAnimating
 
-    override fun setZoomLevel(aZoomLevel: Double): Double {
-        zooming = true
-        try { return super.setZoomLevel(aZoomLevel) } finally { zooming = false }
-    }
-
-    override fun setPositionAndScale(obj: Any?, aNewObjPosAndScale: MultiTouchController.PositionAndScale?, aTouchPoint: MultiTouchController.PointInfo?): Boolean {
-        zooming = true
-        try { return super.setPositionAndScale(obj, aNewObjPosAndScale, aTouchPoint) } finally { zooming = false }
-    }
-
-    // osmdroid requests a layout on every zoom step so views pinned to map positions follow. This map has none
-    // (no child views), and in Compose each request re-measured the map's node, every frame of a pinch.
+    // osmdroid requests a layout on every scroll and zoom step (setMapScroll, setZoomLevel) so views pinned to map
+    // positions follow. This map has none (no child views: no info windows), and in Compose each request
+    // re-measured and re-laid out the map's node, every frame of a pinch or pan. Its size only changes when Compose
+    // measures it with new constraints, which doesn't need this request.
     override fun requestLayout() {
-        if (zooming && childCount == 0 && isLaidOut) return
+        if (childCount == 0 && isLaidOut) return
         super.requestLayout()
     }
 }
