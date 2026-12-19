@@ -1,0 +1,3 @@
+Sharper map: on phones and foldables the map now uses the map tiles that best match your zoom, so roads and place names are crisp instead of blurry when you zoom out. Satellite photos are sharper too.
+
+Banner Together: your country, province and city are now listed at the top, the same places as on the Banners page, so you can start a room in one tap. Places with too many banners for Banner Together say so and suggest a province or city.
