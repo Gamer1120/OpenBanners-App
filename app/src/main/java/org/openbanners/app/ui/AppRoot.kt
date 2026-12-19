@@ -43,7 +43,9 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -59,6 +61,8 @@ import androidx.navigation.navArgument
 import org.openbanners.app.Browsers
 import org.openbanners.app.data.OwnSiteLinks
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import org.openbanners.app.data.BannerLinks
 import org.openbanners.app.planner.PlanScreen
@@ -82,6 +86,9 @@ enum class Tab(val route: String, val label: String, val icon: ImageVector, val 
     LISTS("lists", tk("Lists"), Icons.Outlined.Bookmarks, Icons.Filled.Bookmarks),
     PROFILE("profile", tk("You"), Icons.Outlined.AccountCircle, Icons.Filled.AccountCircle),
 }
+
+/** True where the navigation rail is shown (unfolded foldables, tablets) instead of the bottom bar. */
+val LocalNavigationRail = compositionLocalOf { false }
 
 /** Navigation actions the screens use. */
 class AppNav(private val controller: NavHostController, private val context: Context) {
@@ -116,7 +123,16 @@ class AppNav(private val controller: NavHostController, private val context: Con
         return routes.asReversed().firstNotNullOfOrNull { r -> Tab.entries.firstOrNull { it.route == r } }
     }
 
-    fun openTab(tab: Tab) {
+    private val searchFocus = MutableStateFlow(0)
+    /**
+     * Goes up each time you tap the Search tab in the bar or rail; Search then focuses its field and opens the
+     * keyboard once per tap. 0: no tap yet (also after the app was restarted), so coming back never opens it.
+     */
+    val searchFocusRequest: StateFlow<Int> get() = searchFocus
+
+    /** [userTap]: tapped in the bar or rail (Search then opens the keyboard), not a link. */
+    fun openTab(tab: Tab, userTap: Boolean = false) {
+        if (userTap && tab == Tab.SEARCH) searchFocus.value++
         // The tab you're in: back to its first screen. (Saving and restoring its own stack brought the same page back.)
         if (activeTab() == tab) { controller.popBackStack(tab.route, inclusive = false); return }
         controller.navigate(tab.route) {
@@ -199,7 +215,7 @@ fun AppRoot(deepLinks: Flow<String>) {
             else -> entry?.let { nav.activeTab() }
         }
 
-    AppNavigationScaffold(currentTab, onTab = { nav.openTab(it) }) {
+    AppNavigationScaffold(currentTab, onTab = { nav.openTab(it, userTap = true) }) {
         NavHost(
             navController = controller,
             startDestination = Tab.EXPLORE.route,
@@ -311,7 +327,9 @@ private fun AppNavigationScaffold(currentTab: Tab?, onTab: (Tab) -> Unit, conten
                 NavigationSuiteType.NavigationDrawer -> DrawerDefaults.windowInsets.only(WindowInsetsSides.Start)
                 else -> WindowInsets(0, 0, 0, 0)
             }
-            Box(Modifier.consumeWindowInsets(covered)) { content() }
+            CompositionLocalProvider(LocalNavigationRail provides (layoutType != NavigationSuiteType.NavigationBar)) {
+                Box(Modifier.consumeWindowInsets(covered)) { content() }
+            }
         }
     }
 }

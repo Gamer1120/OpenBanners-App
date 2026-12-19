@@ -1,6 +1,23 @@
 package org.openbanners.app.ui.search
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.traversalIndex
+import org.openbanners.app.ui.LocalNavigationRail
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -39,7 +56,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -75,6 +94,8 @@ class SearchViewModel(private val c: AppContainer) : ViewModel() {
     val places = MutableStateFlow<List<Place>>(emptyList())
     val recent = MutableStateFlow(c.settings.recentSearches)
     private var placesJob: Job? = null
+    /** The Search tab tap (AppNav.searchFocusRequest) that already opened the keyboard. */
+    var handledFocusRequest = 0
 
     /** Search for [q]; [remember] adds it to Recent searches (on Search, or after a pause in typing like the website). */
     fun submit(q: String, remember: Boolean = true) {
@@ -115,7 +136,10 @@ fun SearchScreen(nav: AppNav, initialQuery: String? = null) {
     val recent by vm.recent.collectAsStateWithLifecycle()
     val filters by c.settings.filters.collectAsStateWithLifecycle()
     val auth by c.auth.state.collectAsStateWithLifecycle()
-    var text by rememberSaveable { mutableStateOf(initialQuery ?: submitted) }
+    var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(initialQuery ?: submitted)) }
+    val text = field.text
+    /** Replaces the text, cursor at the end. */
+    fun setText(value: String) { field = TextFieldValue(value, TextRange(value.length)) }
     val focus = LocalFocusManager.current
     LaunchedEffect(initialQuery) { initialQuery?.takeIf { it.isNotBlank() }?.let { vm.submit(it) } }
     // Search as you type (website SearchForm): from 2 characters, 300 ms after the last key; it joins
@@ -130,15 +154,40 @@ fun SearchScreen(nav: AppNav, initialQuery: String? = null) {
         vm.addRecent(q)
     }
 
-    BannerListDetail(nav) { open, selected ->
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    // Tapping Search in the bar or rail focuses the field and opens the keyboard, once per tap: coming back to
+    // Search (back from a place, or from another tab's back stack) keeps the results and the keyboard closed.
+    val focusRequest by nav.searchFocusRequest.collectAsStateWithLifecycle()
+    val fieldFocus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(focusRequest) {
+        if (focusRequest == 0 || focusRequest == vm.handledFocusRequest) return@LaunchedEffect
+        vm.handledFocusRequest = focusRequest
+        // Cursor after the text that's already there, so typing goes on from it.
+        field = field.copy(selection = TextRange(field.text.length))
+        // The field is laid out a frame or two after the screen (list pane, navigation transition).
+        repeat(10) {
+            withFrameNanos { }
+            if (runCatching { fieldFocus.requestFocus() }.isSuccess) { keyboard?.show(); return@LaunchedEffect }
+        }
+    }
+    // Unfolded foldables and tablets (rail shown): the field sits at the bottom, in reach of the thumb, and rises
+    // with the keyboard. Phones keep it at the top, under the status bar, as in most Android apps.
+    val bottomField = LocalNavigationRail.current
+
+    BannerListDetail(nav) { openBanner, selected ->
+        // Opening a result closes the keyboard; going back doesn't reopen it.
+        val open: (String) -> Unit = { id -> focus.clearFocus(); openBanner(id) }
+        val searchField = @Composable {
             TextField(
-                value = text,
-                onValueChange = { text = it },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                value = field,
+                onValueChange = { field = it },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                    .focusRequester(fieldFocus)
+                    // TalkBack: the search field first, also when it sits at the bottom.
+                    .semantics { traversalIndex = -1f },
                 placeholder = { Text(t("Search banners and places")) },
                 leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                trailingIcon = { if (text.isNotEmpty()) IconButton(onClick = { text = "" }) { Icon(Icons.Outlined.Close, t("Clear")) } },
+                trailingIcon = { if (text.isNotEmpty()) IconButton(onClick = { setText("") }) { Icon(Icons.Outlined.Close, t("Clear")) } },
                 singleLine = true,
                 shape = RoundedCornerShape(28.dp),
                 colors = TextFieldDefaults.colors(
@@ -150,45 +199,55 @@ fun SearchScreen(nav: AppNav, initialQuery: String? = null) {
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { vm.submit(text); focus.clearFocus() }),
             )
-            if (submitted.isEmpty()) {
-                Column(Modifier.padding(horizontal = 16.dp)) {
-                    // Website SearchPage: a hint while the query is still under MIN_QUERY_LENGTH.
-                    if (text.isNotBlank()) Text(t("Keep typing…"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
-                    if (recent.isNotEmpty()) {
-                        Row { Box(Modifier.weight(1f)) { SectionTitle(t("Recent searches")) }; TextButton(onClick = { vm.clearRecent() }) { Text(t("Clear")) } }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            recent.forEach { r -> SuggestionChip(onClick = { text = r; vm.submit(r) }, label = { Text(r) }, icon = { Icon(Icons.Outlined.History, null) }) }
+        }
+        Column(Modifier.fillMaxSize().statusBarsPadding().semantics { isTraversalGroup = true }) {
+            if (!bottomField) searchField()
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = if (bottomField) Alignment.BottomStart else Alignment.TopStart) {
+                if (submitted.isEmpty()) {
+                    // Website SearchPage: a hint while the query is still under MIN_QUERY_LENGTH, next to the field.
+                    val hint = @Composable { if (text.isNotBlank()) Text(t("Keep typing…"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp)) }
+                    Column(Modifier.padding(horizontal = 16.dp)) {
+                        if (!bottomField) hint()
+                        if (recent.isNotEmpty()) {
+                            Row { Box(Modifier.weight(1f)) { SectionTitle(t("Recent searches")) }; TextButton(onClick = { vm.clearRecent() }) { Text(t("Clear")) } }
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                recent.forEach { r -> SuggestionChip(onClick = { setText(r); vm.submit(r) }, label = { Text(r) }, icon = { Icon(Icons.Outlined.History, null) }) }
+                            }
+                        } else {
+                            EmptyState(t("Find a banner"), t("Banners, cities or regions"), Icons.Outlined.Search)
                         }
-                    } else {
-                        EmptyState(t("Find a banner"), t("Banners, cities or regions"), Icons.Outlined.Search)
+                        if (bottomField) hint()
                     }
-                }
-            } else {
-                FeedList(
-                    state = feed,
-                    onRefresh = { vm.browse.reload(refresh = true) },
-                    onLoadMore = { vm.browse.feed.loadMore() },
-                    onOpen = open,
-                    selectedId = selected,
-                    emptyTitle = t("No matching banners found."),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-                    header = {
-                        if (places.isNotEmpty()) fullItem("places") {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(places, key = { it.id }) { p ->
-                                    AssistChip(onClick = { nav.openPlace(p.id) }, label = { Text(p.formattedAddress ?: p.name) }, leadingIcon = { Icon(Icons.Outlined.Place, null) })
+                } else {
+                    FeedList(
+                        state = feed,
+                        onRefresh = { vm.browse.reload(refresh = true) },
+                        onLoadMore = { vm.browse.feed.loadMore() },
+                        onOpen = open,
+                        selectedId = selected,
+                        emptyTitle = t("No matching banners found."),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = if (bottomField) 8.dp else 24.dp),
+                        header = {
+                            if (places.isNotEmpty()) fullItem("places") {
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(places, key = { it.id }) { p ->
+                                        AssistChip(onClick = { focus.clearFocus(); nav.openPlace(p.id) }, label = { Text(p.formattedAddress ?: p.name) }, leadingIcon = { Icon(Icons.Outlined.Place, null) })
+                                    }
                                 }
                             }
-                        }
-                        fullItem("controls") {
-                            ListControls(
-                                sort = sort, sorts = browseSorts(search = true), onSort = vm.browse::setSort,
-                                filters = filters, onFilters = vm.browse::setFilters, signedIn = auth.signedIn,
-                               
-                            )
-                        }
-                    },
-                )
+                            fullItem("controls") {
+                                ListControls(
+                                    sort = sort, sorts = browseSorts(search = true), onSort = vm.browse::setSort,
+                                    filters = filters, onFilters = vm.browse::setFilters, signedIn = auth.signedIn,
+                                )
+                            }
+                        },
+                    )
+                }
+            }
+            if (bottomField) {
+                // Above the keyboard when it's open, above the gesture/navigation bar when it's closed.
+                Box(Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom))) { searchField() }
             }
         }
     }
