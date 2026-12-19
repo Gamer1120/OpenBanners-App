@@ -35,7 +35,7 @@ android {
         minSdk = 26
         targetSdk = 36
         // Release = tag vN with versionCode N (Overlay's scheme); the version shown is the same number.
-        versionCode = 18
+        versionCode = 19
         versionName = versionCode.toString()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -163,4 +163,8 @@ dependencies {
     // On-device check of real WebRTC (Banner Together): ./gradlew :app:connectedDebugAndroidTest
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    // Split layout checks (ListDetailSplitUiTest).
+    androidTestImplementation(composeBom)
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

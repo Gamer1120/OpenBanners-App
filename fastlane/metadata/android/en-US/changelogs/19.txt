@@ -1,0 +1,1 @@
+Fixed a crash on wide screens (a phone held sideways, an unfolded Fold, a tablet): opening the app from a banner link while the screen was turning could crash it. When there's too little room for the list and the banner side by side, the list now simply takes the whole width.
