@@ -46,6 +46,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
+import org.openbanners.app.ui.components.BannerListDetail
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -100,6 +101,8 @@ fun LiveRoomScreen(placeId: String, roomId: String?, hash: String?, nav: AppNav)
     val access = s.access
     val busy = s.operation != null
 
+    // Unfolded Fold / tablet: a matching banner opens beside the room (draggable divider); phones open its page.
+    BannerListDetail(nav, hideEmptyDetail = true, phoneOpensPage = true) { openBanner, openId ->
     Scaffold(topBar = { TogetherTopBar(nav, placeLabel, if (roomId != null) t("Live peer room") else t("Start a live peer room")) }) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -247,12 +250,13 @@ fun LiveRoomScreen(placeId: String, roomId: String?, hash: String?, nav: AppNav)
                             }
                         }
                         val banner = result.banner ?: CatalogBanner(result.id)
-                        BannerCard(banner.toSummary(result.participantStatuses[access.participantId]), onClick = { nav.openBanner(result.id) })
+                        BannerCard(banner.toSummary(result.participantStatuses[access.participantId]), onClick = { openBanner(result.id) }, selected = result.id == openId)
                     }
                 }
                 if (s.visibleCount < comparison.filtered.size) item { OutlinedButton(onClick = { vm.showMore() }) { Text(t("Show more")) } }
             }
         }
+    }
     }
 }
 

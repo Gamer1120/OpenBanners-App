@@ -29,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import org.openbanners.app.ui.components.BannerListDetail
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -167,6 +168,8 @@ fun SnapshotInviteScreen(placeId: String, hash: String, nav: AppNav) {
     val shared = vm.shared(s)
     val placeLabel = s.place?.let { it.formattedAddress ?: it.longName ?: it.shortName } ?: placeId
 
+    // Unfolded Fold / tablet: a banner opens beside the list (draggable divider); phones open its page.
+    BannerListDetail(nav, hideEmptyDetail = true, phoneOpensPage = true) { openBanner, openId ->
     Scaffold(topBar = { TogetherTopBar(nav, placeLabel, t("Shared to-do banners")) }) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -220,9 +223,10 @@ fun SnapshotInviteScreen(placeId: String, hash: String, nav: AppNav) {
             if (s.loadStatus == "ready" && s.inviteStatus != "invalid") {
                 item { Text(t("Shared to-do banners"), style = MaterialTheme.typography.titleMedium) }
                 if (shared.isEmpty()) item { Notice("info", t("You do not share any to-do banners in this place.")) }
-                items(shared.take(s.visibleCount), key = { it.id }) { banner -> BannerCard(banner, onClick = { nav.openBanner(banner.id) }) }
+                items(shared.take(s.visibleCount), key = { it.id }) { banner -> BannerCard(banner, onClick = { openBanner(banner.id) }, selected = banner.id == openId) }
                 if (s.visibleCount < shared.size) item { OutlinedButton(onClick = { vm.showMore() }) { Text(t("Show more")) } }
             }
         }
+    }
     }
 }

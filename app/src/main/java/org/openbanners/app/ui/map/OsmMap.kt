@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
@@ -28,7 +29,10 @@ import org.osmdroid.util.MapTileIndex
 import org.openbanners.app.data.MapLayer
 import org.openbanners.app.container
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.osmdroid.tileprovider.MapTileProviderBase
+import org.osmdroid.tileprovider.MapTileProviderBasic
 import org.osmdroid.views.CustomZoomButtonsController
+import org.osmdroid.views.Projection
 import org.osmdroid.views.MapView
 
 /** Darkens OSM tiles for dark mode (like the website's dark tile filter). */
@@ -83,7 +87,8 @@ fun OsmMap(
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val mapView = remember {
-        MapView(context).apply {
+        MapPerf.refresh()
+        SmoothMapView(context, NoRescaleTileProvider(context)).apply {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
@@ -137,6 +142,41 @@ fun OsmMap(
 }
 
 private val DARK_TILES by lazy { darkTilesFilter() }
+
+/**
+ * osmdroid's tile provider without its synchronous cache rescaling. Each time a pinch crossed a whole zoom level,
+ * osmdroid redrew every visible tile from the level before into new bitmaps, on the main thread with a software
+ * canvas, mid-gesture (up to 16 bitmap draws per tile when zooming out), and requested tiles of a level
+ * [SharpTilesOverlay] mostly doesn't draw. The overlay already fills gaps with cached tiles of the levels around
+ * (scaled on the GPU while drawing), so this extra work only cost frames and pushed real tiles out of the cache.
+ */
+class NoRescaleTileProvider(context: Context) : MapTileProviderBasic(context.applicationContext) {
+    override fun rescaleCache(pProjection: Projection, pNewZoomLevel: Double, pOldZoomLevel: Double, pViewPort: Rect) = Unit
+}
+
+/** The map view: knows when a finger is on it, and skips the layout pass osmdroid asks for on every move. */
+class SmoothMapView(context: Context, provider: MapTileProviderBase) : TimedMapView(context, provider) {
+    /** A finger is on the map: a gesture is going on, so heavy work (regrouping markers, new banners) waits. */
+    var touching = false
+        private set
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        touching = event.actionMasked != MotionEvent.ACTION_UP && event.actionMasked != MotionEvent.ACTION_CANCEL
+        return super.dispatchTouchEvent(event)
+    }
+
+    /** The camera is still: no finger down and no zoom animation running. */
+    val idle: Boolean get() = !touching && !isAnimating
+
+    // osmdroid requests a layout on every scroll and zoom step (setMapScroll, setZoomLevel) so views pinned to map
+    // positions follow. This map has none (no child views: no info windows), and in Compose each request
+    // re-measured and re-laid out the map's node, every frame of a pinch or pan. Its size only changes when Compose
+    // measures it with new constraints, which doesn't need this request.
+    override fun requestLayout() {
+        if (childCount == 0 && isLaidOut) return
+        super.requestLayout()
+    }
+}
 
 /**
  * Marker bitmaps by look, made once and shared by every marker that looks the same. Drawing a fresh bitmap for each
