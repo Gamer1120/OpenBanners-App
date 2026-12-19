@@ -83,7 +83,8 @@ fun OsmMap(
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val mapView = remember {
-        MapView(context).apply {
+        MapPerf.refresh()
+        TimedMapView(context, null).apply {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)

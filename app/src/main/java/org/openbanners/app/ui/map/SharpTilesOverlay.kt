@@ -78,6 +78,7 @@ class SharpTilesOverlay(
         val area = Rect()
         tileRange(protectViewPort, tileSize(zoom, z), area)
         mTileProvider.tileCache.mapTileArea.set(z, area)
+        MapPerf.maintenance++
         mTileProvider.tileCache.maintenance()
     }
 

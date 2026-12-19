@@ -245,7 +245,7 @@ fun MapScreen(nav: AppNav) {
                     mv.overlays.add(layers.value.second)
                     // Camera moves fire for every frame of a pinch, fling or animation. Do the work once the camera has
                     // been still for a moment, so the gesture itself only redraws the map.
-                    val settled = Runnable { zoomStep = kotlin.math.round(mv.zoomLevelDouble * 2) / 2; report(mv, vm) }
+                    val settled = Runnable { MapPerf.settles++; MapPerf.log("settle"); zoomStep = kotlin.math.round(mv.zoomLevelDouble * 2) / 2; report(mv, vm) }
                     mv.addMapListener(object : MapListener {
                         override fun onScroll(event: ScrollEvent?): Boolean { mv.removeCallbacks(settled); mv.postDelayed(settled, 150); return false }
                         override fun onZoom(event: ZoomEvent?): Boolean { mv.removeCallbacks(settled); mv.postDelayed(settled, 150); return false }
@@ -286,6 +286,8 @@ fun MapScreen(nav: AppNav) {
                             if (next != null && last != null) line(listOf(last, next), 0x99FFFFFF.toInt(), 2f, dashed = true)
                         }
                     }
+                    val rebuildStart = android.os.SystemClock.elapsedRealtimeNanos()
+                    MapPerf.rebuilds++
                     markers.items.clear()
                     // Website DiscoveryMap: status dots, nearby dots merged into a count bubble
                     // (34 px, greedy in list order); the selected banner is drawn on top separately.
@@ -366,6 +368,7 @@ fun MapScreen(nav: AppNav) {
                             setOnMarkerClickListener { _, _ -> false }
                         })
                     }
+                    MapPerf.rebuildNs += android.os.SystemClock.elapsedRealtimeNanos() - rebuildStart
                 },
             )
             // The "Zoom in" note stays on top; Filters lives with the other map buttons at the bottom.
