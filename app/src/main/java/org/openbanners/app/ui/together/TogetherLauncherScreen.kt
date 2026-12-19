@@ -96,7 +96,8 @@ fun TogetherLauncherScreen(nav: AppNav) {
         delay(300)
         status = "loading"
         try {
-            places = c.places.search(trimmed)
+            // Website searchPlaces(): ranked, the best 12.
+            places = c.places.search(trimmed, org.openbanners.app.data.PlaceRanking.country(c.settings.city.value)).take(12)
             status = "done"
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e

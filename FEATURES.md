@@ -34,8 +34,8 @@ and for pages of other sites (Bannergress, Google Maps, GitHub).
 ## Search
 | Website | App | Status |
 |---|---|---|
-| `/search/:query` banners + places, search as you type | Search tab: banners (paged, sort, filters) + place chips; searches from 2 characters, 300 ms after the last key (website timings) | ✅ |
-| Recent searches | Kept on device, clearable | ✅ |
+| `/search/:query` banners + places, search as you type | Search tab like the website's search page: Places on top (same `/places` query, `limit=100`, same ranking: name starts with the query, then a word, then inside a name; your last city's country, cities, banner count), all of them as chips with flag/city icon, short name and count, then Banners (paged, sort, filters); searches from 2 characters, 300 ms after the last key; Keep typing… / Searching… / Loading places... / No matching places found. / retry, old results stay while the next query loads | ✅ (app: no Wall/List switch; recent searches also drop a shorter prefix of the newer one) |
+| Recent searches | Kept on device, clearable; added on Search, after 1.5 s without typing and when a result is opened, like the website | ✅ |
 
 ## Map (`/map`)
 | Website | App | Status |
