@@ -54,7 +54,7 @@ object LiveCrypto {
     const val INVITE_VERSION = 1
     const val HASH_PREFIX = "#banner-together-live="
     const val MAX_AGE_MS = 7L * 24 * 60 * 60 * 1000
-    const val MAX_BANNER_IDS = 10000
+    const val MAX_BANNER_IDS = 100000
     const val MAX_JSON_BYTES = 512 * 1024
     const val MAX_CIPHERTEXT_BYTES = MAX_JSON_BYTES + 16
 
@@ -132,7 +132,7 @@ object LiveCrypto {
         return LiveSecrets(roomSecret, roomVerifier, identity.participantId, identity.participantVerifier)
     }
 
-    /** normalizeLists: exact keys, arrays of valid IDs, each ID in one list only, at most 10000; returns sorted lists. */
+    /** normalizeLists: exact keys, arrays of valid IDs, each ID in one list only, at most 100000; returns sorted lists. */
     fun normalizeLists(todo: List<String?>, done: List<String?>, blacklist: List<String?>, requireSorted: Boolean = false): LiveLists {
         val all = HashSet<String>()
         var total = 0

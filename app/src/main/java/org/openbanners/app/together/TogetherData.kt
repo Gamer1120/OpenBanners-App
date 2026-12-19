@@ -86,9 +86,11 @@ class TogetherData(
         }) { page, offset ->
             if (offset >= MAX_BANNERS && page.isNotEmpty()) throw TogetherException(t("The place banner catalog exceeded the safe page limit."))
             page.forEach { element -> catalogBanner(element as? JsonObject)?.let { byId[it.id] = it } }
-            onPage(sortCatalog(byId.values))
+            // Progress only (the room compares once the catalog is ready): sorting ~14,000 titles after each of
+            // ~140 pages of a big country kept the main thread busy, so the list is sorted once at the end.
+            onPage(byId.values.toList())
         }
-        return sortCatalog(byId.values)
+        return withContext(Dispatchers.Default) { sortCatalog(byId.values) }
     }
 
     suspend fun fetchMembership(placeId: String, onProgress: (Int) -> Unit = {}): Membership = coroutineScope {
@@ -128,7 +130,8 @@ class TogetherData(
     companion object {
         const val PAGE_SIZE = 100
         const val PAGE_CONCURRENCY = 4
-        const val MAX_BANNERS = 10000
+        /** Same as the website: big countries (United States ~14,000) load in ~150 pages; only a runaway guard. */
+        const val MAX_BANNERS = 100000
         const val CACHE_TTL_MS = 4L * 60 * 60 * 1000
         val PRIVATE_LIST_TYPES = listOf("todo", "done", "blacklist")
         val CATALOG_ATTRIBUTES = listOf("id", "title", "picture", "numberOfMissions", "lengthMeters", "numberOfDisabledMissions", "formattedAddress")
@@ -149,8 +152,11 @@ class TogetherData(
 
         /** Title, then ID (localeCompare). */
         fun sortCatalog(banners: Collection<CatalogBanner>): List<CatalogBanner> {
+            // Collation keys: one key per banner instead of a full collation per comparison (big catalogs).
             val collator = java.text.Collator.getInstance()
-            return banners.sortedWith { a, b -> collator.compare(a.title ?: "", b.title ?: "").takeIf { it != 0 } ?: collator.compare(a.id, b.id) }
+            return banners.map { Triple(collator.getCollationKey(it.title ?: ""), collator.getCollationKey(it.id), it) }
+                .sortedWith { a, b -> a.first.compareTo(b.first).takeIf { it != 0 } ?: a.second.compareTo(b.second) }
+                .map { it.third }
         }
 
         fun catalogToJson(banners: List<CatalogBanner>): List<Map<String, Any?>> = banners.map { b ->

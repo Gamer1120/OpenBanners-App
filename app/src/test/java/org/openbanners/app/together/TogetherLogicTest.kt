@@ -155,4 +155,35 @@ class TogetherLogicTest {
         try { data.fetchMembership("place-1"); fail() } catch (e: AuthRequiredException) { assertEquals("AUTH_REQUIRED", e.code) }
         server.shutdown()
     }
+
+    /** 2026-12-19: Banner Together takes places up to 100,000 banners; a United States sized catalog (14,181) loads and compares. */
+    @Test fun loadsAndComparesAUnitedStatesSizedCatalog() = runBlocking {
+        val total = 14181
+        var progressCalls = 0
+        var lastProgress = 0
+        val get: suspend (HttpUrl, Boolean) -> String = { url, _ ->
+            val offset = url.queryParameter("offset")!!.toInt()
+            val count = maxOf(0, minOf(100, total - offset))
+            (0 until count).joinToString(",", "[", "]") { i ->
+                val n = (total - 1 - (offset + i)).toString().padStart(5, '0')
+                "{\"id\":\"us-$n\",\"title\":\"Banner $n\",\"numberOfMissions\":6}"
+            }
+        }
+        val catalog = TogetherData(get, "https://example.invalid").fetchCatalog("united-states-3d4e") { progressCalls++; lastProgress = it.size }
+        assertEquals(total, catalog.size)
+        assertEquals(total, lastProgress)
+        assertTrue(progressCalls > 100)
+        assertEquals("us-00000", catalog.first().id)
+        assertEquals("us-14180", catalog.last().id)
+        assertTrue(TogetherData.MAX_BANNERS >= 100000 && LiveCrypto.MAX_BANNER_IDS >= 100000)
+
+        val mine = catalog.take(12000).map { it.id }.sorted()
+        val people = listOf(p("me", todo = mine), p("p2", todo = catalog.drop(2000).map { it.id }.sorted()))
+        val started = System.nanoTime()
+        val result = GroupComparison.evaluate(catalog, people, "me", GroupComparison.presetClauses(GroupComparison.EVERYONE_TODO, people, "me"))
+        val ms = (System.nanoTime() - started) / 1_000_000
+        assertEquals(10000, result.results.size)
+        assertEquals("us-02000", result.results.first().id)
+        assertTrue("comparison took $ms ms", ms < 3000)
+    }
 }

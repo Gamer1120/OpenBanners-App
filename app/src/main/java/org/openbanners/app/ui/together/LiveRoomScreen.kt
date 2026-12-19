@@ -52,6 +52,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -88,7 +91,11 @@ fun LiveRoomScreen(placeId: String, roomId: String?, hash: String?, nav: AppNav)
     val context = LocalContext.current
     val vm: LiveRoomViewModel = viewModel(key = "together-live:$placeId:$roomId:$hash") { LiveRoomViewModel(context, placeId, roomId, hash) }
     val s by vm.state.collectAsStateWithLifecycle()
-    val comparison = remember(s.access, s.membership, s.catalog, s.catalogStatus, s.clauses, s.peerStates, s.remoteSnapshots, s.sortOption, s.ascending, s.showOffline) { vm.comparison(s) }
+    // Off the main thread: a big country's catalog (~14,000 banners) takes a moment to compare and sort.
+    val comparison by produceState(
+        initialValue = LiveComparison(emptyList(), null, null, emptyList()),
+        s.access, s.membership, s.catalog, s.catalogStatus, s.clauses, s.peerStates, s.remoteSnapshots, s.sortOption, s.ascending, s.showOffline,
+    ) { value = withContext(Dispatchers.Default) { vm.comparison(s) } }
     val placeLabel = s.place?.let { it.formattedAddress ?: it.longName ?: it.shortName } ?: placeId
     val access = s.access
     val busy = s.operation != null
