@@ -17,6 +17,8 @@ import androidx.compose.material.icons.outlined.Place
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -51,6 +53,7 @@ import org.openbanners.app.data.BannerLinks
 import org.openbanners.app.data.Format
 import org.openbanners.app.ui.AppNav
 import org.openbanners.app.ui.theme.isDarkTheme
+import org.openbanners.app.ui.map.MapButtons
 import org.openbanners.app.ui.map.MapLayerFab
 import org.openbanners.app.ui.map.MyLocationFab
 import org.openbanners.app.ui.map.rememberMapLocation
@@ -107,11 +110,11 @@ fun RouteMapPanel(detail: org.openbanners.app.data.BannerDetail, dark: Boolean, 
         RouteMap(detail, dark, Modifier.fillMaxSize(), selectedMission = picked ?: -1,
             onMissionClick = { picked = it; portal = null }, onPortalClick = { portal = it }, onMapCreated = location::attach)
         // Location and layers like the Map tab: bottom right (website banner page .bp-mapctl).
-        Column(
-            Modifier.align(Alignment.BottomEnd)
-                .let { if (bottomInset && cardHeight == 0.dp) it.navigationBarsPadding() else it }
-                .padding(bottom = cardHeight).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        // Side by side when a short map (landscape) has no room to stack them above the card.
+        val navBars = WindowInsets.navigationBars
+        MapButtons(
+            coveredBottom = { if (cardHeight > 0.dp) with(density) { cardHeight.roundToPx() } else if (bottomInset) navBars.getBottom(density) else 0 },
+            modifier = Modifier.fillMaxSize(),
         ) {
             MyLocationFab(location)
             MapLayerFab()

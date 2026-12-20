@@ -52,7 +52,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -438,12 +437,15 @@ fun MapScreen(nav: AppNav) {
                 }
             }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().statusBarsPadding().align(Alignment.TopCenter))
-            // Location and layers at the bottom, within thumb reach, just above the banner sheet's peek.
-            Column(
-                Modifier.align(Alignment.BottomEnd).padding(12.dp)
-                    .padding(bottom = if (wide) 0.dp else peek)
-                    .let { if (wide) it.navigationBarsPadding() else it },
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            // Location and layers at the bottom, within thumb reach, just above the banner sheet wherever its top edge is
+            // (peek, a listed group, dragged or opened); side by side when the map pane is too short to stack them.
+            val navBars = WindowInsets.navigationBars
+            MapButtons(
+                coveredBottom = { h ->
+                    if (wide) navBars.getBottom(density)
+                    else runCatching { h - sheet.bottomSheetState.requireOffset().toInt() }.getOrElse { with(density) { peekNow.value.roundToPx() } }
+                },
+                modifier = Modifier.fillMaxSize(),
             ) {
                 val active = effectiveFilters.activeCount() + (if (online) 0 else 1)
                 BadgedBox(badge = { if (active > 0) Badge { Text(active.toString()) } }) {

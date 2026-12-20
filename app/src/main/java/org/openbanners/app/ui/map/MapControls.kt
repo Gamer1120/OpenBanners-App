@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Layers
@@ -22,6 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
@@ -103,6 +107,41 @@ fun MapLayerFab(modifier: Modifier = Modifier) {
             MapLayer.entries.forEach { l ->
                 DropdownMenuItem(text = { Text(t(l.label)) }, onClick = { open = false; settings.setMapLayer(l) },
                     trailingIcon = { if (l == layer) Icon(Icons.Outlined.Check, null, tint = MaterialTheme.colorScheme.primary) })
+            }
+        }
+    }
+}
+
+/**
+ * The map buttons (filters, location, layers) in the map's bottom-right corner, always fully visible above whatever
+ * covers the bottom of the map: the banner sheet at its current height, a route card, the gesture bar.
+ * [coveredBottom] gets the map's height in px and returns how many px at the bottom are covered; it is read while
+ * laying out, so the buttons follow a dragged sheet without recomposing the map. They stack (12 dp from the edges,
+ * 8 dp apart) while they fit between the status bar and the cover, else they go side by side (a phone in landscape:
+ * the map pane beside a banner has room for one row only), never above the status bar.
+ */
+@Composable
+fun MapButtons(coveredBottom: (Int) -> Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val statusBars = WindowInsets.statusBars
+    Layout(content, modifier) { measurables, constraints ->
+        val buttons = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val w = constraints.maxWidth
+        val h = constraints.maxHeight
+        val margin = 12.dp.roundToPx()
+        val gap = 8.dp.roundToPx()
+        val top = statusBars.getTop(this) + margin
+        val bottom = h - coveredBottom(h).coerceAtLeast(0) - margin
+        val stacked = buttons.sumOf { it.height } + gap * (buttons.size - 1)
+        layout(w, h) {
+            if (bottom - top >= stacked) {
+                var y = bottom - stacked
+                buttons.forEach { it.place(w - margin - it.width, y); y += it.height + gap }
+            } else {
+                val rowHeight = buttons.maxOf { it.height }
+                // When even one row doesn't fit (the sheet pulled up over the whole map), it stays under the sheet.
+                val y = maxOf(top, bottom - rowHeight)
+                var x = w - margin - buttons.sumOf { it.width } - gap * (buttons.size - 1)
+                buttons.forEach { it.place(x, y + (rowHeight - it.height) / 2); x += it.width + gap }
             }
         }
     }
