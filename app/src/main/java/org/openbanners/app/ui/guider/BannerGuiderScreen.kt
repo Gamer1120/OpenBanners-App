@@ -231,7 +231,7 @@ private fun GuiderMap(
                         if (starts.size == 1) {
                             mv.controller.setZoom(17.0); mv.controller.setCenter(starts[0])
                         } else {
-                            mv.zoomToBoundingBox(BoundingBox.fromGeoPointsSafe(starts), false, (50 * density).toInt())
+                            mv.zoomToBoundingBox(org.openbanners.app.ui.map.ClusterZoom.safeBox(starts), false, (50 * density).toInt())
                         }
                         follow.last?.let { if (!follow.suspended) recenter(it) }
                     }

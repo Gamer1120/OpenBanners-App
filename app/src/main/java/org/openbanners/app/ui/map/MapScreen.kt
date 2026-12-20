@@ -93,6 +93,8 @@ class MapViewModel(private val c: AppContainer) : ViewModel() {
     val error = MutableStateFlow<String?>(null)
     val tooFar = MutableStateFlow(false)
     val selected = MutableStateFlow<String?>(null)
+    /** A tapped count bubble that zooming can't split (website DiscoveryMap pinned): its banners are the list. */
+    val group = MutableStateFlow<List<String>?>(null)
     val onlineOnly = MutableStateFlow(c.settings.onlineOnly.value)
     val center = MutableStateFlow<Pair<Double, Double>?>(null)
     private var area: BannerQuery.Bounds? = null
@@ -167,6 +169,10 @@ fun MapScreen(nav: AppNav) {
     val loading by vm.loading.collectAsStateWithLifecycle()
     val tooFar by vm.tooFar.collectAsStateWithLifecycle()
     val selectedId by vm.selected.collectAsStateWithLifecycle()
+    val groupIds by vm.group.collectAsStateWithLifecycle()
+    // The group's banners still on the map (it ends once none are left, like the website's).
+    val groupList = remember(groupIds, banners) { groupIds?.let { ids -> banners.filter { it.id in ids } }?.takeIf { it.isNotEmpty() } }
+    val shown = groupList ?: banners
     val online by vm.onlineOnly.collectAsStateWithLifecycle()
     val error by vm.error.collectAsStateWithLifecycle()
     val theme by context.container.settings.theme.collectAsStateWithLifecycle()
@@ -204,6 +210,16 @@ fun MapScreen(nav: AppNav) {
         val lat = b.startLatitude ?: return
         val lng = b.startLongitude ?: return
         mapRef.value?.controller?.animateTo(GeoPoint(lat, lng))
+    }
+
+    // A bubble that zooming can't split: list its banners (website showGroup), open on phones.
+    fun showGroup(ids: List<String>, wide: Boolean) {
+        vm.group.value = ids
+        if (vm.selected.value !in ids) vm.selected.value = null
+        scope.launch {
+            listState.scrollToItem(0)
+            if (!wide) sheet.bottomSheetState.expand()
+        }
     }
 
     DisposableEffect(Unit) {
@@ -320,9 +336,12 @@ fun MapScreen(nav: AppNav) {
                                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                                 setOnMarkerClickListener { _, _ ->
                                     vm.selected.value = if (vm.selected.value == b.id) null else b.id
+                                    // A banner outside the listed group ends the group (website selectBanner).
+                                    if (vm.group.value?.contains(b.id) == false) vm.group.value = null
                                     scope.launch {
                                         if (!wide) sheet.bottomSheetState.partialExpand()
-                                        val idx = banners.indexOfFirst { it.id == b.id }
+                                        val ids = vm.group.value
+                                        val idx = (if (ids != null) banners.filter { it.id in ids } else banners).indexOfFirst { it.id == b.id }
                                         if (idx >= 0) listState.animateScrollToItem(idx)
                                     }
                                     true
@@ -336,10 +355,20 @@ fun MapScreen(nav: AppNav) {
                                 icon = icons.cluster(todo, done, members.size - todo - done)
                                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                                 setOnMarkerClickListener { _, _ ->
-                                    // Zoom in on the group so it splits (website openCluster).
-                                    val box = org.osmdroid.util.BoundingBox.fromGeoPointsSafe(members.map { it.second })
-                                    if (box.latitudeSpan > 1e-5 || box.longitudeSpanWithDateLine > 1e-5) mv.zoomToBoundingBox(box.increaseByScale(1.6f), true, (48 * context.resources.displayMetrics.density).toInt())
-                                    else mv.controller.animateTo(position, mv.zoomLevelDouble + 2, 500L)
+                                    // Zoom in until the group splits; if no zoom can split it (same start portal), list
+                                    // its banners (website openCluster). Never zooms out: osmdroid's own box fit took
+                                    // banners on one longitude for a box round the whole world.
+                                    val dp = context.resources.displayMetrics.density.toDouble()
+                                    val sheetDp = if (wide) 0.0 else if (vm.selected.value != null) 210.0 else 96.0
+                                    val action = ClusterZoom.onTap(
+                                        members.map { it.second.latitude to it.second.longitude },
+                                        zoom = mv.zoomLevelDouble, maxZoom = mv.maxZoomLevel,
+                                        widthDp = mv.width / dp - 2 * 48, heightDp = mv.height / dp - 2 * 48 - sheetDp, offsetYDp = sheetDp / 2,
+                                    )
+                                    when (action) {
+                                        is ClusterZoom.ZoomTo -> mv.controller.animateTo(GeoPoint(action.latitude, action.longitude), action.zoom, 500L)
+                                        ClusterZoom.ShowGroup -> showGroup(members.map { it.first.id }, wide)
+                                    }
                                     true
                                 }
                             })
@@ -421,6 +450,16 @@ fun MapScreen(nav: AppNav) {
                             }
                         }
                     }
+                } else if (groupList != null) {
+                    // A listed group (website RowHead): its count and the way back to everything in view.
+                    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            tn("{count} banner here", "{count} banners here", groupList.size),
+                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+                        )
+                        androidx.compose.material3.TextButton(onClick = { vm.group.value = null }) { Text(t("Show all in view")) }
+                    }
                 } else {
                     Text(
                         when {
@@ -439,7 +478,7 @@ fun MapScreen(nav: AppNav) {
             }
             LazyColumn(state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth().let { if (wide) it.fillMaxHeight() else it.height(520.dp) }) {
-                items(banners, key = { it.id }) { b ->
+                items(shown, key = { it.id }) { b ->
                     // With a banner open beside the map, the next one tapped opens there too.
                     BannerRow(b, onClick = { focus(b); if (detailId != null) open(b.id) }, selected = b.id == selectedId,
                         walkTime = true,
@@ -451,6 +490,8 @@ fun MapScreen(nav: AppNav) {
 
     // Back first deselects the banner, then leaves the Map. Composed before the list/banner split, so a banner open
     // beside the map closes first (later Back handlers go first).
+    // Back: the selected banner first, then a listed group, then leave the Map.
+    BackHandler(enabled = groupList != null) { vm.group.value = null }
     BackHandler(enabled = selectedId != null) { vm.selected.value = null }
 
     // Unfolded Fold / tablet: "Banner page" opens the banner beside the map, with the draggable divider of the
@@ -475,6 +516,7 @@ fun MapScreen(nav: AppNav) {
         }
     }
     LaunchedEffect(selectedId, banners) { if (selectedId != null && banners.none { it.id == selectedId }) vm.selected.value = null }
+    LaunchedEffect(groupIds, groupList) { if (groupIds != null && groupList == null) vm.group.value = null }
     if (filterSheet) MapFilterSheet(mapFilters, auth.signedIn, showOffline = !online, onShowOffline = { vm.setOnline(!it) }, onDismiss = { filterSheet = false }) { context.container.settings.setMapFilters(it) }
 }
 

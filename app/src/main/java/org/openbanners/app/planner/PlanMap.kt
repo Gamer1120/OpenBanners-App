@@ -79,7 +79,7 @@ private fun fit(mv: MapView, points: List<GeoPoint>, density: Float) {
             mv.controller.setZoom(16.0)
             mv.controller.setCenter(points[0])
         } else {
-            mv.zoomToBoundingBox(BoundingBox.fromGeoPointsSafe(points), false, (24 * density).toInt(), 16.0, null)
+            mv.zoomToBoundingBox(org.openbanners.app.ui.map.ClusterZoom.safeBox(points), false, (24 * density).toInt(), 16.0, null)
         }
     }
     if (mv.width > 0 && mv.height > 0) go() else mv.addOnFirstLayoutListener { _, _, _, _, _ -> go() }

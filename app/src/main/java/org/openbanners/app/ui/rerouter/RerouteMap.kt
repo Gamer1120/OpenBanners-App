@@ -77,7 +77,7 @@ fun RerouteMap(route: GeneratedRoute?, dark: Boolean, modifier: Modifier = Modif
                 mv.controller.setZoom(16.0)
                 mv.controller.setCenter(all[0])
             } else {
-                mv.zoomToBoundingBox(BoundingBox.fromGeoPointsSafe(all).increaseByScale(1.15f), false, (32 * density).toInt())
+                mv.zoomToBoundingBox(org.openbanners.app.ui.map.ClusterZoom.safeBox(all).increaseByScale(1.15f), false, (32 * density).toInt())
             }
         }
         if (mv.width > 0 && mv.height > 0) zoom() else mv.addOnFirstLayoutListener { _, _, _, _, _ -> zoom() }

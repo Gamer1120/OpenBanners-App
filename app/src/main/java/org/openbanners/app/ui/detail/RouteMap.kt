@@ -87,7 +87,7 @@ fun RouteMap(
                     if (all.size == 1) {
                         mv.controller.setZoom(16.0); mv.controller.setCenter(all[0])
                     } else {
-                        mv.zoomToBoundingBox(BoundingBox.fromGeoPointsSafe(all).increaseByScale(1.25f), false, 48)
+                        mv.zoomToBoundingBox(org.openbanners.app.ui.map.ClusterZoom.safeBox(all).increaseByScale(1.25f), false, 48)
                     }
                     viewTick.intValue++
                     return true
@@ -110,7 +110,7 @@ fun RouteMap(
                 val pts = positions.getOrNull(selectedMission).orEmpty()
                 val box = mv.boundingBox
                 if (pts.size > 1 && mv.width > 0 && !pts.all { box.contains(it.first, it.second) }) {
-                    mv.zoomToBoundingBox(BoundingBox.fromGeoPointsSafe(pts.map { GeoPoint(it.first, it.second) }).increaseByScale(1.3f), true, 48)
+                    mv.zoomToBoundingBox(org.openbanners.app.ui.map.ClusterZoom.safeBox(pts.map { GeoPoint(it.first, it.second) }).increaseByScale(1.3f), true, 48)
                 }
             }
             drawRoute(mv, context, lines, marks, missions.map { it.type == "anyOrder" }, missions.map { it.title }, positions, colors, groups, selectedMission, onMissionClick,
@@ -221,7 +221,7 @@ private fun drawRoute(
                 setOnMarkerClickListener { _, map ->
                     // Zoom in until the starts separate (website fitBounds, padding 56, max zoom 18).
                     val starts = cluster.indexes.mapNotNull { positions[it].firstOrNull() }.map(::geo)
-                    if (starts.size > 1) map.zoomToBoundingBox(BoundingBox.fromGeoPointsSafe(starts).increaseByScale(1.4f), true, (56 * density).toInt(), 18.0, 500L)
+                    if (starts.size > 1) map.zoomToBoundingBox(org.openbanners.app.ui.map.ClusterZoom.safeBox(starts).increaseByScale(1.4f), true, (56 * density).toInt(), 18.0, 500L)
                     else map.controller.animateTo(starts.first(), minOf(18.0, map.zoomLevelDouble + 2), 500L)
                     true
                 }
