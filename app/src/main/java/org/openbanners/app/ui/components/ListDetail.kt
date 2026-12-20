@@ -21,11 +21,13 @@ import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
+import androidx.compose.material3.adaptive.layout.MutableThreePaneScaffoldState
 import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
 import androidx.compose.material3.adaptive.layout.PaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
 import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
+import androidx.compose.material3.adaptive.navigation.ThreePaneScaffoldNavigator
 import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.Composable
@@ -114,15 +116,17 @@ internal val PANE_GAP = 24.dp
 internal fun splitPartitions(windowAllowsSplit: Boolean, availableWidthPx: Int, minSplitWidthPx: Int): Int =
     if (windowAllowsSplit && availableWidthPx >= minSplitWidthPx) 2 else 1
 
-/** [windowDirective] with [partitions] panes side by side (and a gap between them when there are two). */
+/**
+ * [windowDirective] with [partitions] panes side by side, and always the gap between them, also with one pane (where
+ * it isn't used). Material 3 adaptive 1.1 measures the panes with the directive the scaffold was first composed with
+ * (its update assigns the old value to itself), so a screen first shown as one pane (a phone in portrait, gap 0) put
+ * list and banner without a gap at the wrong ratio after turning to landscape.
+ */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
-internal fun splitDirective(windowDirective: PaneScaffoldDirective, partitions: Int): PaneScaffoldDirective = when {
-    partitions == windowDirective.maxHorizontalPartitions -> windowDirective
-    partitions > 1 -> windowDirective.copy(
-        maxHorizontalPartitions = partitions,
-        horizontalPartitionSpacerSize = maxOf(windowDirective.horizontalPartitionSpacerSize, PANE_GAP),
-    )
-    else -> windowDirective.copy(maxHorizontalPartitions = partitions)
+internal fun splitDirective(windowDirective: PaneScaffoldDirective, partitions: Int): PaneScaffoldDirective {
+    val gap = maxOf(windowDirective.horizontalPartitionSpacerSize, PANE_GAP)
+    return if (partitions == windowDirective.maxHorizontalPartitions && gap == windowDirective.horizontalPartitionSpacerSize) windowDirective
+    else windowDirective.copy(maxHorizontalPartitions = partitions, horizontalPartitionSpacerSize = gap)
 }
 
 /**
@@ -205,6 +209,14 @@ internal fun ListDetailSplit(
     val navigator = rememberListDetailPaneScaffoldNavigator<String>(scaffoldDirective = directive)
     val scope = rememberCoroutineScope()
     val selected = navigator.currentDestination?.contentKey
+    // Opening or closing a banner on Map / Banner Together changes the directive on purpose and then navigates, which
+    // moves the panes with an animation; the layout sync below leaves those alone (see open and closeAll).
+    val ownMove = remember { booleanArrayOf(false) }
+    // Material 3 adaptive 1.1 moves the panes only when it navigates, not when the directive changes. Turning a phone
+    // with a banner open (one pane → side by side, or back) kept the old layout: in landscape the banner stayed full
+    // width without its back arrow, in portrait the list stayed squeezed beside it (v20, v21). Later versions of the
+    // library sync it the same way.
+    LaunchedEffect(navigator, directive) { if (!ownMove[0]) syncPaneLayout(navigator) }
     // The banner was closed (Back): Map and Banner Together give the list the whole width again.
     LaunchedEffect(selected) { if (selected == null) detailOpen = false }
     val value = navigator.scaffoldValue
@@ -235,14 +247,43 @@ internal fun ListDetailSplit(
     val open: (String) -> Unit = { id ->
         if (phoneOpensPage && !canSplit) openPage(id)
         else {
+            val widens = hideEmptyDetail && !detailOpen && canSplit
+            if (widens) ownMove[0] = true
             detailOpen = true
             // The list was given the whole width: make room for the banner again.
             if (listFull) restoreSplit()
             scope.launch {
-                // The scaffold lays out its panes when it navigates, not when the directive changes: wait until
-                // the two-pane directive is in place, or the banner would open over the whole width.
-                snapshotFlow { navigator.scaffoldDirective.maxHorizontalPartitions }.first { it == adaptive.maxHorizontalPartitions }
-                if (navigator.currentDestination?.contentKey != id) navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, id)
+                try {
+                    // The scaffold lays out its panes when it navigates, not when the directive changes: wait until
+                    // the two-pane directive is in place, or the banner would open over the whole width.
+                    snapshotFlow { navigator.scaffoldDirective.maxHorizontalPartitions }.first { it == adaptive.maxHorizontalPartitions }
+                    if (navigator.currentDestination?.contentKey != id) navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, id)
+                } finally {
+                    if (widens) {
+                        ownMove[0] = false
+                        syncPaneLayout(navigator)
+                    }
+                }
+            }
+        }
+    }
+    // Side by side: close the banner (all banners opened from this list, one after the other, at once).
+    val closeAll: () -> Unit = {
+        scope.launch {
+            val narrows = hideEmptyDetail
+            try {
+                if (narrows) {
+                    // Single pane first, then navigate, so the list slides back over the whole width (see open).
+                    ownMove[0] = true
+                    detailOpen = false
+                    snapshotFlow { navigator.scaffoldDirective.maxHorizontalPartitions }.first { it == 1 }
+                }
+                while (navigator.currentDestination?.contentKey != null && navigator.navigateBack(BackNavigationBehavior.PopLatest)) Unit
+            } finally {
+                if (narrows) {
+                    ownMove[0] = false
+                    syncPaneLayout(navigator)
+                }
             }
         }
     }
@@ -281,8 +322,14 @@ internal fun ListDetailSplit(
                 if (selected != null) {
                     detail(
                         selected,
-                        !listVisible || detailFull,
-                        { if (detailFull) restoreSplit() else scope.launch { navigator.navigateBack(BackNavigationBehavior.PopUntilContentChange) } },
+                        showBannerBack(listVisible, detailFull),
+                        {
+                            when {
+                                detailFull -> restoreSplit()
+                                twoPane -> closeAll()
+                                else -> scope.launch { navigator.navigateBack(BackNavigationBehavior.PopUntilContentChange) }
+                            }
+                        },
                     )
                 } else {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -296,16 +343,21 @@ internal fun ListDetailSplit(
     BackHandler(enabled = detailFull || listFull) { restoreSplit() }
     // Side by side, Back closes the banner (all banners opened from this list, one after the other, at once)
     // instead of leaving the screen.
-    BackHandler(enabled = twoPane && selected != null && !detailFull && !listFull) {
-        scope.launch {
-            if (hideEmptyDetail) {
-                // Single pane first, then navigate, so the list gets the whole width back (see open).
-                detailOpen = false
-                snapshotFlow { navigator.scaffoldDirective.maxHorizontalPartitions }.first { it == 1 }
-            }
-            while (navigator.currentDestination?.contentKey != null && navigator.navigateBack(BackNavigationBehavior.PopLatest)) Unit
-        }
-    }
+    BackHandler(enabled = twoPane && selected != null && !detailFull && !listFull) { closeAll() }
+}
+
+/**
+ * The banner gets a back arrow whenever it has the screen to itself: one pane (a phone in portrait, or a window too
+ * narrow to split), or the divider let go near the list's edge.
+ */
+internal fun showBannerBack(listVisible: Boolean, detailFull: Boolean): Boolean = !listVisible || detailFull
+
+/** Lays the panes out the way [navigator] says they should be now (after the directive changed, e.g. on rotation). */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+private suspend fun <T> syncPaneLayout(navigator: ThreePaneScaffoldNavigator<T>) {
+    val state = navigator.scaffoldState as? MutableThreePaneScaffoldState ?: return
+    val wanted = navigator.scaffoldValue
+    if (state.targetState != wanted) state.snapTo(wanted)
 }
 
 /**

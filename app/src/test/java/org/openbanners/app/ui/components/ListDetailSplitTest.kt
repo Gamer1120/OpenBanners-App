@@ -1,5 +1,8 @@
 package org.openbanners.app.ui.components
 
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.layout.PaneScaffoldDirective
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -33,6 +36,54 @@ class ListDetailSplitTest {
         assertEquals(1, splitPartitions(false, availableWidthPx = 0, minSplitWidthPx = minSplit))
         // Portrait phone: 412 dp.
         assertEquals(1, splitPartitions(true, availableWidthPx = 1080, minSplitWidthPx = minSplit))
+    }
+
+    /**
+     * v22: a phone in landscape (914 x 411 dp at 420 dpi: 2400 x 1080 px) is an "expanded" window with a bottom bar,
+     * not a rail, so the screens get nearly the whole 2400 px: side by side, like the unfolded Fold. Its height (the
+     * short side) never decides it; in portrait the same phone is 1080 px wide and stays one pane.
+     */
+    @Test
+    fun phoneInLandscapeSplits() {
+        assertEquals(2, splitPartitions(true, availableWidthPx = 2400, minSplitWidthPx = minSplit))
+        // With a display cutout on the long side (about 50 dp taken off).
+        assertEquals(2, splitPartitions(true, availableWidthPx = 2400 - 131, minSplitWidthPx = minSplit))
+        // Galaxy Z Fold7 cover screen in landscape (1080 x 2520 px at 420 dpi): 960 dp.
+        assertEquals(2, splitPartitions(true, availableWidthPx = 2520, minSplitWidthPx = minSplit))
+        // The same phones in portrait: one pane.
+        assertEquals(1, splitPartitions(false, availableWidthPx = 1080, minSplitWidthPx = minSplit))
+    }
+
+    /** The banner has a back arrow whenever it has the screen to itself, and only then. */
+    @Test
+    fun bannerBackArrowWhenItFillsTheScreen() {
+        // One pane: phone portrait, or any window too narrow to split.
+        assertEquals(true, showBannerBack(listVisible = false, detailFull = false))
+        // Side by side with the list (phone landscape, unfolded Fold): no back arrow, Back closes the banner.
+        assertEquals(false, showBannerBack(listVisible = true, detailFull = false))
+        // Side by side, divider let go near the list's edge: the banner fills the screen and gets one.
+        assertEquals(true, showBannerBack(listVisible = true, detailFull = true))
+    }
+
+    /**
+     * v22: every directive has the 24 dp gap, also with one pane. Material 3 adaptive 1.1 keeps measuring with the
+     * directive the screen was first shown with; a phone first in portrait (Material's gap there: 0) then put list and
+     * banner side by side in landscape without a gap, at the wrong ratio.
+     */
+    @OptIn(ExperimentalMaterial3AdaptiveApi::class)
+    @Test
+    fun everyDirectiveHasTheGap() {
+        fun window(partitions: Int, gap: Int) = PaneScaffoldDirective(partitions, gap.dp, 1, 0.dp, 360.dp, emptyList())
+        val phonePortrait = splitDirective(window(1, 0), 1)
+        assertEquals(1, phonePortrait.maxHorizontalPartitions)
+        assertEquals(PANE_GAP, phonePortrait.horizontalPartitionSpacerSize)
+        val phoneLandscape = splitDirective(window(2, 24), 2)
+        assertEquals(2, phoneLandscape.maxHorizontalPartitions)
+        assertEquals(PANE_GAP, phoneLandscape.horizontalPartitionSpacerSize)
+        // Unfolded Fold (medium window: Material says one pane, no gap), and a landscape phone measured mid-rotation.
+        assertEquals(PANE_GAP, splitDirective(window(1, 0), 2).horizontalPartitionSpacerSize)
+        assertEquals(PANE_GAP, splitDirective(window(2, 24), 1).horizontalPartitionSpacerSize)
+        assertEquals(1, splitDirective(window(2, 24), 1).maxHorizontalPartitions)
     }
 
     @Test
