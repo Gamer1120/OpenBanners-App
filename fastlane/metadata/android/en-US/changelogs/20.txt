@@ -1,0 +1,1 @@
+The unfolded Fold and other mid-size screens now show the list and the banner side by side, also in portrait. On the Map, tap the empty map or press Back to deselect a banner.

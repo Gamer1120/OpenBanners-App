@@ -23,7 +23,7 @@ import org.junit.runner.RunWith
 import org.openbanners.app.ui.AppNav
 
 /**
- * The app's list/banner split on a landscape phone (914 dp: an "expanded" window, so list and banner side by side)
+ * The app's list/banner split on a landscape phone (914 dp) or an unfolded Fold (750–832 dp): list and banner side by side
  * when the screen is laid out at almost no width, as at a cold start from a banner link during a rotation.
  * v18 crashed here with "width and height must be >= 0".
  */
@@ -37,8 +37,8 @@ class BannerListDetailUiTest {
         Thread.sleep(1500)
         rule.waitForIdle()
         var wide = false
-        rule.activityRule.scenario.onActivity { wide = it.resources.configuration.screenWidthDp >= 840 }
-        assumeTrue("needs a window of 840 dp or more (landscape phone, unfolded Fold, tablet)", wide)
+        rule.activityRule.scenario.onActivity { wide = it.resources.configuration.screenWidthDp >= 600 }
+        assumeTrue("needs a window of 600 dp or more (landscape phone, unfolded Fold, tablet)", wide)
 
         var width by mutableStateOf(0.dp)
         rule.setContent {
