@@ -1,0 +1,1 @@
+Turning your phone with a banner open now works: in landscape the list and the banner sit side by side, in portrait the banner has the whole screen again with its back arrow. Before, the banner could stay full width in landscape with no way back but the Back button, and the list stayed squeezed beside it after turning back to portrait.
