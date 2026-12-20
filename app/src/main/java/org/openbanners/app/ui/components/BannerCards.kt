@@ -247,7 +247,7 @@ fun BannerCard(
 /** Compact row (map sheet, lists on small heights). */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun BannerRow(banner: BannerSummary, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, distanceMeters: Double? = null, onListType: ((ListType) -> Unit)? = null, walkTime: Boolean = false) {
+fun BannerRow(banner: BannerSummary, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, distanceMeters: Double? = null, onListType: ((ListType) -> Unit)? = null, walkTime: Boolean = false, action: (@Composable () -> Unit)? = null) {
     val tint = listTint(banner.listType)
     Surface(
         onClick = onClick,
@@ -261,6 +261,8 @@ fun BannerRow(banner: BannerSummary, onClick: () -> Unit, modifier: Modifier = M
         modifier = modifier.fillMaxWidth()
             .then(if (tint != null) Modifier.semantics { stateDescription = tint.label } else Modifier),
     ) {
+        // action: a button inside the card at its bottom-right (the map's selected banner, website RowCard "Details").
+        Column {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(112.dp)) { BannerPicture(banner, maxRowsShown = 2) }
             Spacer(Modifier.width(12.dp))
@@ -280,6 +282,8 @@ fun BannerRow(banner: BannerSummary, onClick: () -> Unit, modifier: Modifier = M
                 }
             }
             if (onListType != null) RowListActions(ListType.fromApi(banner.listType), onListType)
+        }
+        if (action != null) Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 10.dp), horizontalArrangement = Arrangement.End) { action() }
         }
     }
 }

@@ -1,0 +1,1 @@
+Map: the selected banner is shown once. Its own row in the list lights up with the "Banner page" button inside it, instead of a second copy above the list. Tapping a dot scrolls its row to the top of the sheet; the list header ("N banners in this area" or "N banners here") stays visible.

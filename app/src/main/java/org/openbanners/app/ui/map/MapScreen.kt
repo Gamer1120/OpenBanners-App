@@ -2,7 +2,6 @@ package org.openbanners.app.ui.map
 
 import org.openbanners.app.data.friendlyError
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -21,6 +20,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.material3.SheetValue
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material3.BottomSheetScaffold
@@ -188,6 +195,19 @@ fun MapScreen(nav: AppNav) {
     val myLocation = rememberMapLocation()
     val sheet = rememberBottomSheetScaffoldState()
     val listState = rememberLazyListState()
+    // The sheet's peek with a banner selected shows the handle, the list's header and the selected row (with its
+    // "Banner page" button) at the top of the list: the selected banner is shown once, in the list itself.
+    val density = LocalDensity.current
+    var headerHeight by remember { mutableStateOf(40.dp) }
+    var selectedHeight by remember { mutableStateOf(0.dp) }
+    // The gesture bar under the sheet when no bottom bar covers it (the rail on an unfolded Fold); 0 on phones.
+    var navBottom by remember { mutableStateOf(0.dp) }
+    val peek: Dp = navBottom + if (selectedId == null) 96.dp
+        else if (selectedHeight > 0.dp) SHEET_HANDLE + headerHeight + 4.dp + selectedHeight + 12.dp
+        else 250.dp
+    // Read by marker taps (their listeners outlive a composition).
+    val peekNow = remember { mutableStateOf(96.dp) }
+    peekNow.value = peek
 
     // Clusters depend on the zoom; half-level steps are enough to regroup. Only regrouped once the zoom settles
     // (like Leaflet's zoomend on the website): rebuilding every marker mid-pinch or mid-animation made zooming stutter.
@@ -338,12 +358,8 @@ fun MapScreen(nav: AppNav) {
                                     vm.selected.value = if (vm.selected.value == b.id) null else b.id
                                     // A banner outside the listed group ends the group (website selectBanner).
                                     if (vm.group.value?.contains(b.id) == false) vm.group.value = null
-                                    scope.launch {
-                                        if (!wide) sheet.bottomSheetState.partialExpand()
-                                        val ids = vm.group.value
-                                        val idx = (if (ids != null) banners.filter { it.id in ids } else banners).indexOfFirst { it.id == b.id }
-                                        if (idx >= 0) listState.animateScrollToItem(idx)
-                                    }
+                                    // The list scrolls the row into view itself (see sheetContent).
+                                    if (!wide) scope.launch { sheet.bottomSheetState.partialExpand() }
                                     true
                                 }
                             })
@@ -359,7 +375,7 @@ fun MapScreen(nav: AppNav) {
                                     // its banners (website openCluster). Never zooms out: osmdroid's own box fit took
                                     // banners on one longitude for a box round the whole world.
                                     val dp = context.resources.displayMetrics.density.toDouble()
-                                    val sheetDp = if (wide) 0.0 else if (vm.selected.value != null) 210.0 else 96.0
+                                    val sheetDp = if (wide) 0.0 else peekNow.value.value.toDouble()
                                     val action = ClusterZoom.onTap(
                                         members.map { it.second.latitude to it.second.longitude },
                                         zoom = mv.zoomLevelDouble, maxZoom = mv.maxZoomLevel,
@@ -417,7 +433,7 @@ fun MapScreen(nav: AppNav) {
             // Location and layers at the bottom, within thumb reach, just above the banner sheet's peek.
             Column(
                 Modifier.align(Alignment.BottomEnd).padding(12.dp)
-                    .padding(bottom = if (wide) 0.dp else if (selectedId != null) 210.dp else 96.dp)
+                    .padding(bottom = if (wide) 0.dp else peek)
                     .let { if (wide) it.navigationBarsPadding() else it },
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -437,20 +453,11 @@ fun MapScreen(nav: AppNav) {
 
     // open: the banner page (beside the map on wide screens); detailId: the banner open beside the map.
     val sheetContent: @Composable (Boolean, (String) -> Unit, String?) -> Unit = { wide, open, detailId ->
-        val selected = banners.firstOrNull { it.id == selectedId }
         Column(Modifier.fillMaxWidth()) {
-            AnimatedContent(selected, label = "selected") { sel ->
-                if (sel != null) {
-                    Column(Modifier.padding(horizontal = 16.dp)) {
-                        BannerRow(sel, onClick = { open(sel.id) }, selected = true,
-                            walkTime = true)
-                        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.End) {
-                            Button(onClick = { open(sel.id) }) {
-                                Text(t("Banner page")); Spacer(Modifier.width(6.dp)); Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(18.dp))
-                            }
-                        }
-                    }
-                } else if (groupList != null) {
+            // The list's header stays while a banner is selected: the selected banner is its own row below, not a
+            // copy above the list.
+            Box(Modifier.fillMaxWidth().onSizeChanged { headerHeight = with(density) { it.height.toDp() } }) {
+                if (groupList != null) {
                     // A listed group (website RowHead): its count and the way back to everything in view.
                     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -476,15 +483,56 @@ fun MapScreen(nav: AppNav) {
                     )
                 }
             }
-            LazyColumn(state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth().let { if (wide) it.fillMaxHeight() else it.height(520.dp) }) {
-                items(shown, key = { it.id }) { b ->
-                    // With a banner open beside the map, the next one tapped opens there too.
-                    BannerRow(b, onClick = { focus(b); if (detailId != null) open(b.id) }, selected = b.id == selectedId,
-                        walkTime = true,
-                        modifier = Modifier.animateItem())
+            // On a phone a tapped dot scrolls its row to the top of the list, under the sheet's peek. Near the end
+            // of the list there is room below, so the last rows can get there too.
+            val selectedIndex = shown.indexOfFirst { it.id == selectedId }
+            // Keep the selected row in view when it is selected and whenever the list changes (a moved map reloads and
+            // re-sorts it): at the top under the peek, else just enough to show all of it (open sheet, side panel).
+            LaunchedEffect(selectedId, shown, if (wide) null else sheet.bottomSheetState.targetValue) {
+                val id = selectedId ?: return@LaunchedEffect
+                val index = shown.indexOfFirst { it.id == id }
+                if (index < 0) return@LaunchedEffect
+                delay(150) // the row has grown by its button
+                val peeking = !wide && sheet.bottomSheetState.targetValue != SheetValue.Expanded
+                val info = listState.layoutInfo
+                val item = info.visibleItemsInfo.firstOrNull { it.key == id }
+                val margin = with(density) { 8.dp.roundToPx() }
+                when {
+                    peeking -> if (listState.firstVisibleItemIndex != index || listState.firstVisibleItemScrollOffset != 0) listState.animateScrollToItem(index)
+                    item == null || item.offset < info.viewportStartOffset -> listState.animateScrollToItem(index)
+                    item.offset + item.size > info.viewportEndOffset - margin -> listState.animateScrollBy((item.offset + item.size - info.viewportEndOffset + margin).toFloat())
                 }
             }
+            val bottomRoom = if (!wide && selectedIndex >= 0 && selectedIndex >= shown.size - 6) maxOf(24.dp, LIST_HEIGHT - selectedHeight - 12.dp) else 24.dp
+            LazyColumn(state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomRoom, top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().let { if (wide) it.fillMaxHeight() else it.height(LIST_HEIGHT) }) {
+                items(shown, key = { it.id }) { b ->
+                    val isSelected = b.id == selectedId
+                    BannerRow(b,
+                        onClick = {
+                            when {
+                                // With a banner open beside the map, the next one tapped opens there too.
+                                detailId != null -> { focus(b); open(b.id) }
+                                // The selected row is the banner's card: tapping it opens the banner page.
+                                isSelected -> open(b.id)
+                                else -> focus(b)
+                            }
+                        },
+                        selected = isSelected,
+                        walkTime = true,
+                        action = if (isSelected) {
+                            {
+                                Button(onClick = { open(b.id) }) {
+                                    Text(t("Banner page")); Spacer(Modifier.width(6.dp)); Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(18.dp))
+                                }
+                            }
+                        } else null,
+                        modifier = Modifier.animateItem()
+                            .let { m -> if (isSelected) m.onSizeChanged { selectedHeight = with(density) { it.height.toDp() } } else m },
+                    )
+                }
+            }
+            if (!wide) Spacer(Modifier.fillMaxWidth().windowInsetsBottomHeight(WindowInsets.navigationBars).onSizeChanged { navBottom = with(density) { it.height.toDp() } })
         }
     }
 
@@ -508,7 +556,7 @@ fun MapScreen(nav: AppNav) {
             } else {
                 BottomSheetScaffold(
                     scaffoldState = sheet,
-                    sheetPeekHeight = if (selectedId != null) 210.dp else 96.dp,
+                    sheetPeekHeight = peek,
                     sheetContent = { sheetContent(false, open, detailId) },
                     sheetContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) { map(Modifier.fillMaxSize(), false) }
@@ -519,6 +567,12 @@ fun MapScreen(nav: AppNav) {
     LaunchedEffect(groupIds, groupList) { if (groupIds != null && groupList == null) vm.group.value = null }
     if (filterSheet) MapFilterSheet(mapFilters, auth.signedIn, showOffline = !online, onShowOffline = { vm.setOnline(!it) }, onDismiss = { filterSheet = false }) { context.container.settings.setMapFilters(it) }
 }
+
+/** The sheet's drag handle (Material 3 BottomSheetDefaults.DragHandle: 4 dp bar with 22 dp above and below). */
+private val SHEET_HANDLE = 48.dp
+
+/** The banner list's height in the phone sheet. */
+private val LIST_HEIGHT = 520.dp
 
 /** How long the camera must be still (and no finger on the map) before markers regroup and banners load. */
 private const val SETTLE_MS = 250L
