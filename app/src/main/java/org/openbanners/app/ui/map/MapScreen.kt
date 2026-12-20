@@ -455,7 +455,7 @@ fun MapScreen(nav: AppNav) {
 
     // Unfolded Fold / tablet: "Banner page" opens the banner beside the map, with the draggable divider of the
     // other lists. Phones keep opening it as its own page.
-    BannerListDetail(nav, hideEmptyDetail = true, phoneOpensPage = true) { open, detailId ->
+    BannerListDetail(nav, hideEmptyDetail = true, phoneOpensPage = true, splitKey = "map") { open, detailId ->
         BoxWithConstraints(Modifier.fillMaxSize()) {
             if (wideWindow && maxWidth >= 600.dp) {
                 Row(Modifier.fillMaxSize()) {

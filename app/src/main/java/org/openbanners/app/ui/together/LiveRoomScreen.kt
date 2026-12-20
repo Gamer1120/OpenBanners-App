@@ -102,7 +102,7 @@ fun LiveRoomScreen(placeId: String, roomId: String?, hash: String?, nav: AppNav)
     val busy = s.operation != null
 
     // Unfolded Fold / tablet: a matching banner opens beside the room (draggable divider); phones open its page.
-    BannerListDetail(nav, hideEmptyDetail = true, phoneOpensPage = true) { openBanner, openId ->
+    BannerListDetail(nav, hideEmptyDetail = true, phoneOpensPage = true, splitKey = "together") { openBanner, openId ->
     Scaffold(topBar = { TogetherTopBar(nav, placeLabel, if (roomId != null) t("Live peer room") else t("Start a live peer room")) }) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),

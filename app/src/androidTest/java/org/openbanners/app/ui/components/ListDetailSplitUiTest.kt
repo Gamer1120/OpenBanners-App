@@ -20,8 +20,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -30,7 +33,10 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import android.content.Context
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,6 +62,13 @@ class ListDetailSplitUiTest {
         excludedBounds = emptyList(),
     )
 
+    /** Every test starts from the default divider (v21 keeps the ratio on the device). */
+    @Before
+    fun clearKeptRatio() {
+        InstrumentationRegistry.getInstrumentation().targetContext
+            .getSharedPreferences("split-ratio", Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
     private val widths = listOf(0.dp, 1.dp, 10.dp, 23.dp, 24.dp, 25.dp, 100.dp, 479.dp, 480.dp, 834.dp)
 
     @androidx.compose.runtime.Composable
@@ -63,9 +76,52 @@ class ListDetailSplitUiTest {
         ListDetailSplit(
             windowDirective = expanded,
             openPage = {},
-            list = { _, _ -> Text("list") },
+            list = { _, _ -> Box(Modifier.fillMaxSize().testTag("list")) { Text("list") } },
             detail = { id, _, _ -> Text("banner $id") },
         )
+    }
+
+    /** Drags the divider of a [width] wide split from the list share [from] to [to]. */
+    private fun dragDivider(width: Dp, from: Float, to: Float) {
+        rule.onRoot().performTouchInput {
+            val gap = 24.dp.toPx()
+            val panes = width.toPx() - gap
+            swipe(Offset(panes * from + gap / 2, centerY), Offset(panes * to + gap / 2, centerY), durationMillis = 400)
+        }
+        rule.waitForIdle()
+    }
+
+    /** The list's share of the room next to the banner, as laid out. */
+    private fun listShare(width: Dp): Float {
+        val bounds = rule.onNodeWithTag("list", useUnmergedTree = true).getBoundsInRoot()
+        return (bounds.right - bounds.left) / (width - 24.dp)
+    }
+
+    /** v21: the divider stays where it's let go (36/64, 80/20), with no snapping, and the ratio is kept. */
+    @Test
+    fun dividerStaysWhereReleasedAndIsKept() {
+        // Fits the unfolded Fold7 in portrait (750 dp), the size these tests are run at; 600 dp or more splits.
+        val width = 700.dp
+        var show by mutableStateOf(true)
+        rule.setContent { if (show) Split(width) }
+        rule.waitForIdle()
+        assertEquals(DEFAULT_SPLIT, listShare(width), 0.01f)
+        dragDivider(width, DEFAULT_SPLIT, 0.36f)
+        assertEquals(0.36f, listShare(width), 0.01f)
+        dragDivider(width, 0.36f, 0.8f)
+        assertEquals(0.8f, listShare(width), 0.01f)
+        // A new screen of the same kind (another visit, or after an app restart) starts at the kept ratio.
+        show = false
+        rule.waitForIdle()
+        show = true
+        rule.waitForIdle()
+        assertEquals(0.8f, listShare(width), 0.01f)
+        // Let go near the edge: the list gets the whole width; that isn't kept as the ratio.
+        dragDivider(width, 0.8f, 0.95f)
+        assertTrue(listShare(width) >= 0.99f)
+        val kept = InstrumentationRegistry.getInstrumentation().targetContext
+            .getSharedPreferences("split-ratio", Context.MODE_PRIVATE).getFloat("browse", 0f)
+        assertEquals(0.8f, kept, 0.01f)
     }
 
     /** The root cause, without the guards: the library crashes when two panes get less room than the gap. */
@@ -143,23 +199,21 @@ class ListDetailSplitUiTest {
     @Test
     fun savedDividerFromAnotherOrientation() {
         val restore = StateRestorationTester(rule)
-        var width by mutableStateOf(834.dp)
+        var width by mutableStateOf(700.dp)
         restore.setContent { Split(width) }
         rule.waitForIdle()
         // Drag the divider (at 45 %) all the way right: the list gets the whole width.
-        rule.onRoot().performTouchInput {
-            val handle = Offset(834.dp.toPx() * 0.45f, centerY)
-            swipe(handle, Offset(834.dp.toPx() - 1f, centerY), durationMillis = 300)
-        }
-        rule.waitForIdle()
+        dragDivider(700.dp, DEFAULT_SPLIT, 1f)
+        assertTrue(listShare(700.dp) >= 0.99f)
         for (w in listOf(0.dp, 10.dp, 24.dp, 480.dp)) {
             width = w
             restore.emulateSavedInstanceStateRestore()
             rule.waitForIdle()
         }
-        width = 834.dp
+        width = 700.dp
         restore.emulateSavedInstanceStateRestore()
         rule.waitForIdle()
+        assertTrue(listShare(700.dp) >= 0.99f)
     }
 
     /** The real app: a banner link opens it cold, while the screen turns to landscape and back. */
