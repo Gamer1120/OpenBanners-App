@@ -119,7 +119,7 @@ internal fun copyToClipboard(context: Context, text: String): Boolean = try {
 /** Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }) */
 internal fun formatDateTime(iso: String?): String {
     val millis = Js.canonicalIsoMillis(iso) ?: return iso.orEmpty()
-    return DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.forLanguageTag(I18n.language)).format(Date(millis))
+    return DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, I18n.locale()).format(Date(millis))
 }
 
 /** formatSnapshotAge */

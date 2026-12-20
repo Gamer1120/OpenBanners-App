@@ -8,6 +8,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -281,6 +282,26 @@ class V02Tests {
             }
         }
         assertTrue(checked > 100)
+    }
+
+    // Twents (Michael 2026-12-20): every website and app text translated, formatted like Dutch.
+    @Test fun twentsIsCompleteAndFormatsLikeDutch() {
+        assertEquals("Tweants", I18n.LANGUAGES.first { it.code == "twd" }.name)
+        assertTrue(I18n.isKnown("twd"))
+        assertEquals("nl", I18n.formatCode("twd")); assertEquals("de", I18n.formatCode("de"))
+        val keys = ApiJson.parseToJsonElement(java.io.File("src/main/assets/i18n/keys.json").readText()).jsonObject
+        val twd = I18n.parseCatalog(java.io.File("src/main/assets/i18n/twd.json").readText())
+        val singular = keys["singular"]!!.jsonArray.map { it.jsonPrimitive.content }
+        val plural = keys["plural"]!!.jsonArray.map { it.jsonObject["other"]!!.jsonPrimitive.content }
+        assertEquals(emptyList<String>(), singular.filter { twd[it] !is String })
+        assertEquals(emptyList<String>(), plural.filter { (twd[it] as? Map<*, *>)?.keys?.containsAll(listOf("one", "other")) != true })
+        val nlApp = I18n.parseCatalog(java.io.File("src/main/assets/i18n-app/nl.json").readText())
+        val twdApp = I18n.parseCatalog(java.io.File("src/main/assets/i18n-app/twd.json").readText())
+        assertEquals(nlApp.keys, twdApp.keys)
+        I18n.setCatalogForTests("twd", mapOf("{count} missions" to mapOf("one" to "{count} missie", "other" to "{count} missies")))
+        assertEquals(java.util.Locale.forLanguageTag("nl"), I18n.locale())
+        assertEquals("21 missies", tn("{count} mission", "{count} missions", 21))
+        I18n.setCatalogForTests("en", emptyMap())
     }
 }
 

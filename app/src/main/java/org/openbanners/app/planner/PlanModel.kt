@@ -204,7 +204,7 @@ object MissionPlans {
     /** The website's formatLength(): "850 m", "1.2 km", "14 km" with the language's decimal separator. */
     fun formatLength(meters: Double?): String {
         if (meters == null || !meters.isFinite()) return "?"
-        val nf = NumberFormat.getNumberInstance(Locale.forLanguageTag(I18n.language)).apply {
+        val nf = NumberFormat.getNumberInstance(I18n.locale()).apply {
             isGroupingUsed = false
             maximumFractionDigits = 1
         }

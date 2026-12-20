@@ -14,7 +14,7 @@ import java.util.Locale
 
 /** The page's text helpers (BannerRerouterPage.jsx), with the website's English wording. */
 internal object RerouterText {
-    private fun locale(): Locale = Locale.forLanguageTag(I18n.language)
+    private fun locale(): Locale = I18n.locale()
     fun number(n: Int): String = NumberFormat.getIntegerInstance(locale()).format(n)
 
     fun timestamp(millis: Long?): String {

@@ -34,6 +34,8 @@ object I18n {
         Language("es", "Español"), Language("it", "Italiano"), Language("pt", "Português"), Language("pl", "Polski"),
         Language("cs", "Čeština"), Language("ru", "Русский"), Language("uk", "Українська"), Language("ja", "日本語"),
         Language("zh-Hans", "简体中文"), Language("zh-Hant", "繁體中文"), Language("ko", "한국어"), Language("id", "Bahasa Indonesia"),
+        // Twents (Twente Low Saxon), Michael 2026-12-20. Phones don't offer it, so only the picker chooses it.
+        Language("twd", "Tweants"),
     )
     private val CODES = LANGUAGES.map { it.code }.toSet()
     const val AUTO = "auto"
@@ -49,8 +51,15 @@ object I18n {
 
     fun isKnown(code: String?) = code == AUTO || code in CODES
 
-    /** Locale of the app's language (dates follow the in-app language choice, not only the phone's). */
-    fun locale(): Locale = Locale.forLanguageTag(language)
+    /**
+     * Languages without their own ICU/CLDR data: dates, numbers and plural rules use this language
+     * (same as the website's FORMAT_FALLBACK). Twents is written in the Netherlands, like Dutch.
+     */
+    val FORMAT_FALLBACK = mapOf("twd" to "nl")
+    fun formatCode(code: String = language): String = FORMAT_FALLBACK[code] ?: code
+
+    /** Locale for formatting in the app's language (dates follow the in-app language choice, not only the phone's). */
+    fun locale(): Locale = Locale.forLanguageTag(formatCode())
 
     /** Device language → one of ours (same rules as the website's fromBrowser). */
     fun fromLocale(locale: Locale = Locale.getDefault()): String {
@@ -169,7 +178,7 @@ object I18n {
 
     /** The plural forms of a language, each with a number that uses it ("few", 3). */
     fun pluralForms(code: String): List<Pair<String, Number?>> {
-        val rules = runCatching { android.icu.text.PluralRules.forLocale(Locale.forLanguageTag(code)) }.getOrNull() ?: return listOf("one" to 1, "other" to 2)
+        val rules = runCatching { android.icu.text.PluralRules.forLocale(Locale.forLanguageTag(formatCode(code))) }.getOrNull() ?: return listOf("one" to 1, "other" to 2)
         val candidates: List<Number> = (0..200).toList() + listOf(1.5, 0.5, 2.5, 1.1)
         return rules.keywords.sortedBy { listOf("zero", "one", "two", "few", "many", "other").indexOf(it) }.map { form ->
             form to candidates.firstOrNull { rules.select(it.toDouble()) == form }
@@ -179,7 +188,7 @@ object I18n {
     /** CLDR plural category of [count] in the current language. */
     fun pluralCategory(count: Number, code: String = language): String {
         val icu = runCatching {
-            android.icu.text.PluralRules.forLocale(Locale.forLanguageTag(code)).select(count.toDouble())
+            android.icu.text.PluralRules.forLocale(Locale.forLanguageTag(formatCode(code))).select(count.toDouble())
         }.getOrNull()
         if (icu != null) return icu
         // JVM tests / fallback: English-like rule, no plural for these languages.
