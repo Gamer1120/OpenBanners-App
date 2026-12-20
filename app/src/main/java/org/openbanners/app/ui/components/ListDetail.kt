@@ -116,15 +116,17 @@ internal val PANE_GAP = 24.dp
 internal fun splitPartitions(windowAllowsSplit: Boolean, availableWidthPx: Int, minSplitWidthPx: Int): Int =
     if (windowAllowsSplit && availableWidthPx >= minSplitWidthPx) 2 else 1
 
-/** [windowDirective] with [partitions] panes side by side (and a gap between them when there are two). */
+/**
+ * [windowDirective] with [partitions] panes side by side, and always the gap between them, also with one pane (where
+ * it isn't used). Material 3 adaptive 1.1 measures the panes with the directive the scaffold was first composed with
+ * (its update assigns the old value to itself), so a screen first shown as one pane (a phone in portrait, gap 0) put
+ * list and banner without a gap at the wrong ratio after turning to landscape.
+ */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
-internal fun splitDirective(windowDirective: PaneScaffoldDirective, partitions: Int): PaneScaffoldDirective = when {
-    partitions == windowDirective.maxHorizontalPartitions -> windowDirective
-    partitions > 1 -> windowDirective.copy(
-        maxHorizontalPartitions = partitions,
-        horizontalPartitionSpacerSize = maxOf(windowDirective.horizontalPartitionSpacerSize, PANE_GAP),
-    )
-    else -> windowDirective.copy(maxHorizontalPartitions = partitions)
+internal fun splitDirective(windowDirective: PaneScaffoldDirective, partitions: Int): PaneScaffoldDirective {
+    val gap = maxOf(windowDirective.horizontalPartitionSpacerSize, PANE_GAP)
+    return if (partitions == windowDirective.maxHorizontalPartitions && gap == windowDirective.horizontalPartitionSpacerSize) windowDirective
+    else windowDirective.copy(maxHorizontalPartitions = partitions, horizontalPartitionSpacerSize = gap)
 }
 
 /**
@@ -213,7 +215,7 @@ internal fun ListDetailSplit(
     // Material 3 adaptive 1.1 moves the panes only when it navigates, not when the directive changes. Turning a phone
     // with a banner open (one pane → side by side, or back) kept the old layout: in landscape the banner stayed full
     // width without its back arrow, in portrait the list stayed squeezed beside it (v20, v21). Later versions of the
-    // library do the same as this.
+    // library sync it the same way.
     LaunchedEffect(navigator, directive) { if (!ownMove[0]) syncPaneLayout(navigator) }
     // The banner was closed (Back): Map and Banner Together give the list the whole width again.
     LaunchedEffect(selected) { if (selected == null) detailOpen = false }

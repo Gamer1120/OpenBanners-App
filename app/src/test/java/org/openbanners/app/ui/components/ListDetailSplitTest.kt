@@ -1,5 +1,8 @@
 package org.openbanners.app.ui.components
 
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.layout.PaneScaffoldDirective
+import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -60,6 +63,27 @@ class ListDetailSplitTest {
         assertEquals(false, showBannerBack(listVisible = true, detailFull = false))
         // Side by side, divider let go near the list's edge: the banner fills the screen and gets one.
         assertEquals(true, showBannerBack(listVisible = true, detailFull = true))
+    }
+
+    /**
+     * v22: every directive has the 24 dp gap, also with one pane. Material 3 adaptive 1.1 keeps measuring with the
+     * directive the screen was first shown with; a phone first in portrait (Material's gap there: 0) then put list and
+     * banner side by side in landscape without a gap, at the wrong ratio.
+     */
+    @OptIn(ExperimentalMaterial3AdaptiveApi::class)
+    @Test
+    fun everyDirectiveHasTheGap() {
+        fun window(partitions: Int, gap: Int) = PaneScaffoldDirective(partitions, gap.dp, 1, 0.dp, 360.dp, emptyList())
+        val phonePortrait = splitDirective(window(1, 0), 1)
+        assertEquals(1, phonePortrait.maxHorizontalPartitions)
+        assertEquals(PANE_GAP, phonePortrait.horizontalPartitionSpacerSize)
+        val phoneLandscape = splitDirective(window(2, 24), 2)
+        assertEquals(2, phoneLandscape.maxHorizontalPartitions)
+        assertEquals(PANE_GAP, phoneLandscape.horizontalPartitionSpacerSize)
+        // Unfolded Fold (medium window: Material says one pane, no gap), and a landscape phone measured mid-rotation.
+        assertEquals(PANE_GAP, splitDirective(window(1, 0), 2).horizontalPartitionSpacerSize)
+        assertEquals(PANE_GAP, splitDirective(window(2, 24), 1).horizontalPartitionSpacerSize)
+        assertEquals(1, splitDirective(window(2, 24), 1).maxHorizontalPartitions)
     }
 
     @Test

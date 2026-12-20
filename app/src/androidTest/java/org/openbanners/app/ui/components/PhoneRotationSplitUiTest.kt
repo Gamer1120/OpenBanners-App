@@ -87,6 +87,8 @@ class PhoneRotationSplitUiTest {
     private fun turn(toLandscape: Boolean) {
         landscape = toLandscape
         rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(3000)
+        rule.waitForIdle()
     }
 
     private fun click(text: String) {
@@ -99,24 +101,30 @@ class PhoneRotationSplitUiTest {
         rule.waitForIdle()
     }
 
-    /** The widest laid-out node with [tag] (0 when there is none, e.g. a hidden pane). */
+    /** The widest placed node with [tag] (0 when there is none, e.g. a hidden pane). */
     private fun width(tag: String): Dp = with(rule.density) {
         rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes()
+            .filter { it.layoutInfo.isPlaced }
             .maxOfOrNull { it.boundsInRoot.width }?.toDp() ?: 0.dp
+    }
+
+    private fun describe(): String = listOf("list", "detail").joinToString("; ") { tag ->
+        tag + ": " + rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes()
+            .joinToString { "${it.boundsInRoot} placed=${it.layoutInfo.isPlaced}" }
     }
 
     private fun exists(text: String) = rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
     private fun assertOnePaneBanner() {
-        assertEquals(portraitWidth.value, width("detail").value, 2f)
-        assertEquals(0f, width("list").value, 2f)
+        assertEquals(describe(), portraitWidth.value, width("detail").value, 2f)
+        assertEquals(describe(), 0f, width("list").value, 2f)
         assertTrue("one pane: the banner needs its back arrow", exists("back"))
     }
 
     private fun assertSideBySide() {
         val panes = landscapeWidth - 24.dp
-        assertEquals(panes.value * DEFAULT_SPLIT, width("list").value, 3f)
-        assertEquals(panes.value * (1 - DEFAULT_SPLIT), width("detail").value, 3f)
+        assertEquals(describe(), panes.value * DEFAULT_SPLIT, width("list").value, 3f)
+        assertEquals(describe(), panes.value * (1 - DEFAULT_SPLIT), width("detail").value, 3f)
         assertFalse("side by side: no back arrow", exists("back"))
     }
 
