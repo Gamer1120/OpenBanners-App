@@ -57,4 +57,34 @@ class ListDetailSplitTest {
             assertEquals(true, paneScaffoldWidth(width, gap) - gap >= 0)
         }
     }
+
+    /** v21: the divider stays wherever it's let go (36/64, 80/20, ...); only near an edge does one pane take over. */
+    @Test
+    fun dividerStaysWhereReleased() {
+        for (split in listOf(0.15f, 0.2f, 0.36f, 0.45f, 0.5f, 0.64f, 0.8f, 0.85f)) assertEquals(split, releasedSplit(split), 0f)
+        assertEquals(0f, releasedSplit(0.149f), 0f) // banner full screen
+        assertEquals(0f, releasedSplit(DRAG_EDGE), 0f)
+        assertEquals(1f, releasedSplit(0.851f), 0f) // list full screen
+        assertEquals(1f, releasedSplit(1f - DRAG_EDGE), 0f)
+    }
+
+    @Test
+    fun dividerFollowsTheFinger() {
+        val panes = 1758 - 63 // unfolded Fold7 portrait, minus the gap
+        assertEquals(0.36f, draggedSplit(0.45f, -0.09f * panes, panes), 0.0001f)
+        assertEquals(0.8f, draggedSplit(0.45f, 0.35f * panes, panes), 0.0001f)
+        // Never quite to the edge while dragging, and no division by zero at a tiny width.
+        assertEquals(DRAG_EDGE, draggedSplit(0.45f, -5000f, panes), 0f)
+        assertEquals(1f - DRAG_EDGE, draggedSplit(0.45f, 5000f, panes), 0f)
+        assertEquals(0.45f, draggedSplit(0.45f, 100f, 0), 0f)
+    }
+
+    @Test
+    fun onlyRealSplitsAreKept() {
+        assertEquals(true, isSplitRatio(0.36f))
+        assertEquals(true, isSplitRatio(0.8f))
+        assertEquals(false, isSplitRatio(0f))
+        assertEquals(false, isSplitRatio(1f))
+        assertEquals(false, isSplitRatio(Float.NaN))
+    }
 }

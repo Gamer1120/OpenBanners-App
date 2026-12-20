@@ -169,7 +169,7 @@ fun SnapshotInviteScreen(placeId: String, hash: String, nav: AppNav) {
     val placeLabel = s.place?.let { it.formattedAddress ?: it.longName ?: it.shortName } ?: placeId
 
     // Unfolded Fold / tablet: a banner opens beside the list (draggable divider); phones open its page.
-    BannerListDetail(nav, hideEmptyDetail = true, phoneOpensPage = true) { openBanner, openId ->
+    BannerListDetail(nav, hideEmptyDetail = true, phoneOpensPage = true, splitKey = "together") { openBanner, openId ->
     Scaffold(topBar = { TogetherTopBar(nav, placeLabel, t("Shared to-do banners")) }) { padding ->
         LazyColumn(
             Modifier.fillMaxSize(),

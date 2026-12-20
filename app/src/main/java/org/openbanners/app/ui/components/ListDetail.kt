@@ -1,6 +1,11 @@
 package org.openbanners.app.ui.components
 
+import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -17,19 +22,17 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
 import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
-import androidx.compose.material3.adaptive.layout.PaneExpansionAnchor
-import androidx.compose.material3.adaptive.layout.PaneExpansionState
 import androidx.compose.material3.adaptive.layout.PaneScaffoldDirective
-import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldScope
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
-import androidx.compose.material3.adaptive.layout.defaultDragHandleSemantics
 import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
 import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.layout
@@ -50,15 +54,45 @@ import org.openbanners.app.i18n.t
 import org.openbanners.app.ui.AppNav
 import org.openbanners.app.ui.detail.BannerDetailScreen
 
-/** Where the divider between list and banner snaps to: banner full screen, the split, list full width. */
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
-private val DETAIL_FULL = PaneExpansionAnchor.Proportion(0f)
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
-private val SPLIT = PaneExpansionAnchor.Proportion(0.45f)
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
-private val LIST_FULL = PaneExpansionAnchor.Proportion(1f)
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
-private val ANCHORS = listOf(DETAIL_FULL, SPLIT, LIST_FULL)
+/** The divider's position until you move it: the list gets 45 % of the room next to the banner. */
+internal const val DEFAULT_SPLIT = 0.45f
+
+/**
+ * The divider stays wherever you let go of it, as long as both panes keep at least this share of the room. Let go closer
+ * to an edge and the pane there is hidden: the other one gets the whole screen (Back brings the split back).
+ */
+internal const val MIN_PANE_SHARE = 0.15f
+
+/** While dragging, the divider stops this close to an edge (the pane there never quite disappears under the finger). */
+internal const val DRAG_EDGE = 0.04f
+
+/**
+ * The divider's new position (the list's share of the room, 0–1) after the finger moved [deltaPx]: it follows the
+ * finger exactly across [panesWidthPx] (the scaffold minus the gap), within [DRAG_EDGE] of either side.
+ */
+internal fun draggedSplit(split: Float, deltaPx: Float, panesWidthPx: Int): Float =
+    if (panesWidthPx <= 0) split else (split + deltaPx / panesWidthPx).coerceIn(DRAG_EDGE, 1f - DRAG_EDGE)
+
+/** Where the divider stays when the finger lifts at [split]: right there, or a pane full screen near the edges (0 or 1). */
+internal fun releasedSplit(split: Float): Float = when {
+    split < MIN_PANE_SHARE -> 0f
+    split > 1f - MIN_PANE_SHARE -> 1f
+    else -> split
+}
+
+/** A ratio worth keeping for next time: a real split, not one pane full screen. */
+internal fun isSplitRatio(split: Float): Boolean = split >= MIN_PANE_SHARE && split <= 1f - MIN_PANE_SHARE
+
+/** The divider position per kind of screen ([BannerListDetail]'s splitKey), kept on this device across app restarts. */
+internal class SplitRatioStore(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences("split-ratio", Context.MODE_PRIVATE)
+
+    fun load(key: String): Float = prefs.getFloat(key, DEFAULT_SPLIT).takeIf { isSplitRatio(it) } ?: DEFAULT_SPLIT
+
+    fun save(key: String, split: Float) {
+        if (isSplitRatio(split)) prefs.edit().putFloat(key, split).apply()
+    }
+}
 
 /**
  * The narrowest space list and banner share side by side; below it the list gets the whole width. The unfolded
@@ -112,9 +146,10 @@ internal fun Modifier.atLeastPaneGapWide(gap: Dp): Modifier = clipToBounds().lay
 
 /**
  * List + banner detail. Phone: the detail slides over the list (predictive back pops it).
- * Unfolded Fold / tablet: list and detail side by side, with a divider you can drag: all the way left gives the
- * banner the whole screen, all the way right the list; Back (or the banner's back arrow) brings the split back.
- * The divider's position is kept per screen, also across rotation.
+ * Unfolded Fold / tablet: list and detail side by side, with a divider you can drag to any ratio; it stays where you let
+ * go (see [MIN_PANE_SHARE]). Let go near the left edge and the banner gets the whole screen, near the right edge the
+ * list; Back (or the banner's back arrow) brings the split back. The ratio is kept per [splitKey] ("browse", "map",
+ * "together") on this device: across banners, rotation and app restarts.
  *
  * [hideEmptyDetail]: on wide screens the list keeps the whole width until a banner is opened (Map, Banner Together).
  * [phoneOpensPage]: on phones a banner opens as its own page (the screen's old behaviour) instead of over the list.
@@ -125,6 +160,7 @@ fun BannerListDetail(
     nav: AppNav,
     hideEmptyDetail: Boolean = false,
     phoneOpensPage: Boolean = false,
+    splitKey: String = "browse",
     list: @Composable (open: (String) -> Unit, selectedId: String?) -> Unit,
 ) {
     val window = currentWindowAdaptiveInfo()
@@ -133,6 +169,7 @@ fun BannerListDetail(
         windowAllowsSplit = window.windowSizeClass.windowWidthSizeClass != WindowWidthSizeClass.COMPACT,
         hideEmptyDetail = hideEmptyDetail,
         phoneOpensPage = phoneOpensPage,
+        splitKey = splitKey,
         openPage = { nav.openBanner(it) },
         list = list,
         detail = { id, showBack, onBack -> BannerDetailScreen(bannerId = id, nav = nav, showBack = showBack, onBack = onBack) },
@@ -151,6 +188,7 @@ internal fun ListDetailSplit(
     windowAllowsSplit: Boolean = windowDirective.maxHorizontalPartitions > 1,
     hideEmptyDetail: Boolean = false,
     phoneOpensPage: Boolean = false,
+    splitKey: String = "browse",
     openPage: (String) -> Unit,
     list: @Composable (open: (String) -> Unit, selectedId: String?) -> Unit,
     detail: @Composable (id: String, showBack: Boolean, onBack: () -> Unit) -> Unit,
@@ -172,10 +210,27 @@ internal fun ListDetailSplit(
     val value = navigator.scaffoldValue
     val listVisible = value[ListDetailPaneScaffoldRole.List] == PaneAdaptedValue.Expanded
     val twoPane = listVisible && value[ListDetailPaneScaffoldRole.Detail] == PaneAdaptedValue.Expanded
-    val expansion = rememberPaneExpansionState(keyProvider = value, anchors = ANCHORS, initialAnchoredIndex = 1)
-    val detailFull = twoPane && expansion.currentAnchor == DETAIL_FULL
-    val listFull = twoPane && expansion.currentAnchor == LIST_FULL
-    val restoreSplit: () -> Unit = { scope.launch { expansion.animateTo(SPLIT) } }
+    // The divider: the list's share of the room next to the banner (0 = banner full screen, 1 = list full screen).
+    // No anchors, so Material 3 never snaps it; this screen moves it (see DragHandle) and keeps the last real split.
+    val context = LocalContext.current
+    val store = remember(context) { SplitRatioStore(context) }
+    var ratio by rememberSaveable(splitKey) { mutableFloatStateOf(store.load(splitKey)) }
+    val split = rememberSaveable(splitKey) { mutableFloatStateOf(ratio) }
+    val expansion = rememberPaneExpansionState()
+    val setSplit: (Float) -> Unit = { s ->
+        split.floatValue = s.coerceIn(0f, 1f)
+        expansion.setFirstPaneProportion(split.floatValue)
+    }
+    val atDetailFull by remember(split) { derivedStateOf { split.floatValue == 0f } }
+    val atListFull by remember(split) { derivedStateOf { split.floatValue == 1f } }
+    val detailFull = twoPane && atDetailFull
+    val listFull = twoPane && atListFull
+    val animateSplit: (Float) -> Unit = { target ->
+        scope.launch { animate(split.floatValue, target) { v, _ -> setSplit(v) } }
+    }
+    val restoreSplit: () -> Unit = { animateSplit(ratio) }
+    val gapPx = with(LocalDensity.current) { adaptive.horizontalPartitionSpacerSize.roundToPx() }
+    val panesWidthPx = paneScaffoldWidth(constraints.maxWidth, gapPx) - gapPx
 
     val open: (String) -> Unit = { id ->
         if (phoneOpensPage && !canSplit) openPage(id)
@@ -194,12 +249,30 @@ internal fun ListDetailSplit(
 
     NavigableListDetailPaneScaffold(
         navigator = navigator,
-        modifier = Modifier.atLeastPaneGapWide(adaptive.horizontalPartitionSpacerSize),
+        modifier = Modifier.atLeastPaneGapWide(adaptive.horizontalPartitionSpacerSize).layout { measurable, constraints ->
+            // The panes start at the kept position. Done here, just before the panes are measured: Material 3 restores
+            // the expansion state's own (empty) saved data after the first composition, which would undo it.
+            if (expansion.isUnspecified()) expansion.setFirstPaneProportion(split.floatValue.coerceIn(0f, 1f))
+            val placeable = measurable.measure(constraints)
+            layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+        },
         // Side by side, the panes stay the same when a banner opens; going back by content (not by layout) makes
         // Back close the banner there instead of leaving the screen.
         defaultBackBehavior = BackNavigationBehavior.PopUntilContentChange,
         paneExpansionState = expansion,
-        paneExpansionDragHandle = { state -> DragHandle(state) },
+        paneExpansionDragHandle = { _ ->
+            DragHandle(
+                onDrag = { delta -> setSplit(draggedSplit(split.floatValue, delta, panesWidthPx)) },
+                onRelease = {
+                    val released = releasedSplit(split.floatValue)
+                    if (isSplitRatio(released)) {
+                        ratio = released
+                        store.save(splitKey, released)
+                        setSplit(released)
+                    } else animateSplit(released)
+                },
+            )
+        },
         listPane = {
             AnimatedPane { list(open, selected) }
         },
@@ -235,14 +308,23 @@ internal fun ListDetailSplit(
     }
 }
 
-/** The divider's handle (Material 3 adaptive): a pill in the middle of the gap, wider while you drag it. */
-@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+/**
+ * The divider's handle: a pill in the middle of the gap, wider while you drag it. It moves the divider itself (rather
+ * than Material 3's paneExpansionDraggable, which snaps to anchors when you let go), so it stays where the finger lifts.
+ */
 @Composable
-private fun ThreePaneScaffoldScope.DragHandle(state: PaneExpansionState) {
+private fun DragHandle(onDrag: (Float) -> Unit, onRelease: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val dragged by interaction.collectIsDraggedAsState()
     Box(
-        Modifier.paneExpansionDraggable(state, 48.dp, interaction, state.defaultDragHandleSemantics()),
+        Modifier.size(width = 48.dp, height = 96.dp).draggable(
+            state = rememberDraggableState(onDrag),
+            orientation = Orientation.Horizontal,
+            interactionSource = interaction,
+            // Follow the finger from the first pixel (no touch slop lost), so the divider ends exactly under it.
+            startDragImmediately = true,
+            onDragStopped = { onRelease() },
+        ),
         contentAlignment = Alignment.Center,
     ) {
         Box(

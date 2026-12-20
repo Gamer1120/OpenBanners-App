@@ -1,0 +1,1 @@
+Side by side on the unfolded Fold or a tablet, the divider between the list and the banner now stays wherever you let go of it (36/64, 80/20, ...) instead of jumping back to fixed spots. The app remembers it for Browse, the Map and Banner Together, also after a restart. Let go near an edge to give one side the whole screen; Back brings the split back.
