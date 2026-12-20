@@ -1,0 +1,1 @@
+Map: tapping a numbered dot never zooms out to the world map any more. It zooms in until the banners separate; if they start at the same spot (or you're already zoomed in all the way), the list shows just those banners, with "Show all in view" to go back. Also fixed: fitting a route whose points share one longitude no longer shows the whole world.

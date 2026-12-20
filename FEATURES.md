@@ -40,7 +40,7 @@ and for pages of other sites (Bannergress, Google Maps, GitHub).
 ## Map (`/map`)
 | Website | App | Status |
 |---|---|---|
-| Discovery map: banners in view, closest first, banner rows | osmdroid map with the website's status dots (To do / Done / other colours) and count clusters that zoom in until they split; draggable sheet / side panel; cards show length, missions and ~walk time (4.5 km/h) | ✅ |
+| Discovery map: banners in view, closest first, banner rows | osmdroid map with the website's status dots (To do / Done / other colours) and count clusters that zoom in until they split, or list their banners ("N banners here" + "Show all in view") when no zoom can split them (website openCluster); draggable sheet / side panel; cards show length, missions and ~walk time (4.5 km/h) | ✅ |
 | My location | Location FAB + the website's light-blue dot (.mv-me: white border, soft halo, no accuracy circle, under the banner dots) | ✅ |
 | Map layers (Dark, OpenStreetMap, Streets, Satellite) | Map layers menu with the same four layers (+ Automatic) | ✅ |
 | Map filters (missions, km, online) | One Filters chip on the map (shows how many are on), opening the filter sheet with status, distance and missions; location and layer buttons at the bottom right (app choice) | ✅ |
