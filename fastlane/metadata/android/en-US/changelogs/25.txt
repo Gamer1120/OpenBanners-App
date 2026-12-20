@@ -1,0 +1,1 @@
+Map on a phone in landscape: with a banner selected, the banner list's peek is slimmer (smaller handle, one-line header and a compact selected card with "Banner page"), so about half of the map stays visible instead of a thin strip.

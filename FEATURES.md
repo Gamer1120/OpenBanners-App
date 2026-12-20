@@ -45,7 +45,7 @@ and for pages of other sites (Bannergress, Google Maps, GitHub).
 | Map layers (Dark, OpenStreetMap, Streets, Satellite) | Map layers menu with the same four layers (+ Automatic) | ✅ |
 | Map filters (missions, km, online) | One Filters chip on the map (shows how many are on), opening the filter sheet with status, distance and missions; location and layer buttons at the bottom right (app choice) | ✅ |
 | Route preview of the selected banner | Rainbow route (one colour per mission, dark casing, grey connectors), numbered starts and finish flag | ✅ |
-| Selected banner's card (website RowCard: highlighted, "Details" in its bottom-right corner) | Shown once: its own row in the list is highlighted with "Banner page" at its bottom-right; a tapped dot scrolls that row to the top, under the sheet's peek (no separate copy above the list) | ✅ |
+| Selected banner's card (website RowCard: highlighted, "Details" in its bottom-right corner) | Shown once: its own row in the list is highlighted with "Banner page" at its bottom-right; a tapped dot scrolls that row to the top, under the sheet's peek (no separate copy above the list). Windows with little height (phone landscape, map beside a banner): slimmer handle, one-line header and a compact row with "Banner page" at the end of its stats line, so about half of the map stays visible | ✅ |
 
 ## Banner page (`/banner/:id`)
 | Website | App | Status |
