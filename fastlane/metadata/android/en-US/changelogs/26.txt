@@ -1,0 +1,1 @@
+Map: the Filters, Near me and Map layers buttons always stay fully visible above the banner list, also on a phone in landscape with a group of banners open. They follow the list when you drag it, and sit side by side when the map is too short to stack them.
