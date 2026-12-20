@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.window.core.layout.WindowWidthSizeClass
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.openbanners.app.i18n.t
@@ -60,16 +61,35 @@ private val LIST_FULL = PaneExpansionAnchor.Proportion(1f)
 private val ANCHORS = listOf(DETAIL_FULL, SPLIT, LIST_FULL)
 
 /**
- * The narrowest space list and banner share side by side; below it the list gets the whole width. Real split screens
- * give the scaffold at least ~760 dp (an expanded window is 840 dp or more, minus the rail). Narrower only happens while
- * the window is being laid out: on a cold start (e.g. from a banner link) during a rotation the screen can be measured
- * at about 0 px while the window size class already says "expanded".
+ * The narrowest space list and banner share side by side; below it the list gets the whole width. The unfolded
+ * Galaxy Z Fold7 gives the scaffold about 670 dp in portrait (750 dp window minus the rail) and 750 dp in landscape;
+ * a landscape phone about 830 dp. Material 3's own directive only splits "expanded" windows (840 dp or more), which
+ * left the unfolded Fold with one pane (v15–v19).
+ * Narrower than this also happens while the window is being laid out: on a cold start (e.g. from a banner link) during
+ * a rotation the screen can be measured at about 0 px; that stays one pane until the real width arrives.
  */
-internal val MIN_SPLIT_WIDTH = 480.dp
+internal val MIN_SPLIT_WIDTH = 600.dp
 
-/** How many panes side by side: what the window allows, but one when the space this screen really got is too narrow. */
-internal fun splitPartitions(windowPartitions: Int, availableWidthPx: Int, minSplitWidthPx: Int): Int =
-    if (windowPartitions > 1 && availableWidthPx >= minSplitWidthPx) windowPartitions else 1
+/** The gap between list and banner (Material 3's gap for expanded windows; medium windows get none from it). */
+internal val PANE_GAP = 24.dp
+
+/**
+ * How many panes side by side: two when the window isn't phone-narrow ([windowAllowsSplit]: 600 dp or more) and the
+ * space this screen really got is at least [minSplitWidthPx]; one otherwise.
+ */
+internal fun splitPartitions(windowAllowsSplit: Boolean, availableWidthPx: Int, minSplitWidthPx: Int): Int =
+    if (windowAllowsSplit && availableWidthPx >= minSplitWidthPx) 2 else 1
+
+/** [windowDirective] with [partitions] panes side by side (and a gap between them when there are two). */
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
+internal fun splitDirective(windowDirective: PaneScaffoldDirective, partitions: Int): PaneScaffoldDirective = when {
+    partitions == windowDirective.maxHorizontalPartitions -> windowDirective
+    partitions > 1 -> windowDirective.copy(
+        maxHorizontalPartitions = partitions,
+        horizontalPartitionSpacerSize = maxOf(windowDirective.horizontalPartitionSpacerSize, PANE_GAP),
+    )
+    else -> windowDirective.copy(maxHorizontalPartitions = partitions)
+}
 
 /**
  * The width to lay the pane scaffold out at: what it gets, but never less than the gap between the panes.
@@ -107,8 +127,10 @@ fun BannerListDetail(
     phoneOpensPage: Boolean = false,
     list: @Composable (open: (String) -> Unit, selectedId: String?) -> Unit,
 ) {
+    val window = currentWindowAdaptiveInfo()
     ListDetailSplit(
-        windowDirective = calculatePaneScaffoldDirective(currentWindowAdaptiveInfo()),
+        windowDirective = calculatePaneScaffoldDirective(window),
+        windowAllowsSplit = window.windowSizeClass.windowWidthSizeClass != WindowWidthSizeClass.COMPACT,
         hideEmptyDetail = hideEmptyDetail,
         phoneOpensPage = phoneOpensPage,
         openPage = { nav.openBanner(it) },
@@ -126,6 +148,7 @@ fun BannerListDetail(
 @Composable
 internal fun ListDetailSplit(
     windowDirective: PaneScaffoldDirective,
+    windowAllowsSplit: Boolean = windowDirective.maxHorizontalPartitions > 1,
     hideEmptyDetail: Boolean = false,
     phoneOpensPage: Boolean = false,
     openPage: (String) -> Unit,
@@ -133,12 +156,11 @@ internal fun ListDetailSplit(
     detail: @Composable (id: String, showBack: Boolean, onBack: () -> Unit) -> Unit,
 ) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val partitions = splitPartitions(
-        windowDirective.maxHorizontalPartitions,
+        windowAllowsSplit,
         constraints.maxWidth,
         with(LocalDensity.current) { MIN_SPLIT_WIDTH.roundToPx() },
     )
-    val adaptive = if (partitions == windowDirective.maxHorizontalPartitions) windowDirective
-        else windowDirective.copy(maxHorizontalPartitions = partitions)
+    val adaptive = splitDirective(windowDirective, partitions)
     val canSplit = adaptive.maxHorizontalPartitions > 1
     var detailOpen by rememberSaveable { mutableStateOf(false) }
     val directive = if (hideEmptyDetail && !detailOpen) adaptive.copy(maxHorizontalPartitions = 1) else adaptive

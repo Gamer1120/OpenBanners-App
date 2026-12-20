@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -244,6 +245,7 @@ fun BannerCard(
 }
 
 /** Compact row (map sheet, lists on small heights). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun BannerRow(banner: BannerSummary, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, distanceMeters: Double? = null, onListType: ((ListType) -> Unit)? = null, walkTime: Boolean = false) {
     val tint = listTint(banner.listType)
@@ -266,7 +268,9 @@ fun BannerRow(banner: BannerSummary, onClick: () -> Unit, modifier: Modifier = M
                 Text(banner.title ?: banner.id, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 banner.formattedAddress?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 Spacer(Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                // Wraps whole stats to a new line when the row is narrow (the map's card beside a banner on an
+                // unfolded Fold), instead of squeezing the last one into a one-letter-wide column.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     StatLine(Icons.Outlined.Flag, "${banner.numberOfMissions}")
                     StatLine(Icons.Outlined.Route, Format.distance(banner.lengthMeters))
                     // Map cards (website BannerRow): the walk at 4.5 km/h instead of a distance.

@@ -5,29 +5,39 @@ import org.junit.Test
 
 /** The two guards against the v18 crash "width and height must be >= 0" in the list/banner split. */
 class ListDetailSplitTest {
-    private val minSplit = 1260 // 480 dp at 420 dpi
+    private val minSplit = 1575 // 600 dp at 420 dpi
     private val gap = 63 // the 24 dp gap between the panes at 420 dpi
 
     @Test
     fun splitOnlyWithRoomForTwoPanes() {
         // Landscape phone (914 dp window, minus the rail): side by side.
-        assertEquals(2, splitPartitions(2, availableWidthPx = 2190, minSplitWidthPx = minSplit))
-        assertEquals(2, splitPartitions(2, availableWidthPx = minSplit, minSplitWidthPx = minSplit))
-        // The window says "expanded" but this screen got less (measured mid-rotation at cold start): one pane.
-        assertEquals(1, splitPartitions(2, availableWidthPx = minSplit - 1, minSplitWidthPx = minSplit))
-        assertEquals(1, splitPartitions(2, availableWidthPx = 1, minSplitWidthPx = minSplit))
-        assertEquals(1, splitPartitions(2, availableWidthPx = 0, minSplitWidthPx = minSplit))
+        assertEquals(2, splitPartitions(true, availableWidthPx = 2190, minSplitWidthPx = minSplit))
+        assertEquals(2, splitPartitions(true, availableWidthPx = minSplit, minSplitWidthPx = minSplit))
+        // The window is wide but this screen got less (measured mid-rotation at cold start): one pane.
+        assertEquals(1, splitPartitions(true, availableWidthPx = minSplit - 1, minSplitWidthPx = minSplit))
+        assertEquals(1, splitPartitions(true, availableWidthPx = 1, minSplitWidthPx = minSplit))
+        assertEquals(1, splitPartitions(true, availableWidthPx = 0, minSplitWidthPx = minSplit))
+    }
+
+    /** The v15–v19 bug: Material 3 calls these windows "medium" (600–839 dp) and gave them one pane. */
+    @Test
+    fun unfoldedFoldSplits() {
+        // Galaxy Z Fold7 inner screen at 420 dpi: 1968 x 2184 px, minus an 80 dp (210 px) rail.
+        assertEquals(2, splitPartitions(true, availableWidthPx = 1968 - 210, minSplitWidthPx = minSplit)) // portrait
+        assertEquals(2, splitPartitions(true, availableWidthPx = 2184 - 210, minSplitWidthPx = minSplit)) // landscape
     }
 
     @Test
     fun aPhoneWindowStaysOnePane() {
-        assertEquals(1, splitPartitions(1, availableWidthPx = 2190, minSplitWidthPx = minSplit))
-        assertEquals(1, splitPartitions(1, availableWidthPx = 0, minSplitWidthPx = minSplit))
+        assertEquals(1, splitPartitions(false, availableWidthPx = 2190, minSplitWidthPx = minSplit))
+        assertEquals(1, splitPartitions(false, availableWidthPx = 0, minSplitWidthPx = minSplit))
+        // Portrait phone: 412 dp.
+        assertEquals(1, splitPartitions(true, availableWidthPx = 1080, minSplitWidthPx = minSplit))
     }
 
     @Test
     fun unboundedWidthCountsAsRoom() {
-        assertEquals(2, splitPartitions(2, availableWidthPx = Int.MAX_VALUE, minSplitWidthPx = minSplit))
+        assertEquals(2, splitPartitions(true, availableWidthPx = Int.MAX_VALUE, minSplitWidthPx = minSplit))
     }
 
     @Test

@@ -1,6 +1,7 @@
 package org.openbanners.app.ui.map
 
 import org.openbanners.app.data.friendlyError
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,12 +77,14 @@ import org.openbanners.app.i18n.tn
 import org.openbanners.app.data.MapFilters
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.runtime.setValue
+import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.FolderOverlay
+import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
 
 class MapViewModel(private val c: AppContainer) : ViewModel() {
@@ -221,6 +224,16 @@ fun MapScreen(nav: AppNav) {
                     mv.controller.setZoom(zoom)
                     mv.controller.setCenter(GeoPoint(lat, lng))
                     layers.value = FolderOverlay() to FolderOverlay()
+                    // Under everything else: a tap that no marker took (the empty map, a route line) deselects the
+                    // banner, like the website's map click (DiscoveryMap onMapClick).
+                    mv.overlays.add(0, MapEventsOverlay(object : MapEventsReceiver {
+                        override fun singleTapConfirmedHelper(p: GeoPoint?): Boolean {
+                            if (vm.selected.value == null) return false
+                            vm.selected.value = null
+                            return true
+                        }
+                        override fun longPressHelper(p: GeoPoint?) = false
+                    }))
                     mv.overlays.add(layers.value.first)
                     mv.overlays.add(layers.value.second)
                     // Camera moves fire for every frame of a pinch, fling or animation. Do the work once the camera has
@@ -435,6 +448,10 @@ fun MapScreen(nav: AppNav) {
             }
         }
     }
+
+    // Back first deselects the banner, then leaves the Map. Composed before the list/banner split, so a banner open
+    // beside the map closes first (later Back handlers go first).
+    BackHandler(enabled = selectedId != null) { vm.selected.value = null }
 
     // Unfolded Fold / tablet: "Banner page" opens the banner beside the map, with the draggable divider of the
     // other lists. Phones keep opening it as its own page.

@@ -105,6 +105,26 @@ class ListDetailSplitUiTest {
         }
     }
 
+    /**
+     * A "medium" window (600–839 dp, e.g. the unfolded Fold7): Material 3 gives it one pane and no gap; the app splits it
+     * itself (with a gap) once there are 600 dp, and must not crash at the widths of a cold start during rotation.
+     */
+    @Test
+    fun mediumWindowSplitsWithoutCrashing() {
+        val medium = expanded.copy(maxHorizontalPartitions = 1, horizontalPartitionSpacerSize = 0.dp)
+        var width by mutableStateOf(0.dp)
+        rule.setContent {
+            Box(Modifier.width(width).fillMaxHeight()) {
+                ListDetailSplit(windowDirective = medium, windowAllowsSplit = true, openPage = {},
+                    list = { _, _ -> Text("list") }, detail = { id, _, _ -> Text("banner $id") })
+            }
+        }
+        for (w in widths + listOf(599.dp, 600.dp, 670.dp, 750.dp) + widths.reversed()) {
+            width = w
+            rule.waitForIdle()
+        }
+    }
+
     /** Width flipping frame by frame, like a rotation during a cold start (0 px, landscape, portrait, ...). */
     @Test
     fun rotationDuringColdStart() {
