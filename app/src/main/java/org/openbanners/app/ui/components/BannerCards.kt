@@ -244,10 +244,13 @@ fun BannerCard(
     }
 }
 
-/** Compact row (map sheet, lists on small heights). */
+/**
+ * Compact row (map sheet, lists on small heights). [short]: an even slimmer row for windows with little height (phone
+ * landscape): smaller picture, one-line title, no address, tighter padding.
+ */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun BannerRow(banner: BannerSummary, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, distanceMeters: Double? = null, onListType: ((ListType) -> Unit)? = null, walkTime: Boolean = false, action: (@Composable () -> Unit)? = null) {
+fun BannerRow(banner: BannerSummary, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, distanceMeters: Double? = null, onListType: ((ListType) -> Unit)? = null, walkTime: Boolean = false, action: (@Composable () -> Unit)? = null, short: Boolean = false) {
     val tint = listTint(banner.listType)
     Surface(
         onClick = onClick,
@@ -262,17 +265,22 @@ fun BannerRow(banner: BannerSummary, onClick: () -> Unit, modifier: Modifier = M
             .then(if (tint != null) Modifier.semantics { stateDescription = tint.label } else Modifier),
     ) {
         // action: a button inside the card at its bottom-right (the map's selected banner, website RowCard "Details").
+        // On short windows it sits at the end of the stats line instead of on its own line, unless the row is narrow.
+        androidx.compose.foundation.layout.BoxWithConstraints {
+        val inline = short && action != null && maxWidth >= 320.dp
         Column {
-        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(112.dp)) { BannerPicture(banner, maxRowsShown = 2) }
-            Spacer(Modifier.width(12.dp))
+        val pad = if (short) 8.dp else 10.dp
+        Row(Modifier.padding(pad), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(if (short) 72.dp else 112.dp)) { BannerPicture(banner, maxRowsShown = 2) }
+            Spacer(Modifier.width(if (short) 10.dp else 12.dp))
             Column(Modifier.weight(1f)) {
-                Text(banner.title ?: banner.id, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                banner.formattedAddress?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                Spacer(Modifier.height(4.dp))
+                Text(banner.title ?: banner.id, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = if (short) 1 else 2, overflow = TextOverflow.Ellipsis)
+                if (!short) banner.formattedAddress?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                Spacer(Modifier.height(if (short) 2.dp else 4.dp))
                 // Wraps whole stats to a new line when the row is narrow (the map's card beside a banner on an
                 // unfolded Fold), instead of squeezing the last one into a one-letter-wide column.
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     StatLine(Icons.Outlined.Flag, "${banner.numberOfMissions}")
                     StatLine(Icons.Outlined.Route, Format.distance(banner.lengthMeters))
                     // Map cards (website BannerRow): the walk at 4.5 km/h instead of a distance.
@@ -280,10 +288,13 @@ fun BannerRow(banner: BannerSummary, onClick: () -> Unit, modifier: Modifier = M
                     if (walkTime) banner.lengthMeters?.takeIf { it <= MAX_WALK_METERS }?.let { m -> StatLine(Icons.AutoMirrored.Outlined.DirectionsWalk, t("{time} walk", "time" to "~" + Format.walkMinutes(m))) }
                     else distanceMeters?.let { StatLine(Icons.Outlined.Place, Format.distanceAway(it)) }
                 }
+                if (inline) { Spacer(Modifier.width(8.dp)); action?.invoke() }
+                }
             }
             if (onListType != null) RowListActions(ListType.fromApi(banner.listType), onListType)
         }
-        if (action != null) Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 10.dp), horizontalArrangement = Arrangement.End) { action() }
+        if (action != null && !inline) Row(Modifier.fillMaxWidth().padding(start = pad, end = pad, bottom = pad), horizontalArrangement = Arrangement.End) { action() }
+        }
         }
     }
 }

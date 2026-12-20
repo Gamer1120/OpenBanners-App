@@ -30,8 +30,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -62,6 +64,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.window.core.layout.WindowHeightSizeClass
 import androidx.window.core.layout.WindowWidthSizeClass
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -185,7 +189,11 @@ fun MapScreen(nav: AppNav) {
     val theme by context.container.settings.theme.collectAsStateWithLifecycle()
     val dark = isDarkTheme(theme)
     val scope = rememberCoroutineScope()
-    val wideWindow = currentWindowAdaptiveInfo().windowSizeClass.windowWidthSizeClass == WindowWidthSizeClass.EXPANDED
+    val windowSize = currentWindowAdaptiveInfo().windowSizeClass
+    val wideWindow = windowSize.windowWidthSizeClass == WindowWidthSizeClass.EXPANDED
+    // Little height (phone landscape: the map pane beside an open banner; short split-screen windows): a slimmer
+    // handle, header and selected row, so the peek leaves about half of the map visible instead of ~70 dp.
+    val shortWindow = windowSize.windowHeightSizeClass == WindowHeightSizeClass.COMPACT
     val mapRef = remember { mutableStateOf<MapView?>(null) }
     // One pair of layers per MapView: osmdroid empties a FolderOverlay when its map is detached,
     // so reusing it on a recreated map (leaving and reopening the tab) crashed on items.clear().
@@ -203,7 +211,7 @@ fun MapScreen(nav: AppNav) {
     // The gesture bar under the sheet when no bottom bar covers it (the rail on an unfolded Fold); 0 on phones.
     var navBottom by remember { mutableStateOf(0.dp) }
     val peek: Dp = navBottom + if (selectedId == null) 96.dp
-        else if (selectedHeight > 0.dp) SHEET_HANDLE + headerHeight + 4.dp + selectedHeight + 12.dp
+        else if (selectedHeight > 0.dp) (if (shortWindow) SHEET_HANDLE_SHORT else SHEET_HANDLE) + headerHeight + 4.dp + selectedHeight + (if (shortWindow) 6.dp else 12.dp)
         else 250.dp
     // Read by marker taps (their listeners outlive a composition).
     val peekNow = remember { mutableStateOf(96.dp) }
@@ -462,10 +470,13 @@ fun MapScreen(nav: AppNav) {
                     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             tn("{count} banner here", "{count} banners here", groupList.size),
-                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+                            style = if (shortWindow && !wide) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(vertical = if (shortWindow && !wide) 4.dp else 8.dp),
                         )
-                        androidx.compose.material3.TextButton(onClick = { vm.group.value = null }) { Text(t("Show all in view")) }
+                        // Short windows: a 36 dp button (the header row is the slimmer peek's tallest part otherwise).
+                        androidx.compose.material3.TextButton(onClick = { vm.group.value = null },
+                            modifier = if (shortWindow && !wide) Modifier.height(36.dp) else Modifier) { Text(t("Show all in view")) }
                     }
                 } else {
                     Text(
@@ -478,8 +489,9 @@ fun MapScreen(nav: AppNav) {
                             allBanners.size >= 100 -> t("100+ banners here, closest first")
                             else -> tn("{count} banner in this area", "{count} banners in this area", banners.size)
                         },
-                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                        style = if (shortWindow && !wide) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                        maxLines = if (shortWindow && !wide) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = if (shortWindow && !wide) 4.dp else 8.dp),
                     )
                 }
             }
@@ -504,7 +516,7 @@ fun MapScreen(nav: AppNav) {
                 }
             }
             val bottomRoom = if (!wide && selectedIndex >= 0 && selectedIndex >= shown.size - 6) maxOf(24.dp, LIST_HEIGHT - selectedHeight - 12.dp) else 24.dp
-            LazyColumn(state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomRoom, top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+            LazyColumn(state = listState, contentPadding = PaddingValues(start = if (shortWindow && !wide) 12.dp else 16.dp, end = if (shortWindow && !wide) 12.dp else 16.dp, bottom = bottomRoom, top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth().let { if (wide) it.fillMaxHeight() else it.height(LIST_HEIGHT) }) {
                 items(shown, key = { it.id }) { b ->
                     val isSelected = b.id == selectedId
@@ -520,9 +532,10 @@ fun MapScreen(nav: AppNav) {
                         },
                         selected = isSelected,
                         walkTime = true,
+                        short = shortWindow && !wide,
                         action = if (isSelected) {
                             {
-                                Button(onClick = { open(b.id) }) {
+                                Button(onClick = { open(b.id) }, contentPadding = if (shortWindow && !wide) PaddingValues(horizontal = 14.dp) else ButtonDefaults.ContentPadding) {
                                     Text(t("Banner page")); Spacer(Modifier.width(6.dp)); Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(18.dp))
                                 }
                             }
@@ -557,6 +570,7 @@ fun MapScreen(nav: AppNav) {
                 BottomSheetScaffold(
                     scaffoldState = sheet,
                     sheetPeekHeight = peek,
+                    sheetDragHandle = if (shortWindow) { { ShortDragHandle() } } else { { BottomSheetDefaults.DragHandle() } },
                     sheetContent = { sheetContent(false, open, detailId) },
                     sheetContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 ) { map(Modifier.fillMaxSize(), false) }
@@ -570,6 +584,17 @@ fun MapScreen(nav: AppNav) {
 
 /** The sheet's drag handle (Material 3 BottomSheetDefaults.DragHandle: 4 dp bar with 22 dp above and below). */
 private val SHEET_HANDLE = 48.dp
+
+/** A slimmer drag handle for windows with little height: the same 32x4 dp bar with 8 dp above and below. */
+private val SHEET_HANDLE_SHORT = 20.dp
+
+@Composable
+private fun ShortDragHandle() {
+    Surface(
+        Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+        shape = MaterialTheme.shapes.extraLarge,
+    ) { Box(Modifier.size(width = 32.dp, height = 4.dp)) }
+}
 
 /** The banner list's height in the phone sheet. */
 private val LIST_HEIGHT = 520.dp
