@@ -1,0 +1,1 @@
+New language: Twents (Tweants). Choose it under You > Settings > Language. The translation is machine-made from the Dutch; corrections are welcome in the translation editor.
