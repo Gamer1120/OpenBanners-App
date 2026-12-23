@@ -1,0 +1,1 @@
+Banners with known passphrases that nobody has confirmed yet now show a grey "No medal yet" badge, as on openbanners.org, and "What do the medals mean?" explains it. Banners without known answers show no badge.

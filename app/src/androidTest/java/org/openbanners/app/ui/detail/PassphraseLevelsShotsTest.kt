@@ -108,6 +108,33 @@ class PassphraseLevelsShotsTest {
             clickText(t("What do the medals mean?"))
             shot("$code-fake-card-bronze-explained")
 
+            // Known answers nobody has confirmed: the grey "No medal yet" badge (website #59), explanation open.
+            show {
+                Text("FAKED data: no medal", style = MaterialTheme.typography.labelSmall)
+                PassphrasePanel(detail, listing(Confirmations(set, level = "none")), null, false, true, PassphraseActions(), {}, {})
+            }
+            clickText(t("What do the medals mean?"))
+            shot("$code-fake-card-nomedal-explained")
+
+            // No answers known: no badge at all.
+            show {
+                Text("FAKED data: no answers known", style = MaterialTheme.typography.labelSmall)
+                PassphrasePanel(detail, PassphraseListing(bannerId = "jokerface-9e4c", confirmations = Confirmations(null)), null, false, true, PassphraseActions(), {}, {})
+            }
+            shot("$code-fake-card-noanswers")
+
+            show {
+                Text("FAKED data: after-Done popup, no medal", style = MaterialTheme.typography.labelSmall)
+                ConfirmPrompt(listing(Confirmations(set, level = "none")), missing = 1, confirmed = false, error = null, busy = false, actions = PassphraseActions(), onShowAnswers = {}, onSignIn = {}, signedIn = true)
+            }
+            shot("$code-fake-popup-confirm-nomedal")
+
+            // "Thanks!" while still no medal (you added an answer yourself): no badge.
+            show {
+                ConfirmPrompt(listing(Confirmations(set, agents = 1, level = "none", mine = true)), missing = 0, confirmed = true, error = null, busy = false, actions = PassphraseActions(), onShowAnswers = {}, onSignIn = {}, signedIn = true)
+            }
+            shot("$code-fake-popup-thanks-nomedal")
+
             show {
                 Text("FAKED data: silver", style = MaterialTheme.typography.labelSmall)
                 PassphrasePanel(detail, listing(silver), null, false, true, PassphraseActions(), {}, {})
