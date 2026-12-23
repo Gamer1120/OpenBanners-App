@@ -39,6 +39,73 @@ object BannerFacts {
         }
     }
 
+    /**
+     * Whole-banner verification of the live answers (website passphraseLevel, 2026-12-23): the server's
+     * confirmations.level as is (bronze: 1 other agent confirmed them, silver: 3, gold: the verified author). Never
+     * recomputed here; anything unknown or missing is "none".
+     */
+    fun passphraseLevel(c: PassphraseListing.Confirmations?): String = when (val level = c?.level) {
+        "gold", "silver", "bronze" -> level
+        else -> "none"
+    }
+
+    fun medalEmoji(level: String): String = when (level) {
+        "gold" -> "\uD83E\uDD47"
+        "silver" -> "\uD83E\uDD48"
+        "bronze" -> "\uD83E\uDD49"
+        else -> ""
+    }
+
+    /** passphraseMedalText: "Bronze: confirmed by 1 agent", "Silver: confirmed by 3 agents", "Gold: confirmed by the author (and 2 agents)"; "" for none. */
+    fun medalText(c: PassphraseListing.Confirmations?): String {
+        val others = c?.others ?: c?.agents ?: 0
+        return when (passphraseLevel(c)) {
+            "gold" -> if (others > 0) tn("Gold: confirmed by the author and {count} agent", "Gold: confirmed by the author and {count} agents", others) else t("Gold: confirmed by the author")
+            "silver" -> tn("Silver: confirmed by {count} agent", "Silver: confirmed by {count} agents", others)
+            "bronze" -> tn("Bronze: confirmed by {count} agent", "Bronze: confirmed by {count} agents", others)
+            else -> ""
+        }
+    }
+
+    /**
+     * Website AuthorVerify: the "Verify these answers as the author" action shows for a verified author of the banner
+     * (viewer.isAuthor: the server matched the Bannergress agent name to the mission authors) while there are live
+     * answers to verify and not every one of them is already the author's own (that's gold already).
+     */
+    fun showAuthorVerify(listing: PassphraseListing?): Boolean {
+        if (listing == null || listing.isBlocked || listing.viewer?.isAuthor != true) return false
+        if (listing.confirmations?.answerSet == null) return false
+        val live = listing.answers.filter { it.status == "live" }
+        return live.isNotEmpty() && !live.all { it.source == "author" }
+    }
+
+    /** knownAnswerList: the live answers per waypoint, in banner order. */
+    data class KnownAnswers(val missionIndex: Int, val stepIndex: Int, val answers: List<String>)
+
+    fun knownAnswers(listing: PassphraseListing?): List<KnownAnswers> =
+        listing?.answers.orEmpty().filter { it.status == "live" && it.answer != null }
+            .groupBy { (it.missionId ?: "") + ":" + it.stepIndex }.values
+            .map { g -> KnownAnswers(g[0].missionIndex, g[0].stepIndex, g.map { it.answer!! }) }
+            .sortedWith(compareBy({ it.missionIndex }, { it.stepIndex }))
+
+    enum class DonePromptKind { FILL, CONFIRM }
+
+    /**
+     * PassphraseDonePrompt, right after a banner became Done: CONFIRM ("Were these passphrases correct?") when live
+     * answers are known and you didn't confirm them yet, FILL ("just the mission numbers?") when none are known and
+     * some waypoints lack an answer, else nothing. askAfterDone false (Don't ask again) or a block: nothing.
+     */
+    fun donePromptKind(missions: List<Mission>, listing: PassphraseListing?, askAfterDone: Boolean = true): DonePromptKind? {
+        if (listing == null || listing.isBlocked || !askAfterDone) return null
+        if (passphraseMissions(missions).isEmpty()) return null
+        val confirmations = listing.confirmations
+        if (knownAnswers(listing).isNotEmpty() && confirmations?.answerSet != null) {
+            return if (confirmations.mine) null else DonePromptKind.CONFIRM
+        }
+        val missing = slots(missions, listing).any { !it.live && !it.pending }
+        return if (missing && listing.viewer?.isAuthor != true) DonePromptKind.FILL else null
+    }
+
     /** passphraseAnswerSummary: the banner page's one-line count. */
     fun answerSummary(slots: List<Slot>): String {
         val count = slots.size

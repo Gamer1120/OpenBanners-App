@@ -141,6 +141,8 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val expanded = remember { mutableStateOf(setOf<Int>()) }
     var openAdding by remember { mutableStateOf(false) }
+    var revealAnswers by remember { mutableStateOf(false) }
+    val passphraseActions = remember(vm) { vm.passphraseActions() }
     var menu by remember { mutableStateOf(false) }
     var art by remember { mutableStateOf(false) }
     // Website (phone): Overview · Missions · Map tabs under the hero.
@@ -164,6 +166,18 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
             tab = 1
             val firstOffset = missionItemOffset(s, auth.signedIn)
             open.minOrNull()?.let { scope.launch { listState.animateScrollToItem(firstOffset + it) } }
+        }
+    }
+
+    // "No, something was wrong": open the passphrase waypoints with their answers shown, where "Suggest a different answer" is.
+    val showAnswers: () -> Unit = {
+        s.detail?.let { d ->
+            val withPassphrases = BannerFacts.passphraseMissions(d.orderedMissions).map { it.first }.toSet()
+            expanded.value = expanded.value + withPassphrases
+            revealAnswers = true
+            tab = 1
+            val firstOffset = missionItemOffset(s, auth.signedIn)
+            withPassphrases.minOrNull()?.let { scope.launch { listState.animateScrollToItem(firstOffset + it) } }
         }
     }
 
@@ -329,8 +343,8 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                         }
                     }
                     if (BannerFacts.hasAnyPassphraseStep(detail.orderedMissions)) item(key = "pp") {
-                        PassphrasePanel(detail, s.passphrases, s.passphraseError, s.passphraseBusy, auth.signedIn, vm, onSignIn = { nav.signIn() }, onShowOpen = showOpen,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                        PassphrasePanel(detail, s.passphrases, s.passphraseError, s.passphraseBusy, auth.signedIn, passphraseActions, onSignIn = { nav.signIn() }, onShowOpen = showOpen,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verifyError = s.verifyError)
                     }
                     val colors = missionColors(detail.orderedMissions.size)
                     itemsIndexed(detail.orderedMissions, key = { i, m -> "m$i" + (m.id ?: "") }) { index, mission ->
@@ -347,7 +361,7 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                             if (step.isPassphrase && mission.id != null) WaypointAnswer(
                                 missionId = mission.id, missionIndex = index, stepIndex = stepIndex, deleted = BannerFacts.isDeletedPassphraseStep(step),
                                 listing = s.passphrases, signedIn = auth.signedIn, busy = s.passphraseBusy, filledIds = s.filledIds, vm = vm, detail = detail,
-                                onSignIn = { nav.signIn() }, startOpen = openAdding,
+                                onSignIn = { nav.signIn() }, startOpen = openAdding, startShown = revealAnswers,
                             )
                         }
                     }
@@ -358,7 +372,7 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
         }
     }
     if (art && s.detail != null) ArtViewer(s.detail!!) { art = false }
-    if (s.donePrompt && s.detail != null) DonePrompt(s.detail!!, s.passphrases, s.filledIds, s.passphraseBusy, vm, onOneByOne = showOpen)
+    if (s.donePrompt != null && s.detail != null) DonePrompt(s.detail!!, s, passphraseActions, onOneByOne = showOpen, onShowAnswers = showAnswers, onSignIn = { nav.signIn() }, signedIn = auth.signedIn)
 }
 
 /** LazyColumn index of the first mission card. */

@@ -37,6 +37,7 @@
   "Already have another overlay app, like Bannergress Overlay? Share this banner’s Bannergress link with it.",
   "Alternative {number}",
   "An open-source front-end for banners",
+  "Android app; scan a QR code to open the download on your phone",
   "Answer for mission {mission}, waypoint {waypoint}",
   "Answer known",
   "Answer suggested",
@@ -117,6 +118,7 @@
   "Banners near you",
   "Banners, cities or regions",
   "Best match",
+  "Bronze: at least 1 agent who didn’t add the answers confirmed them after doing the banner.",
   "Browse Banners",
   "Browse banners in this place",
   "Browse place",
@@ -129,6 +131,7 @@
   "Cancel",
   "Cancel generation",
   "Capture or upgrade",
+  "Check the answers at the waypoints below. When they are all correct, verify them: the banner gets the gold medal.",
   "Checking...",
   "Choose at least one Banner Together comparison alternative.",
   "Choose at least one comparison alternative.",
@@ -293,6 +296,8 @@
   "Go to my area",
   "Go to my location",
   "Goes offline on {date}",
+  "Gold: confirmed by the author",
+  "Gold: the banner’s author confirmed them, with an agent name verified on Bannergress.",
   "Google Maps directions to the first waypoint",
   "Google doesn’t allow signing in inside an app’s built-in browser, and Bannergress signs you in with Google.",
   "Google doesn’t allow signing in inside {app}’s built-in browser, and Bannergress signs you in with Google.",
@@ -332,8 +337,6 @@
   "Invite snapshot timestamp is in the future.",
   "It asked for a passphrase.",
   "It asked for {count} passphrases.",
-  "It's right",
-  "It's wrong",
   "Join live room",
   "Join on Telegram",
   "Join room",
@@ -490,6 +493,7 @@
   "No results found for \"{query}\".",
   "No start-point coordinates are available for navigation.",
   "No, enter them one by one",
+  "No, something was wrong",
   "No-loop mode is enabled, so the generator is building an open route instead of forcing a return to the start.",
   "Not in the plan",
   "Not listed",
@@ -513,6 +517,7 @@
   "One JSON file with everything OpenBanners stores for your account. Once an hour.",
   "One big button opens each mission in Ingress and copies its passphrase",
   "Online",
+  "Only confirmations of the answers as they are now count. When an answer changes, the medal starts over.",
   "Only to do banners",
   "Only you can see these.",
   "Open",
@@ -554,6 +559,7 @@
   "Optional hard route-distance floor.",
   "Optional. If set, this portal must be the final portal in the reroute.",
   "Order",
+  "Other agents now see that these answers were confirmed.",
   "Other services your browser contacts",
   "Overlay app for Android",
   "Overlay backup: when you tap “Back up to OpenBanners” in the OpenBanners Overlay app, its settings (overlay, card, route map and compass options) are saved under your Bannergress account and replace the previous backup. For that the app gets a one-time code from this website, never your Bannergress sign-in, and its access ends after 15 minutes. Your location and progress aren't part of it.",
@@ -587,6 +593,7 @@
   "Privacy of the OpenBanners Overlay app",
   "Province",
   "Publish",
+  "QR code for {name}",
   "Read more",
   "Read-only link",
   "Read-only link copied. People with it can look, not change.",
@@ -625,6 +632,7 @@
   "Saved on this device and synced with your account.",
   "Saved on this device.",
   "Saving…",
+  "Scan a QR code with your Android phone to open that link there.",
   "Scope",
   "Search",
   "Search Bannergress places and banners on OpenBanners.",
@@ -688,6 +696,7 @@
   "Signed in with Bannergress",
   "Signed in with Bannergress as {agent}",
   "Signing in",
+  "Silver: at least 3 such agents confirmed them.",
   "Skip to content",
   "Snapshot invite copied.",
   "Snapshot invites support at most {count} to-do banners. Choose a more specific place.",
@@ -744,6 +753,7 @@
   "That’s the mission number. Are the other passphrases also just their mission number?",
   "The Bannergress to-do list exceeded the safe page limit.",
   "The answer",
+  "The answers changed in the meantime. Have a look at them again.",
   "The app didn’t open. Open this page in your browser and try again there, or install or update the app below.",
   "The app only gets access to its own settings backup, for 15 minutes. Your Bannergress sign-in stays in this browser.",
   "The author asked not to publish passphrases for their banners.",
@@ -792,8 +802,6 @@
   "This Android app is no longer updated. Open openbanners.org in Chrome and choose “Install app” from its menu.",
   "This Banner Together invite is not valid.",
   "This Bannergress place could not be loaded.",
-  "This answer is right: {answer}",
-  "This answer is wrong: {answer}",
   "This banner does not contain enough unique portals to build a reroute with 6 missions.",
   "This banner does not have a valid start point.",
   "This banner doesn’t exist (any more) on Bannergress.",
@@ -847,6 +855,7 @@
   "Use Bannergress Overlay",
   "Use my location",
   "Using browser-cached comparison data from {date} ({age}).",
+  "Verify these answers as the author",
   "Verify your agent name on Bannergress to use this.",
   "View on Bannergress",
   "View on Intel",
@@ -863,13 +872,16 @@
   "Waypoint",
   "Waypoints",
   "Waypoints of mission {number}",
+  "Were these passphrases correct?",
   "What OpenBanners stores and logs, and how to delete it.",
+  "What do the medals mean?",
   "What happens when you sign in",
   "What is stored when you use these features",
   "What the server logs",
   "Where to look",
   "Whether its passphrases were the mission numbers.",
   "Yes, fill in the other {count}",
+  "Yes, they were correct",
   "Yes, use the mission numbers",
   "You",
   "You ({agent})",
@@ -882,6 +894,7 @@
   "You need at least {portals} imported portals for a {missions}-mission reroute.",
   "You sign in on Bannergress's own page (with Google). Your sign-in is kept in your browser. It's only sent to the OpenBanners server for notes, plans, synced settings, passphrases, the Overlay backup, downloading your data and the Telegram invite, so the server can ask Bannergress who you are. The server doesn't store it.",
   "You stopped sharing your lists.",
+  "You verified these answers as the author.",
   "Your Bannergress account ID, together with what you save: notes, Mission Day plans, passphrase answers and votes, translation suggestions, your settings and your Overlay backup.",
   "Your Bannergress lists",
   "Your Bannergress lists remain private after joining.",
@@ -948,14 +961,12 @@
   "visible from {date}, unless the author objects",
   "waiting for you to publish it",
   "{bot} will send you personal invite links. Each one works once and expires after 15 minutes.",
-  "{count} confirmed",
   "{count} connected",
   "{count} disabled",
   "{count} done",
   "{count} hidden",
   "{count} in invite",
   "{count} required",
-  "{count} say it’s wrong",
   "{count} shared",
   "{count} to do",
   "{count} waiting",
@@ -990,6 +1001,10 @@
   {
    "one": "{count} answer is filled in as the mission number. A moderator checks it before it shows.",
    "other": "{count} answers are filled in as the mission number. A moderator checks them before they show."
+  },
+  {
+   "one": "{count} answer isn’t known yet.",
+   "other": "{count} answers aren’t known yet."
   },
   {
    "one": "{count} answer, from {date}",
@@ -1116,6 +1131,10 @@
    "other": "Banner artwork: {count} mission tiles, {width} per row."
   },
   {
+   "one": "Bronze: confirmed by {count} agent",
+   "other": "Bronze: confirmed by {count} agents"
+  },
+  {
    "one": "Cached results from {count} minute ago",
    "other": "Cached results from {count} minutes ago"
   },
@@ -1146,6 +1165,10 @@
   {
    "one": "Found {count} unique route so far.",
    "other": "Found {count} unique routes so far."
+  },
+  {
+   "one": "Gold: confirmed by the author and {count} agent",
+   "other": "Gold: confirmed by the author and {count} agents"
   },
   {
    "one": "It asked for {total} passphrases, and {count} answer isn’t known yet.",
@@ -1184,12 +1207,20 @@
    "other": "Show {count} banners"
   },
   {
+   "one": "Show {count} answer",
+   "other": "Show all {count} answers"
+  },
+  {
    "one": "Show all {count} country",
    "other": "Show all {count} countries"
   },
   {
    "one": "Show all {count} place",
    "other": "Show all {count} places"
+  },
+  {
+   "one": "Silver: confirmed by {count} agent",
+   "other": "Silver: confirmed by {count} agents"
   },
   {
    "one": "Synced {count} banner list state from Bannergress.",

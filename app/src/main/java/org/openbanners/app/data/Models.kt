@@ -170,9 +170,26 @@ data class PassphraseListing(
     val pendingDays: Int = 30,
     val viewer: Viewer? = null,
     val answers: List<PassphraseAnswer> = emptyList(),
+    /** Who confirmed the current live answers ("Were these passphrases correct?" Yes); null from older servers. */
+    val confirmations: Confirmations? = null,
 ) {
     @Serializable
     data class Viewer(val agent: String? = null, val isAuthor: Boolean = false)
+
+    /**
+     * answerSet: hash of the live answers (null without any); agents: confirmations by non-authors; others: those of
+     * them who didn't add any of the answers (what the medal counts); author: a verified author confirmed them or wrote
+     * them all; level: "none" | "bronze" | "silver" | "gold" (null from older servers); mine: only when signed in.
+     */
+    @Serializable
+    data class Confirmations(
+        val answerSet: String? = null,
+        val agents: Int = 0,
+        val others: Int? = null,
+        val author: Boolean = false,
+        val level: String? = null,
+        val mine: Boolean = false,
+    )
 
     val isBlocked: Boolean get() = blocked != null && blocked.toString() != "null"
 

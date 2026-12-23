@@ -1,0 +1,1 @@
+Passphrases get a medal, as on openbanners.org: 🥉 bronze when an agent confirmed the answers after doing the banner, 🥈 silver at 3 agents, 🥇 gold when the banner's author verified them. After you mark a banner done, the app asks whether the known passphrases were correct. The per-answer right/wrong buttons are gone; use "Suggest a different answer" for a wrong one.

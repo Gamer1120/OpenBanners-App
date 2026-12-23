@@ -39,6 +39,7 @@
   "Already have another overlay app, like Bannergress Overlay? Share this banner’s Bannergress link with it.": "Bannergress Overlay など別のオーバーレイアプリをお持ちですか？このバナーの Bannergress リンクをそのアプリに共有してください。",
   "Alternative {number}": "候補 {number}",
   "An open-source front-end for banners": "バナーのためのオープンソースのフロントエンド",
+  "Android app; scan a QR code to open the download on your phone": "Android アプリ。QR コードをスキャンしてスマートフォンでダウンロードを開けます",
   "Answer for mission {mission}, waypoint {waypoint}": "ミッション {mission}、ウェイポイント {waypoint} の答え",
   "Answer known": "答えが判明",
   "Answer suggested": "答えを提案済み",
@@ -125,6 +126,10 @@
   "Banners near you": "近くのバナー",
   "Banners, cities or regions": "バナー、都市、地域",
   "Best match": "関連度順",
+  "Bronze: at least 1 agent who didn’t add the answers confirmed them after doing the banner.": "ブロンズ：答えを追加していないエージェント 1 人以上が、バナー完了後に確認しました。",
+  "Bronze: confirmed by {count} agents": {
+    "other": "ブロンズ：{count} 人のエージェントが確認済み"
+  },
   "Browse Banners": "バナーを見る",
   "Browse banners in this place": "この場所のバナーを見る",
   "Browse place": "場所を見る",
@@ -140,6 +145,7 @@
   "Cancel": "キャンセル",
   "Cancel generation": "生成をキャンセル",
   "Capture or upgrade": "キャプチャーまたはアップグレード",
+  "Check the answers at the waypoints below. When they are all correct, verify them: the banner gets the gold medal.": "下のウェイポイントで答えを確認してください。すべて正しければ確認すると、バナーにゴールドメダルが付きます。",
   "Checking...": "確認中...",
   "Choose at least one Banner Together comparison alternative.": "Banner Together の比較候補を1つ以上選んでください。",
   "Choose at least one comparison alternative.": "比較候補を1つ以上選んでください。",
@@ -325,6 +331,11 @@
   "Go to my area": "自分の周辺へ移動",
   "Go to my location": "現在地へ移動",
   "Goes offline on {date}": "{date} にオフライン",
+  "Gold: confirmed by the author": "ゴールド：作者が確認済み",
+  "Gold: confirmed by the author and {count} agents": {
+    "other": "ゴールド：作者と {count} 人のエージェントが確認済み"
+  },
+  "Gold: the banner’s author confirmed them, with an agent name verified on Bannergress.": "ゴールド：Bannergress で認証済みのエージェント名を持つバナーの作者が確認しました。",
   "Google Maps directions to the first waypoint": "最初のウェイポイントまでの Google マップの経路",
   "Google doesn’t allow signing in inside an app’s built-in browser, and Bannergress signs you in with Google.": "Google はアプリ内蔵ブラウザでのサインインを許可しておらず、Bannergress のサインインには Google を使います。",
   "Google doesn’t allow signing in inside {app}’s built-in browser, and Bannergress signs you in with Google.": "Google は {app} の内蔵ブラウザでのサインインを許可しておらず、Bannergress のサインインには Google を使います。",
@@ -367,8 +378,6 @@
   "It asked for {total} passphrases, and {count} answers aren’t known yet.": {
     "other": "パスフレーズが {total} 個必要で、そのうち {count} 個の答えはまだ判明していません。"
   },
-  "It's right": "正しい",
-  "It's wrong": "間違っている",
   "Join live room": "ライブルームに参加",
   "Join on Telegram": "Telegram に参加",
   "Join room": "ルームに参加",
@@ -531,6 +540,7 @@
   "No results found for \"{query}\".": "「{query}」の検索結果はありません。",
   "No start-point coordinates are available for navigation.": "ナビに使えるスタート地点の座標がありません。",
   "No, enter them one by one": "いいえ、1つずつ入力します",
+  "No, something was wrong": "いいえ、違うものがありました",
   "No-loop mode is enabled, so the generator is building an open route instead of forcing a return to the start.": "ループなしモードが有効なため、スタートに戻らない開いたルートを生成しています。",
   "Not in the plan": "プランにない",
   "Not listed": "未登録",
@@ -557,6 +567,7 @@
   "One JSON file with everything OpenBanners stores for your account. Once an hour.": "OpenBanners があなたのアカウントについて保存しているすべてを 1 つの JSON ファイルで。1 時間に 1 回まで。",
   "One big button opens each mission in Ingress and copies its passphrase": "大きなボタンひとつで各ミッションを Ingress で開き、パスフレーズをコピーします",
   "Online": "オンライン",
+  "Only confirmations of the answers as they are now count. When an answer changes, the medal starts over.": "現在の答えに対する確認だけが数えられます。答えが変わるとメダルはやり直しになります。",
   "Only to do banners": "やることバナーのみ",
   "Only you can see these.": "これはあなただけに表示されます。",
   "Open": "開く",
@@ -598,6 +609,7 @@
   "Optional hard route-distance floor.": "任意のルート距離の厳密な下限。",
   "Optional. If set, this portal must be the final portal in the reroute.": "任意。設定すると、このポータルがリルートの最後のポータルになります。",
   "Order": "順番",
+  "Other agents now see that these answers were confirmed.": "これらの答えが確認されたことが他のエージェントに表示されます。",
   "Other services your browser contacts": "ブラウザが接続するほかのサービス",
   "Overlay app for Android": "Android 用 Overlay アプリ",
   "Overlay backup: when you tap “Back up to OpenBanners” in the OpenBanners Overlay app, its settings (overlay, card, route map and compass options) are saved under your Bannergress account and replace the previous backup. For that the app gets a one-time code from this website, never your Bannergress sign-in, and its access ends after 15 minutes. Your location and progress aren't part of it.": "Overlay のバックアップ：OpenBanners Overlay アプリで「Back up to OpenBanners」をタップすると、アプリの設定（オーバーレイ、カード、ルートマップ、コンパス）が Bannergress アカウントに保存され、前のバックアップと置き換わります。そのためにアプリはこのサイトから使い捨てのコードを受け取ります。Bannergress のサインイン情報が渡ることはなく、アプリのアクセスは 15 分で終わります。位置情報や進み具合は含まれません。",
@@ -637,6 +649,7 @@
   "Privacy of the OpenBanners Overlay app": "OpenBanners Overlay アプリのプライバシー",
   "Province": "州・県",
   "Publish": "公開",
+  "QR code for {name}": "{name} の QR コード",
   "Read more": "続きを読む",
   "Read-only link": "閲覧専用リンク",
   "Read-only link copied. People with it can look, not change.": "閲覧専用リンクをコピーしました。リンクを持っている人は見られますが、変更はできません。",
@@ -678,6 +691,7 @@
   "Saved on this device and synced with your account.": "この端末に保存し、アカウントと同期しています。",
   "Saved on this device.": "この端末に保存しました。",
   "Saving…": "保存中…",
+  "Scan a QR code with your Android phone to open that link there.": "Android スマートフォンで QR コードをスキャンすると、そのリンクをスマートフォンで開けます。",
   "Scope": "範囲",
   "Search": "検索",
   "Search Bannergress places and banners on OpenBanners.": "OpenBanners で Bannergress の場所とバナーを検索します。",
@@ -712,6 +726,9 @@
   "Shortest first": "短い順",
   "Show": "表示",
   "Show all in view": "表示中のすべてを表示",
+  "Show all {count} answers": {
+    "other": "{count} 件の答えをすべて表示"
+  },
   "Show all {count} countries": {
     "other": "全 {count} か国を表示"
   },
@@ -753,6 +770,10 @@
   "Signed in with Bannergress": "Bannergress でサインイン済み",
   "Signed in with Bannergress as {agent}": "{agent} として Bannergress でサインイン済み",
   "Signing in": "サインイン",
+  "Silver: at least 3 such agents confirmed them.": "シルバー：そのようなエージェント 3 人以上が確認しました。",
+  "Silver: confirmed by {count} agents": {
+    "other": "シルバー：{count} 人のエージェントが確認済み"
+  },
   "Skip to content": "コンテンツへスキップ",
   "Snapshot invite copied.": "スナップショット招待をコピーしました。",
   "Snapshot invites support at most {count} to-do banners. Choose a more specific place.": "スナップショット招待で扱えるやることバナーは最大 {count} 件です。より狭い場所を選んでください。",
@@ -812,6 +833,7 @@
   "That’s the mission number. Are the other passphrases also just their mission number?": "これはミッション番号です。ほかのパスフレーズもミッション番号ですか?",
   "The Bannergress to-do list exceeded the safe page limit.": "Bannergress のやることリストがページ数の安全上限を超えました。",
   "The answer": "答え",
+  "The answers changed in the meantime. Have a look at them again.": "その間に答えが変わりました。もう一度確認してください。",
   "The app didn’t open. Open this page in your browser and try again there, or install or update the app below.": "アプリが開きませんでした。このページをブラウザーで開いてもう一度試すか、下からアプリをインストールまたは更新してください。",
   "The app only gets access to its own settings backup, for 15 minutes. Your Bannergress sign-in stays in this browser.": "アプリがアクセスできるのは自分の設定のバックアップだけで、期限は 15 分です。Bannergress のサインイン情報はこのブラウザから出ません。",
   "The author asked not to publish passphrases for their banners.": "作者は自分のバナーのパスフレーズを公開しないよう求めています。",
@@ -863,8 +885,6 @@
   "This Android app is no longer updated. Open openbanners.org in Chrome and choose “Install app” from its menu.": "この Android アプリは今後更新されません。Chrome で openbanners.org を開き、メニューから「アプリをインストール」を選んでください。",
   "This Banner Together invite is not valid.": "この Banner Together の招待は無効です。",
   "This Bannergress place could not be loaded.": "この Bannergress の場所を読み込めませんでした。",
-  "This answer is right: {answer}": "この答えは正しい: {answer}",
-  "This answer is wrong: {answer}": "この答えは間違っている: {answer}",
   "This banner does not contain enough unique portals to build a reroute with 6 missions.": "このバナーには、6ミッションのリルートを作るのに十分な数のユニークポータルがありません。",
   "This banner does not have a valid start point.": "このバナーには有効なスタート地点がありません。",
   "This banner doesn’t exist (any more) on Bannergress.": "このバナーは Bannergress に存在しません（削除された可能性があります）。",
@@ -924,6 +944,7 @@
   "Using {count} parallel search workers.": {
     "other": "{count} 個の並列検索ワーカーを使用しています。"
   },
+  "Verify these answers as the author": "作者としてこれらの答えを確認",
   "Verify your agent name on Bannergress to use this.": "この機能を使うには Bannergress でエージェント名を認証してください。",
   "View on Bannergress": "Bannergress で見る",
   "View on Intel": "Intel で見る",
@@ -940,7 +961,9 @@
   "Waypoint": "ウェイポイント",
   "Waypoints": "ウェイポイント",
   "Waypoints of mission {number}": "ミッション {number} のウェイポイント",
+  "Were these passphrases correct?": "これらのパスフレーズは正しかったですか?",
   "What OpenBanners stores and logs, and how to delete it.": "OpenBanners が保存・記録するものと、その削除方法。",
+  "What do the medals mean?": "メダルの意味は?",
   "What happens when you sign in": "サインイン時に行われること",
   "What is stored when you use these features": "これらの機能を使うと保存されるもの",
   "What the server logs": "サーバーが記録するもの",
@@ -950,6 +973,7 @@
     "other": "ルート全体 · {count} ミッション · {distance}"
   },
   "Yes, fill in the other {count}": "はい、残りの {count} 件を入力",
+  "Yes, they were correct": "はい、正しかったです",
   "Yes, use the mission numbers": "はい、ミッション番号を使う",
   "You": "あなた",
   "You ({agent})": "あなた ({agent})",
@@ -968,6 +992,7 @@
   "You stopped sharing. {count} disconnected peers will receive the withdrawal if they reconnect.": {
     "other": "共有を停止しました。切断中の {count} 件のピアは、再接続すると取り消しを受信します。"
   },
+  "You verified these answers as the author.": "作者としてこれらの答えを確認しました。",
   "Your Bannergress account ID, together with what you save: notes, Mission Day plans, passphrase answers and votes, translation suggestions, your settings and your Overlay backup.": "Bannergress アカウントの ID と、あなたが保存したもの：メモ、ミッションデイのプラン、パスフレーズの回答と投票、翻訳の提案、設定、Overlay のバックアップ。",
   "Your Bannergress lists": "あなたの Bannergress リスト",
   "Your Bannergress lists remain private after joining.": "参加後も Bannergress リストは非公開のままです。",
@@ -1046,6 +1071,9 @@
   "{count} answers are filled in as the mission number. A moderator checks them before they show.": {
     "other": "{count} 件の答えをミッション番号で入力しました。表示される前にモデレーターが確認します。"
   },
+  "{count} answers aren’t known yet.": {
+    "other": "{count} 件の答えはまだわかっていません。"
+  },
   "{count} answers, from {date}": {
     "other": "{count} 件の答え ({date} から)"
   },
@@ -1058,7 +1086,6 @@
   "{count} banners here": {
     "other": "ここに {count} バナー"
   },
-  "{count} confirmed": "{count} 件確認済み",
   "{count} connected": "{count} 人接続中",
   "{count} disabled": "{count} 件無効",
   "{count} done": "{count} 完了",
@@ -1110,7 +1137,6 @@
   "{count} saved reroutes": {
     "other": "保存したリルート {count} 件"
   },
-  "{count} say it’s wrong": "{count} 人が間違いと報告",
   "{count} shared": "{count} 件共有",
   "{count} shared list entries are no longer available in this place catalog.": {
     "other": "共有されたリスト項目のうち {count} 件は、この場所のカタログにもうありません。"

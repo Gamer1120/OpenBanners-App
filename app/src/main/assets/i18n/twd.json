@@ -40,6 +40,7 @@
   "Already have another overlay app, like Bannergress Overlay? Share this banner’s Bannergress link with it.": "Hebt iej al n andere overlay-app, zo as Bannergress Overlay? Deel de Bannergress-link van disse banner dermet.",
   "Alternative {number}": "Alternatief {number}",
   "An open-source front-end for banners": "n Open-source front-end veur banners",
+  "Android app; scan a QR code to open the download on your phone": "Android-app; scan n QR-code um de download op oew telefoon te openn",
   "Answer for mission {mission}, waypoint {waypoint}": "Antwoord veur missie {mission}, waypoint {waypoint}",
   "Answer known": "Antwoord is bekend",
   "Answer suggested": "Antwoord veuresteld",
@@ -128,6 +129,11 @@
   "Banners near you": "Banners dichtbie oe",
   "Banners, cities or regions": "Banners, stedn of regio's",
   "Best match": "Past t beste",
+  "Bronze: at least 1 agent who didn’t add the answers confirmed them after doing the banner.": "Brons: minstns 1 agent die de antwoordn nich zelf hef toegevoegd, hef ze noa t doon van de banner bevestigd.",
+  "Bronze: confirmed by {count} agents": {
+    "one": "Brons: bevestigd duur {count} agent",
+    "other": "Brons: bevestigd duur {count} agents"
+  },
   "Browse Banners": "Banners bekiekn",
   "Browse banners in this place": "Banners in disse plaatse bekiekn",
   "Browse place": "Plaatse bekiekn",
@@ -144,6 +150,7 @@
   "Cancel": "Annuleern",
   "Cancel generation": "Genereern annuleern",
   "Capture or upgrade": "Veroavern of upgradn",
+  "Check the answers at the waypoints below. When they are all correct, verify them: the banner gets the gold medal.": "Kiek de antwoordn bie de waypoints hieronder noa. Klopt ze allemoal, bevestig ze dan: de banner krig de goudn medaille.",
   "Checking...": "An t controleern...",
   "Choose at least one Banner Together comparison alternative.": "Kies op zien minst één Banner Together-vergeliekingsalternatief.",
   "Choose at least one comparison alternative.": "Kies op zien minst één vergeliekingsalternatief.",
@@ -336,6 +343,12 @@
   "Go to my area": "Noar mien umgeving",
   "Go to my location": "Noar mien locatie",
   "Goes offline on {date}": "Geet offline op {date}",
+  "Gold: confirmed by the author": "Goud: bevestigd duur de maker",
+  "Gold: confirmed by the author and {count} agents": {
+    "one": "Goud: bevestigd duur de maker en {count} agent",
+    "other": "Goud: bevestigd duur de maker en {count} agents"
+  },
+  "Gold: the banner’s author confirmed them, with an agent name verified on Bannergress.": "Goud: de maker van de banner hef ze bevestigd, met n op Bannergress geverifieerde agentnaam.",
   "Google Maps directions to the first waypoint": "Google Maps-routebeschrieving noar t eerste waypoint",
   "Google doesn’t allow signing in inside an app’s built-in browser, and Bannergress signs you in with Google.": "Google steet anmeldn in de ingeboewde browser van n app nich too, en Bannergress meldt oe an via Google.",
   "Google doesn’t allow signing in inside {app}’s built-in browser, and Bannergress signs you in with Google.": "Google steet anmeldn in de ingeboewde browser van {app} nich too, en Bannergress meldt oe an via Google.",
@@ -379,8 +392,6 @@
     "one": "Der wör um {total} passphrases evroagd, en {count} antwoord is nog nich bekend.",
     "other": "Der wör um {total} passphrases evroagd, en {count} antwoorden bint nog nich bekend."
   },
-  "It's right": "Klopt",
-  "It's wrong": "Klopt nich",
   "Join live room": "Live kamer binnengoan",
   "Join on Telegram": "Lid wördn op Telegram",
   "Join room": "Kamer binnengoan",
@@ -545,6 +556,7 @@
   "No results found for \"{query}\".": "Gin resultoatn veur \"{query}\".",
   "No start-point coordinates are available for navigation.": "Der bint gin coördinatn van t startpunt beschikboar veur navigatie.",
   "No, enter them one by one": "Nee, ik vul ze een veur een in",
+  "No, something was wrong": "Nee, der was wat mis",
   "No-loop mode is enabled, so the generator is building an open route instead of forcing a return to the start.": "Modus zonder rondken steet an, dus de generator maakt n open route in plaatse van trugge te goan noar t begin.",
   "Not in the plan": "Nich in t plan",
   "Not listed": "Nich in n lieste",
@@ -572,6 +584,7 @@
   "One JSON file with everything OpenBanners stores for your account. Once an hour.": "Eén JSON-bestand met alles wat OpenBanners veur oew account bewoart. Eén keer in t uur.",
   "One big button opens each mission in Ingress and copies its passphrase": "Eén grote knop döt elke missie open in Ingress en kopieert de passphrase",
   "Online": "Online",
+  "Only confirmations of the answers as they are now count. When an answer changes, the medal starts over.": "Alleen bevestigingn van de antwoordn zo as ze no bint teln met. Verandert der n antwoord, dan begint de medaille opniej.",
   "Only to do banners": "Alleen te-doonbanners",
   "Only you can see these.": "Alleen iej könt disse zeen.",
   "Open": "Openn",
@@ -613,6 +626,7 @@
   "Optional hard route-distance floor.": "Optionele harde grens noar beneedn veur de routeasstand.",
   "Optional. If set, this portal must be the final portal in the reroute.": "Optioneel. As iej dit instelt, mot disse portal de leste portal van de neie route wean.",
   "Order": "Volgorde",
+  "Other agents now see that these answers were confirmed.": "Andere agents zeet no dat disse antwoordn bevestigd bint.",
   "Other services your browser contacts": "Aandere dienstn woar oew browser contact met maakt",
   "Overlay app for Android": "Overlay-app veur Android",
   "Overlay backup: when you tap “Back up to OpenBanners” in the OpenBanners Overlay app, its settings (overlay, card, route map and compass options) are saved under your Bannergress account and replace the previous backup. For that the app gets a one-time code from this website, never your Bannergress sign-in, and its access ends after 15 minutes. Your location and progress aren't part of it.": "Overlay-backup: as iej in de OpenBanners Overlay-app op “Back up to OpenBanners” tikt, wördt de instellingn dervan (overlay, kaartken, routekaart en kompas) onder oew Bannergress-account bewoard en vervangt zee de veurige backup. De app krig doarveur n eenmoalige code van disse website, nooit oew Bannergress-anmelding, en de toegang van de app stopt noa 15 menuutn. Oew locatie en veurtgang heurt der nich bie.",
@@ -654,6 +668,7 @@
   "Privacy of the OpenBanners Overlay app": "Privacy bie de app OpenBanners Overlay",
   "Province": "Provincie",
   "Publish": "Publiceern",
+  "QR code for {name}": "QR-code veur {name}",
   "Read more": "Mear leazn",
   "Read-only link": "Link alleen veur kiekn",
   "Read-only link copied. People with it can look, not change.": "Link alleen veur kiekn ekopieerd. Wel hum hef, kan kiekn mer nich wiezign.",
@@ -696,6 +711,7 @@
   "Saved on this device and synced with your account.": "Opsloagn op dit apparaat en esynchroniseerd met oew account.",
   "Saved on this device.": "Opsloagn op dit apparaat.",
   "Saving…": "An t opsloan…",
+  "Scan a QR code with your Android phone to open that link there.": "Scan n QR-code met oew Android-telefoon um dee link doar open te maakn.",
   "Scope": "Bereik",
   "Search": "Zeukn",
   "Search Bannergress places and banners on OpenBanners.": "Zeuk Bannergress-plaatsn en -banners op OpenBanners.",
@@ -731,6 +747,10 @@
   "Shortest first": "Kortste eerst",
   "Show": "Loat zeen",
   "Show all in view": "Alles in beeld loatn zeen",
+  "Show all {count} answers": {
+    "one": "{count} antwoord loatn zeen",
+    "other": "Alle {count} antwoordn loatn zeen"
+  },
   "Show all {count} countries": {
     "one": "Alle {count} land loatn zeen",
     "other": "Alle {count} landn loatn zeen"
@@ -775,6 +795,11 @@
   "Signed in with Bannergress": "Anmeld met Bannergress",
   "Signed in with Bannergress as {agent}": "Anmeld met Bannergress as {agent}",
   "Signing in": "An t anmeldn",
+  "Silver: at least 3 such agents confirmed them.": "Zilver: minstns 3 van zukke agents hebt ze bevestigd.",
+  "Silver: confirmed by {count} agents": {
+    "one": "Zilver: bevestigd duur {count} agent",
+    "other": "Zilver: bevestigd duur {count} agents"
+  },
   "Skip to content": "Noar inhold",
   "Snapshot invite copied.": "Snapshot-oetnödiging ekopieerd.",
   "Snapshot invites support at most {count} to-do banners. Choose a more specific place.": "Snapshot-oetnödigingn könt nich mear as {count} te-doonbanners an. Kies n preciezere plaatse.",
@@ -835,6 +860,7 @@
   "That’s the mission number. Are the other passphrases also just their mission number?": "Dat is t missienummer. Bint de aandere passphrases ook gewoon eer missienummer?",
   "The Bannergress to-do list exceeded the safe page limit.": "De Bannergress-te-doonlieste was groter as de veilige paginalimiet.",
   "The answer": "t Antwoord",
+  "The answers changed in the meantime. Have a look at them again.": "De antwoordn bint ondertussen veranderd. Bekiek ze nog ens.",
   "The app didn’t open. Open this page in your browser and try again there, or install or update the app below.": "De app gung nich open. Maak disse pagina open in oew browser en perbeer t doar nog n keer, of installeer of biewerk de app hieronder.",
   "The app only gets access to its own settings backup, for 15 minutes. Your Bannergress sign-in stays in this browser.": "De app krig alleen toegang tut zien eegn backup van instellingn, veur 15 menuutn. Oew Bannergress-anmelding blif in disse browser.",
   "The author asked not to publish passphrases for their banners.": "De maker hef evroagd gin passphrases te publiceern veur de eegn banners.",
@@ -887,8 +913,6 @@
   "This Android app is no longer updated. Open openbanners.org in Chrome and choose “Install app” from its menu.": "Disse Android-app wördt nich mear biewerkt. Maak openbanners.org open in Chrome en kies doar “App installeren” in t menu.",
   "This Banner Together invite is not valid.": "Disse Banner Together-oetnödiging is ongeldig.",
   "This Bannergress place could not be loaded.": "Kon disse Bannergress-plaatse nich loadn.",
-  "This answer is right: {answer}": "Dit antwoord is good: {answer}",
-  "This answer is wrong: {answer}": "Dit antwoord is fout: {answer}",
   "This banner does not contain enough unique portals to build a reroute with 6 missions.": "Disse banner hef nich genog unieke portals um n neie route met 6 missies te maakn.",
   "This banner does not have a valid start point.": "Disse banner hef gin geldig startpunt.",
   "This banner doesn’t exist (any more) on Bannergress.": "Disse banner besteet nich (mear) op Bannergress.",
@@ -950,6 +974,7 @@
     "one": "{count} parallelle zeukworker in gebruuk.",
     "other": "{count} parallelle zeukworkers in gebruuk."
   },
+  "Verify these answers as the author": "Bevestig disse antwoordn as maker",
   "Verify your agent name on Bannergress to use this.": "Verifieer oew agentnaam op Bannergress um dit te gebruukn.",
   "View on Bannergress": "Bekiekn op Bannergress",
   "View on Intel": "Bekiekn op Intel",
@@ -966,7 +991,9 @@
   "Waypoint": "Waypoint",
   "Waypoints": "Waypoints",
   "Waypoints of mission {number}": "Waypoints van missie {number}",
+  "Were these passphrases correct?": "Wassen disse passphrases goed?",
   "What OpenBanners stores and logs, and how to delete it.": "Wat OpenBanners bewaart en logt, en hoo iej t votdoot.",
+  "What do the medals mean?": "Wat betekent de medailles?",
   "What happens when you sign in": "Wat der gebeurt as iej oe anmeldt",
   "What is stored when you use these features": "Wat der bewaard wördt as iej disse functies gebruukt",
   "What the server logs": "Wat de server in de logs zet",
@@ -977,6 +1004,7 @@
     "other": "Hele route · {count} missies · {distance}"
   },
   "Yes, fill in the other {count}": "Jao, vul de aandere {count} in",
+  "Yes, they were correct": "Jao, ze wassen goed",
   "Yes, use the mission numbers": "Jao, gebruuk de missienummers",
   "You": "Iej",
   "You ({agent})": "Iej ({agent})",
@@ -997,6 +1025,7 @@
     "one": "Iej deelt nich mear. {count} verbrookn peer krig de intrekking as die weer verbinding maakt.",
     "other": "Iej deelt nich mear. {count} verbrookn peers kriegt de intrekking as zee weer verbinding maakt."
   },
+  "You verified these answers as the author.": "Iej hebt disse antwoordn as maker bevestigd.",
   "Your Bannergress account ID, together with what you save: notes, Mission Day plans, passphrase answers and votes, translation suggestions, your settings and your Overlay backup.": "Oew Bannergress-account-ID, tegaere met wat iej opsloat: notities, Mission Day-plannen, passphrase-antwoordn en stemmen, vertoalveurstelln, oew instellingn en oew Overlay-backup.",
   "Your Bannergress lists": "Oew Bannergress-liestn",
   "Your Bannergress lists remain private after joining.": "Oew Bannergress-liestn blievt privé as iej metdoot.",
@@ -1079,6 +1108,10 @@
     "one": "{count} antwoord is invuld as t missienummer. N moderator kik t noa veurdat t te zeen is.",
     "other": "{count} antwoordn bint invuld as t missienummer. N moderator kik ze noa veurdat ze te zeen bint."
   },
+  "{count} answers aren’t known yet.": {
+    "one": "{count} antwoord is nog nich bekend.",
+    "other": "{count} antwoordn bint nog nich bekend."
+  },
   "{count} answers, from {date}": {
     "one": "{count} antwoord, van {date}",
     "other": "{count} antwoordn, van {date}"
@@ -1095,7 +1128,6 @@
     "one": "{count} banner hier",
     "other": "{count} banners hier"
   },
-  "{count} confirmed": "{count} bevestigd",
   "{count} connected": "{count} verbonn",
   "{count} disabled": "{count} oetezet",
   "{count} done": "{count} doan",
@@ -1162,7 +1194,6 @@
     "one": "{count} opsloagn route",
     "other": "{count} opsloagn routes"
   },
-  "{count} say it’s wrong": "{count} zegt dat t nich klopt",
   "{count} shared": "{count} edeeld",
   "{count} shared list entries are no longer available in this place catalog.": {
     "one": "{count} edeeld liestitem is nich mear beschikbaar in de catalogus van disse plaatse.",
