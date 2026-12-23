@@ -65,3 +65,8 @@ Anything that writes to a real account:
 
 Try these once with a test account before the closed test. They use the website's request code, and unit tests
 cover them against a mock server.
+
+## Speed notes (2026-12-23)
+- Always build with `tools/build.sh`; plain `./gradlew` picks up Java 25 and fails.
+- Freshly booted emulator: dismiss "System UI isn't responding" before taking screenshots.
+- Play accepts only one change in review at a time: don't tag a new release within ~1 hour of the previous one, or first check that Play finished reviewing it. Never use `cancel_review` by accident.
