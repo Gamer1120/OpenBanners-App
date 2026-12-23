@@ -75,6 +75,8 @@ object PassphraseBodies {
     /** scope: "banner" or "all" (every banner of the author). */
     fun objectTo(scope: String) = buildJsonObject { put("action", "object"); put("scope", scope) }.toString()
     fun unblock(scope: String) = buildJsonObject { put("action", "unblock"); put("scope", scope) }.toString()
+    /** "Were these passphrases correct?" Yes: the confirmations.answerSet of the answers the person saw. */
+    fun confirm(answerSet: String) = buildJsonObject { put("answerSet", answerSet) }.toString()
 }
 
 private fun OpenBannersApi.bannerPath(id: String) = "/banners/" + BannerLinks.encodeSegment(id)
@@ -92,6 +94,14 @@ suspend fun OpenBannersApi.withdrawAnswers(bannerId: String, ids: List<Long>): P
 /** Author tools (verified author of the banner only). */
 suspend fun OpenBannersApi.authorAction(bannerId: String, body: String): PassphraseListing =
     ApiJson.decodeFromString(PassphraseListing.serializer(), call(bannerPath(bannerId) + "/author", "POST", body))
+
+/** Yes to "Were these passphrases correct?" (database only; 409 answers_changed when the answers changed since). */
+suspend fun OpenBannersApi.confirmAnswers(bannerId: String, answerSet: String): PassphraseListing =
+    ApiJson.decodeFromString(PassphraseListing.serializer(), call(bannerPath(bannerId) + "/confirmation", "POST", PassphraseBodies.confirm(answerSet)))
+
+/** Undo of confirmAnswers. */
+suspend fun OpenBannersApi.unconfirmAnswers(bannerId: String): PassphraseListing =
+    ApiJson.decodeFromString(PassphraseListing.serializer(), call(bannerPath(bannerId) + "/confirmation", "DELETE"))
 
 /** Banners of a verified agent with answers waiting for them. */
 suspend fun OpenBannersApi.authorNotices(): AuthorNotices = ApiJson.decodeFromString(AuthorNotices.serializer(), call("/me"))

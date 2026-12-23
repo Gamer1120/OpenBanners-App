@@ -19,6 +19,8 @@ import org.openbanners.app.data.ListType
 import org.openbanners.app.data.PassphraseBodies
 import org.openbanners.app.data.PassphraseListing
 import org.openbanners.app.data.authorAction
+import org.openbanners.app.data.confirmAnswers
+import org.openbanners.app.data.unconfirmAnswers
 import org.openbanners.app.data.saveUserSettings
 import org.openbanners.app.data.submitAnswers
 import org.openbanners.app.data.userSettings
@@ -46,7 +48,13 @@ data class DetailState(
     val note: String? = null,
     val noteSaving: Boolean = false,
     val message: String? = null,
-    val donePrompt: Boolean = false,
+    /** The after-Done prompt that's open: FILL (mission numbers?) or CONFIRM (were these correct?); null when closed. */
+    val donePrompt: BannerFacts.DonePromptKind? = null,
+    /** CONFIRM answered Yes: the prompt shows "Thanks!" with Undo. */
+    val answersConfirmed: Boolean = false,
+    val donePromptError: String? = null,
+    /** Error of the author's "Verify these answers as the author" (or its Undo) on the passphrase card. */
+    val verifyError: String? = null,
     val markDone: MarkDone = MarkDone.IDLE,
 )
 
@@ -144,32 +152,79 @@ class BannerDetailViewModel(private val c: AppContainer, private val id: String,
         }
     }
 
-    /** PassphraseDonePrompt: right after Done, while answers are missing, ask whether they were the mission numbers. */
+    /**
+     * PassphraseDonePrompt, right after Done: with live answers known, "Were these passphrases correct?" (not when you
+     * already confirmed them); with none known and some missing, whether they were the mission numbers.
+     */
     private suspend fun maybeAskAfterDone() {
         val s = _state.value
         val d = s.detail ?: return
         val pass = s.passphrases ?: return
-        if (pass.isBlocked || pass.viewer?.isAuthor == true) return
-        val missing = BannerFacts.slots(d.orderedMissions, pass).any { !it.live && !it.pending }
-        if (!missing) return
+        if (BannerFacts.donePromptKind(d.orderedMissions, pass) == null) return
         val ask = runCatching { c.openBanners.userSettings().askAfterDone }.getOrDefault(true)
-        if (ask) _state.value = _state.value.copy(donePrompt = true)
+        val kind = BannerFacts.donePromptKind(d.orderedMissions, _state.value.passphrases, ask) ?: return
+        _state.value = _state.value.copy(donePrompt = kind, answersConfirmed = false, donePromptError = null)
     }
 
-    fun closeDonePrompt() { _state.value = _state.value.copy(donePrompt = false) }
+    fun closeDonePrompt() { _state.value = _state.value.copy(donePrompt = null, answersConfirmed = false, donePromptError = null) }
 
     fun neverAskAfterDone() {
-        _state.value = _state.value.copy(donePrompt = false)
+        closeDonePrompt()
         viewModelScope.launch { runCatching { c.openBanners.saveUserSettings(askAfterDone = false) } }
     }
 
-    fun vote(answerId: Long, vote: String?) = viewModelScope.launch {
+    private fun setConfirmError(fromPrompt: Boolean, error: String?) {
+        _state.value = if (fromPrompt) _state.value.copy(donePromptError = error) else _state.value.copy(verifyError = error)
+    }
+
+    /**
+     * "Yes, they were correct" after Done ([fromPrompt]), or the author's "Verify these answers as the author":
+     * confirms exactly the answer set shown, for the whole banner (the server refuses it when they changed since).
+     */
+    fun confirmAnswers(fromPrompt: Boolean = true) = viewModelScope.launch {
+        val answerSet = _state.value.passphrases?.confirmations?.answerSet ?: return@launch
+        _state.value = _state.value.copy(passphraseBusy = true)
+        setConfirmError(fromPrompt, null)
         try {
-            _state.value = _state.value.copy(passphrases = c.openBanners.vote(answerId, vote))
+            val listing = c.openBanners.confirmAnswers(id, answerSet)
+            _state.value = _state.value.copy(passphrases = listing, passphraseBusy = false, answersConfirmed = fromPrompt || _state.value.answersConfirmed)
         } catch (e: Exception) {
-            _state.value = _state.value.copy(message = friendlyError(e))
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            val changed = (e as? ApiException)?.code == "answers_changed"
+            _state.value = _state.value.copy(passphraseBusy = false)
+            setConfirmError(fromPrompt, if (changed) t("The answers changed in the meantime. Have a look at them again.") else friendlyError(e))
+            if (changed) runCatching { c.openBanners.passphrases(id) }.onSuccess { _state.value = _state.value.copy(passphrases = it) }
         }
     }
+
+    /** Undo of [confirmAnswers]; after "Thanks!" it also closes the prompt. */
+    fun unconfirmAnswers(fromPrompt: Boolean = true) = viewModelScope.launch {
+        _state.value = _state.value.copy(passphraseBusy = true)
+        setConfirmError(fromPrompt, null)
+        try {
+            _state.value = _state.value.copy(passphrases = c.openBanners.unconfirmAnswers(id), passphraseBusy = false)
+            if (fromPrompt) closeDonePrompt()
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            _state.value = _state.value.copy(passphraseBusy = false)
+            setConfirmError(fromPrompt, friendlyError(e))
+        }
+    }
+
+    /** The passphrase card's and the after-Done prompt's actions. */
+    fun passphraseActions() = PassphraseActions(
+        unblock = { unblock(it) },
+        fillMissionNumbers = { slots, fromPrompt -> fillMissionNumbers(slots, fromPrompt) },
+        takeBack = { takeBack(it) },
+        approve = { approve(it) },
+        deleteAnswer = { deleteAnswer(it) },
+        objectTo = { objectTo(it) },
+        confirmAnswers = { confirmAnswers(it) },
+        unconfirmAnswers = { unconfirmAnswers(it) },
+        closeDonePrompt = { closeDonePrompt() },
+        clearFilled = { clearFilled() },
+        neverAskAfterDone = { neverAskAfterDone() },
+    )
 
     /** One typed answer; the mission number is sent as kind "number" (live after a moderator's look). */
     fun suggest(missionId: String, missionIndex: Int, stepIndex: Int, text: String, onDone: (isNumber: Boolean) -> Unit = {}) = viewModelScope.launch {
@@ -190,7 +245,7 @@ class BannerDetailViewModel(private val c: AppContainer, private val id: String,
         _state.value = _state.value.copy(passphraseBusy = true)
         try {
             val (listing, ids) = c.openBanners.submitAnswers(id, slots.map { AnswerInput(it.missionId, it.stepIndex, "number") })
-            _state.value = _state.value.copy(passphrases = listing, passphraseBusy = false, filledIds = ids, donePrompt = if (fromPrompt) true else _state.value.donePrompt)
+            _state.value = _state.value.copy(passphrases = listing, passphraseBusy = false, filledIds = ids, donePrompt = if (fromPrompt) BannerFacts.DonePromptKind.FILL else _state.value.donePrompt)
         } catch (e: Exception) {
             _state.value = _state.value.copy(passphraseBusy = false, message = friendlyError(e))
         }

@@ -69,8 +69,11 @@ and for pages of other sites (Bannergress, Google Maps, GitHub).
 ## Passphrases
 | Website | App | Status |
 |---|---|---|
-| Known answers per waypoint (source, votes, in review) | ✅ (no sign-in needed) | ✅ |
-| Vote right/wrong, clear vote, suggest a different answer, withdraw own answer | ✅ (signed in) | ✅ (not exercised live) |
+| Known answers per waypoint (source, in review) | ✅ (no sign-in needed) | ✅ |
+| Suggest a different answer, withdraw own answer (per-answer right/wrong votes removed 2026-12-23, as on the website) | ✅ (signed in) | ✅ (not exercised live) |
+| Whole-banner verification: 🥉 bronze / 🥈 silver / 🥇 gold badge from the server's `confirmations.level` and "What do the medals mean?" on the passphrase card and in the after-Done popup | ✅ | ✅ |
+| After Done: "Were these passphrases correct?" (Yes confirms the answer set, Undo; No opens the waypoints to suggest another), or the mission-number question when no answers are known | ✅ (signed in) | ✅ (not exercised live) |
+| Verified author: "Verify these answers as the author" (gold) + Undo | ✅ (signed in) | ✅ (not exercised live) |
 | "All are the mission number" bulk fill + undo, "Fill in the rest" | ✅ | ✅ (not exercised live) |
 | Author tools: publish / don't publish / never allow passphrases, pending-answers notice | Banner page + You tab notice + Settings | ✅ (not exercised live) |
 
@@ -109,7 +112,7 @@ under "Open by default", the settings card leads there and shows the status). Li
 the app; links tapped in a browser stay on Bannergress.
 
 ## What is not exercised live (by rule: no test writes on Michael's account or real Bannergress data)
-To do/Done/Hide, notes, passphrase votes/suggestions/bulk fill/author choices, settings sync writes, data download,
+To do/Done/Hide, notes, passphrase confirmations/suggestions/bulk fill/author choices, settings sync writes, data download,
 Overlay backup delete/block, planner create/edit/delete, translation suggestions, Banner Together live rooms with other
 people. These follow the website's request code and are covered by JVM unit tests against MockWebServer (and, for
 Banner Together, crypto/invite vectors produced by the website's own JS in Node plus a local two-peer mesh test).

@@ -40,6 +40,7 @@
   "Already have another overlay app, like Bannergress Overlay? Share this banner’s Bannergress link with it.": "Du hast schon eine andere Overlay-App, etwa Bannergress Overlay? Teile den Bannergress-Link dieses Banners damit.",
   "Alternative {number}": "Alternative {number}",
   "An open-source front-end for banners": "Ein Open-Source-Frontend für Banner",
+  "Android app; scan a QR code to open the download on your phone": "Android-App; scanne einen QR-Code, um den Download auf deinem Handy zu öffnen",
   "Answer for mission {mission}, waypoint {waypoint}": "Antwort für Mission {mission}, Wegpunkt {waypoint}",
   "Answer known": "Antwort bekannt",
   "Answer suggested": "Antwort vorgeschlagen",
@@ -128,6 +129,11 @@
   "Banners near you": "Banner in deiner Nähe",
   "Banners, cities or regions": "Banner, Städte oder Regionen",
   "Best match": "Beste Übereinstimmung",
+  "Bronze: at least 1 agent who didn’t add the answers confirmed them after doing the banner.": "Bronze: mindestens 1 Agent, der die Antworten nicht selbst eingetragen hat, hat sie nach dem Banner bestätigt.",
+  "Bronze: confirmed by {count} agents": {
+    "one": "Bronze: von {count} Agent bestätigt",
+    "other": "Bronze: von {count} Agenten bestätigt"
+  },
   "Browse Banners": "Banner durchsuchen",
   "Browse banners in this place": "Banner an diesem Ort durchsuchen",
   "Browse place": "Ort durchsuchen",
@@ -144,6 +150,7 @@
   "Cancel": "Abbrechen",
   "Cancel generation": "Erzeugung abbrechen",
   "Capture or upgrade": "Erobern oder upgraden",
+  "Check the answers at the waypoints below. When they are all correct, verify them: the banner gets the gold medal.": "Prüfe die Antworten an den Wegpunkten unten. Wenn alle stimmen, bestätige sie: Das Banner bekommt die Goldmedaille.",
   "Checking...": "Wird geprüft...",
   "Choose at least one Banner Together comparison alternative.": "Wähle mindestens eine Banner-Together-Vergleichsalternative.",
   "Choose at least one comparison alternative.": "Wähle mindestens eine Vergleichsalternative.",
@@ -336,6 +343,12 @@
   "Go to my area": "Zu meiner Gegend",
   "Go to my location": "Zu meinem Standort",
   "Goes offline on {date}": "Geht am {date} offline",
+  "Gold: confirmed by the author": "Gold: vom Ersteller bestätigt",
+  "Gold: confirmed by the author and {count} agents": {
+    "one": "Gold: vom Ersteller und {count} Agent bestätigt",
+    "other": "Gold: vom Ersteller und {count} Agenten bestätigt"
+  },
+  "Gold: the banner’s author confirmed them, with an agent name verified on Bannergress.": "Gold: der Ersteller des Banners hat sie bestätigt, mit einem auf Bannergress verifizierten Agentennamen.",
   "Google Maps directions to the first waypoint": "Google-Maps-Route zum ersten Wegpunkt",
   "Google doesn’t allow signing in inside an app’s built-in browser, and Bannergress signs you in with Google.": "Google erlaubt keine Anmeldung im eingebauten Browser einer App, und Bannergress meldet dich über Google an.",
   "Google doesn’t allow signing in inside {app}’s built-in browser, and Bannergress signs you in with Google.": "Google erlaubt keine Anmeldung im eingebauten Browser von {app}, und Bannergress meldet dich über Google an.",
@@ -379,8 +392,6 @@
     "one": "Sie fragte nach {total} Passphrasen, und {count} Antwort ist noch nicht bekannt.",
     "other": "Sie fragte nach {total} Passphrasen, und {count} Antworten sind noch nicht bekannt."
   },
-  "It's right": "Stimmt",
-  "It's wrong": "Stimmt nicht",
   "Join live room": "Live-Raum beitreten",
   "Join on Telegram": "Auf Telegram beitreten",
   "Join room": "Raum beitreten",
@@ -545,6 +556,7 @@
   "No results found for \"{query}\".": "Keine Ergebnisse für \"{query}\".",
   "No start-point coordinates are available for navigation.": "Für die Navigation sind keine Startpunkt-Koordinaten verfügbar.",
   "No, enter them one by one": "Nein, einzeln eingeben",
+  "No, something was wrong": "Nein, etwas war falsch",
   "No-loop mode is enabled, so the generator is building an open route instead of forcing a return to the start.": "Der Modus ohne Rundweg ist aktiv, daher erzeugt der Generator eine offene Route statt zum Start zurückzukehren.",
   "Not in the plan": "Nicht im Plan",
   "Not listed": "Nicht gelistet",
@@ -572,6 +584,7 @@
   "One JSON file with everything OpenBanners stores for your account. Once an hour.": "Eine JSON-Datei mit allem, was OpenBanners zu deinem Konto speichert. Einmal pro Stunde.",
   "One big button opens each mission in Ingress and copies its passphrase": "Ein großer Knopf öffnet jede Mission in Ingress und kopiert ihre Passphrase",
   "Online": "Online",
+  "Only confirmations of the answers as they are now count. When an answer changes, the medal starts over.": "Es zählen nur Bestätigungen der Antworten, wie sie jetzt sind. Ändert sich eine Antwort, fängt die Medaille von vorne an.",
   "Only to do banners": "Nur To-do-Banner",
   "Only you can see these.": "Nur du kannst diese sehen.",
   "Open": "Öffnen",
@@ -613,6 +626,7 @@
   "Optional hard route-distance floor.": "Optionale feste Untergrenze der Routenlänge.",
   "Optional. If set, this portal must be the final portal in the reroute.": "Optional. Wenn gesetzt, muss dieses Portal das letzte Portal im Reroute sein.",
   "Order": "Reihenfolge",
+  "Other agents now see that these answers were confirmed.": "Andere Agenten sehen jetzt, dass diese Antworten bestätigt wurden.",
   "Other services your browser contacts": "Andere Dienste, die dein Browser kontaktiert",
   "Overlay app for Android": "Overlay-App für Android",
   "Overlay backup: when you tap “Back up to OpenBanners” in the OpenBanners Overlay app, its settings (overlay, card, route map and compass options) are saved under your Bannergress account and replace the previous backup. For that the app gets a one-time code from this website, never your Bannergress sign-in, and its access ends after 15 minutes. Your location and progress aren't part of it.": "Overlay-Backup: Wenn du in der App OpenBanners Overlay auf „Back up to OpenBanners“ tippst, werden ihre Einstellungen (Overlay, Karte, Routenkarte und Kompass) unter deinem Bannergress-Konto gespeichert und ersetzen das vorige Backup. Dafür bekommt die App von dieser Website einen Einmalcode, nie deine Bannergress-Anmeldung, und ihr Zugriff endet nach 15 Minuten. Dein Standort und dein Fortschritt gehören nicht dazu.",
@@ -654,6 +668,7 @@
   "Privacy of the OpenBanners Overlay app": "Datenschutz der App OpenBanners Overlay",
   "Province": "Provinz",
   "Publish": "Veröffentlichen",
+  "QR code for {name}": "QR-Code für {name}",
   "Read more": "Mehr lesen",
   "Read-only link": "Nur-Lesen-Link",
   "Read-only link copied. People with it can look, not change.": "Nur-Lesen-Link kopiert. Wer ihn hat, kann ansehen, aber nicht ändern.",
@@ -696,6 +711,7 @@
   "Saved on this device and synced with your account.": "Auf diesem Gerät gespeichert und mit deinem Konto synchronisiert.",
   "Saved on this device.": "Auf diesem Gerät gespeichert.",
   "Saving…": "Wird gespeichert…",
+  "Scan a QR code with your Android phone to open that link there.": "Scanne einen QR-Code mit deinem Android-Handy, um den Link dort zu öffnen.",
   "Scope": "Bereich",
   "Search": "Suchen",
   "Search Bannergress places and banners on OpenBanners.": "Suche Bannergress-Orte und -Banner auf OpenBanners.",
@@ -731,6 +747,10 @@
   "Shortest first": "Kürzeste zuerst",
   "Show": "Anzeigen",
   "Show all in view": "Alle im Blick zeigen",
+  "Show all {count} answers": {
+    "one": "{count} Antwort zeigen",
+    "other": "Alle {count} Antworten zeigen"
+  },
   "Show all {count} countries": {
     "one": "Alle {count} Länder zeigen",
     "other": "Alle {count} Länder zeigen"
@@ -775,6 +795,11 @@
   "Signed in with Bannergress": "Mit Bannergress angemeldet",
   "Signed in with Bannergress as {agent}": "Mit Bannergress angemeldet als {agent}",
   "Signing in": "Anmelden",
+  "Silver: at least 3 such agents confirmed them.": "Silber: mindestens 3 solcher Agenten haben sie bestätigt.",
+  "Silver: confirmed by {count} agents": {
+    "one": "Silber: von {count} Agent bestätigt",
+    "other": "Silber: von {count} Agenten bestätigt"
+  },
   "Skip to content": "Zum Inhalt springen",
   "Snapshot invite copied.": "Snapshot-Einladung kopiert.",
   "Snapshot invites support at most {count} to-do banners. Choose a more specific place.": "Snapshot-Einladungen unterstützen höchstens {count} To-do-Banner. Wähle einen genaueren Ort.",
@@ -835,6 +860,7 @@
   "That’s the mission number. Are the other passphrases also just their mission number?": "Das ist die Missionsnummer. Sind die anderen Passphrasen auch einfach ihre Missionsnummer?",
   "The Bannergress to-do list exceeded the safe page limit.": "Die Bannergress-To-do-Liste hat das sichere Seitenlimit überschritten.",
   "The answer": "Die Antwort",
+  "The answers changed in the meantime. Have a look at them again.": "Die Antworten haben sich inzwischen geändert. Sieh sie dir noch einmal an.",
   "The app didn’t open. Open this page in your browser and try again there, or install or update the app below.": "Die App hat sich nicht geöffnet. Öffne diese Seite in deinem Browser und versuche es dort erneut, oder installiere bzw. aktualisiere die App unten.",
   "The app only gets access to its own settings backup, for 15 minutes. Your Bannergress sign-in stays in this browser.": "Die App bekommt nur Zugriff auf ihr eigenes Einstellungs-Backup, für 15 Minuten. Deine Bannergress-Anmeldung bleibt in diesem Browser.",
   "The author asked not to publish passphrases for their banners.": "Der Ersteller möchte, dass Passphrasen für seine Banner nicht veröffentlicht werden.",
@@ -887,8 +913,6 @@
   "This Android app is no longer updated. Open openbanners.org in Chrome and choose “Install app” from its menu.": "Diese Android-App wird nicht mehr aktualisiert. Öffne openbanners.org in Chrome und wähle dort im Menü „App installieren“.",
   "This Banner Together invite is not valid.": "Diese Banner-Together-Einladung ist ungültig.",
   "This Bannergress place could not be loaded.": "Dieser Bannergress-Ort konnte nicht geladen werden.",
-  "This answer is right: {answer}": "Diese Antwort stimmt: {answer}",
-  "This answer is wrong: {answer}": "Diese Antwort stimmt nicht: {answer}",
   "This banner does not contain enough unique portals to build a reroute with 6 missions.": "Dieses Banner enthält nicht genug eindeutige Portale für einen Reroute mit 6 Missionen.",
   "This banner does not have a valid start point.": "Dieses Banner hat keinen gültigen Startpunkt.",
   "This banner doesn’t exist (any more) on Bannergress.": "Dieses Banner gibt es auf Bannergress nicht (mehr).",
@@ -950,6 +974,7 @@
     "one": "{count} paralleler Such-Worker im Einsatz.",
     "other": "{count} parallele Such-Worker im Einsatz."
   },
+  "Verify these answers as the author": "Diese Antworten als Ersteller bestätigen",
   "Verify your agent name on Bannergress to use this.": "Bestätige deinen Agentennamen auf Bannergress, um das zu nutzen.",
   "View on Bannergress": "Auf Bannergress ansehen",
   "View on Intel": "Auf Intel ansehen",
@@ -966,7 +991,9 @@
   "Waypoint": "Wegpunkt",
   "Waypoints": "Wegpunkte",
   "Waypoints of mission {number}": "Wegpunkte von Mission {number}",
+  "Were these passphrases correct?": "Waren diese Passphrasen richtig?",
   "What OpenBanners stores and logs, and how to delete it.": "Was OpenBanners speichert und protokolliert und wie du es löschen kannst.",
+  "What do the medals mean?": "Was bedeuten die Medaillen?",
   "What happens when you sign in": "Was beim Anmelden passiert",
   "What is stored when you use these features": "Was gespeichert wird, wenn du diese Funktionen nutzt",
   "What the server logs": "Was der Server protokolliert",
@@ -977,6 +1004,7 @@
     "other": "Ganze Route · {count} Missionen · {distance}"
   },
   "Yes, fill in the other {count}": "Ja, die anderen {count} ausfüllen",
+  "Yes, they were correct": "Ja, sie waren richtig",
   "Yes, use the mission numbers": "Ja, die Missionsnummern verwenden",
   "You": "Du",
   "You ({agent})": "Du ({agent})",
@@ -997,6 +1025,7 @@
     "one": "Du teilst nicht mehr. {count} getrennter Peer erhält den Widerruf, wenn er sich wieder verbindet.",
     "other": "Du teilst nicht mehr. {count} getrennte Peers erhalten den Widerruf, wenn sie sich wieder verbinden."
   },
+  "You verified these answers as the author.": "Du hast diese Antworten als Ersteller bestätigt.",
   "Your Bannergress account ID, together with what you save: notes, Mission Day plans, passphrase answers and votes, translation suggestions, your settings and your Overlay backup.": "Deine Bannergress-Konto-ID, zusammen mit dem, was du speicherst: Notizen, Mission-Day-Pläne, Passphrasen-Antworten und Stimmen, Übersetzungsvorschläge, deine Einstellungen und dein Overlay-Backup.",
   "Your Bannergress lists": "Deine Bannergress-Listen",
   "Your Bannergress lists remain private after joining.": "Deine Bannergress-Listen bleiben nach dem Beitritt privat.",
@@ -1079,6 +1108,10 @@
     "one": "{count} Antwort ist als Missionsnummer ausgefüllt. Ein Moderator prüft sie, bevor sie erscheint.",
     "other": "{count} Antworten sind als Missionsnummer ausgefüllt. Ein Moderator prüft sie, bevor sie erscheinen."
   },
+  "{count} answers aren’t known yet.": {
+    "one": "{count} Antwort ist noch nicht bekannt.",
+    "other": "{count} Antworten sind noch nicht bekannt."
+  },
   "{count} answers, from {date}": {
     "one": "{count} Antwort, vom {date}",
     "other": "{count} Antworten, vom {date}"
@@ -1095,7 +1128,6 @@
     "one": "{count} Banner hier",
     "other": "{count} Banner hier"
   },
-  "{count} confirmed": "{count} bestätigt",
   "{count} connected": "{count} verbunden",
   "{count} disabled": "{count} deaktiviert",
   "{count} done": "{count} erledigt",
@@ -1162,7 +1194,6 @@
     "one": "{count} gespeicherter Reroute",
     "other": "{count} gespeicherte Reroutes"
   },
-  "{count} say it’s wrong": "{count} sagen, sie stimmt nicht",
   "{count} shared": "{count} geteilt",
   "{count} shared list entries are no longer available in this place catalog.": {
     "one": "{count} geteilter Listeneintrag ist im Katalog dieses Orts nicht mehr verfügbar.",

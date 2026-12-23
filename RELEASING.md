@@ -59,7 +59,7 @@ links still work without them.
 ## Not tested live (on purpose)
 
 Anything that writes to a real account:
-- To do / Done / Hide, notes, passphrase votes and suggestions;
+- To do / Done / Hide, notes, passphrase confirmations ("Were these passphrases correct?", the author's Verify) and suggestions;
 - planner edits, settings sync, the Overlay backup, translation suggestions;
 - Banner Together with other people.
 
