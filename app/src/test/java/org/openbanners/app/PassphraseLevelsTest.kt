@@ -47,8 +47,33 @@ class PassphraseLevelsTest {
         assertEquals("Gold: confirmed by the author", BannerFacts.medalText(Confirmations(set, author = true, level = "gold")))
         assertEquals("Gold: confirmed by the author and 1 agent", BannerFacts.medalText(Confirmations(set, agents = 1, others = 1, author = true, level = "gold")))
         assertEquals("Gold: confirmed by the author and 2 agents", BannerFacts.medalText(Confirmations(set, agents = 2, others = 2, author = true, level = "gold")))
-        assertEquals("", BannerFacts.medalText(Confirmations(set, level = "none")))
-        assertEquals("", BannerFacts.medalText(null))
+        assertEquals("No medal yet: nobody has confirmed these answers", BannerFacts.medalText(Confirmations(set, level = "none")))
+        assertEquals("No medal yet: nobody has confirmed these answers", BannerFacts.medalText(null))
+        // hideNone (the "Thanks!" right after confirming) drops only the no-medal text.
+        assertEquals("", BannerFacts.medalText(Confirmations(set, level = "none"), hideNone = true))
+        assertEquals("Bronze: confirmed by 1 agent", BannerFacts.medalText(Confirmations(set, others = 1, level = "bronze"), hideNone = true))
+    }
+
+    // --- no medal (website #59): only when answers are known, never in "Thanks!" ---
+
+    @Test fun noMedalOnlyWithKnownAnswers() {
+        val known = PassphraseListing(answers = listOf(live(1, "m1", 0, "a")), confirmations = Confirmations(set, level = "none"))
+        assertEquals("No medal yet: nobody has confirmed these answers", BannerFacts.visibleMedalText(known))
+        // No known answers (none at all, or only pending ones): no badge.
+        assertEquals("", BannerFacts.visibleMedalText(PassphraseListing(confirmations = Confirmations(null))))
+        assertEquals("", BannerFacts.visibleMedalText(PassphraseListing(answers = listOf(PassphraseAnswer(id = 4, missionId = "m2", missionIndex = 1, status = "pending", answer = "x")))))
+        assertEquals("", BannerFacts.visibleMedalText(null))
+        // The "Thanks!" state: nothing for none, the medal otherwise.
+        assertEquals("", BannerFacts.visibleMedalText(known, hideNone = true))
+        assertEquals("Bronze: confirmed by 1 agent", BannerFacts.visibleMedalText(known.copy(confirmations = Confirmations(set, others = 1, level = "bronze", mine = true)), hideNone = true))
+    }
+
+    @Test fun noMedalInDutchAndTwents() {
+        I18n.setCatalogForTests("nl", I18n.parseCatalog(java.io.File("src/main/assets/i18n/nl.json").readText()))
+        assertEquals("Nog geen medaille: niemand heeft deze antwoorden bevestigd", BannerFacts.medalText(Confirmations(set, level = "none")))
+        assertEquals("Geen medaille: nog niemand heeft de antwoorden bevestigd.", org.openbanners.app.i18n.t("No medal: nobody has confirmed the answers yet."))
+        I18n.setCatalogForTests("twd", I18n.parseCatalog(java.io.File("src/main/assets/i18n/twd.json").readText()))
+        assertEquals("Nog gin medaille: gineene hef disse antwoordn bevestigd", BannerFacts.medalText(Confirmations(set, level = "none")))
     }
 
     @Test fun levelIsTheServersNeverRecomputed() {
@@ -59,7 +84,7 @@ class PassphraseLevelsTest {
         assertEquals("\uD83E\uDD47", BannerFacts.medalEmoji("gold"))
         assertEquals("\uD83E\uDD48", BannerFacts.medalEmoji("silver"))
         assertEquals("\uD83E\uDD49", BannerFacts.medalEmoji("bronze"))
-        assertEquals("", BannerFacts.medalEmoji("none"))
+        assertEquals("\u26AA", BannerFacts.medalEmoji("none"))
     }
 
     @Test fun medalTextUsesOthersNotAllAgents() {
@@ -81,7 +106,8 @@ class PassphraseLevelsTest {
             "Silver: confirmed by {count} agents", "Gold: confirmed by the author", "Gold: confirmed by the author and {count} agents",
             "Other agents now see that these answers were confirmed.",
             "Check the answers at the waypoints below. When they are all correct, verify them: the banner gets the gold medal.",
-            "Only confirmations of the answers as they are now count. When an answer changes, the medal starts over.")
+            "Only confirmations of the answers as they are now count. When an answer changes, the medal starts over.",
+            "No medal yet: nobody has confirmed these answers", "No medal: nobody has confirmed the answers yet.")
         val files = java.io.File("src/main/assets/i18n").listFiles { f -> f.name.endsWith(".json") && f.name != "keys.json" }!!
         assertEquals(16, files.size)
         for (f in files) {

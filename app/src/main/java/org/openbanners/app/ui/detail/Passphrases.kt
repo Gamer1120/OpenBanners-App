@@ -128,7 +128,7 @@ fun PassphrasePanel(
                     },
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer,
                 )
-                if (listing != null && known > 0) PassphraseMedal(listing.confirmations, explain = true)
+                if (listing != null && known > 0) PassphraseMedal(listing, explain = true)
                 if (listing != null && known == 0 && waiting == 0 && open.isNotEmpty()) {
                     Text(t("On many banners the passphrase is just the mission number: 1 for mission 1, 2 for mission 2, and so on. Is that the case here?"),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
@@ -214,24 +214,28 @@ fun AuthorVerify(listing: PassphraseListing, busy: Boolean, error: String?, acti
 }
 
 /** Website pp-medal border colours. */
+@Composable
 private fun medalColor(level: String) = when (level) {
     "gold" -> Color(0xFFD4A017)
     "silver" -> Color(0xFF8F99A3)
-    else -> Color(0xFFB06A2C)
+    "bronze" -> Color(0xFFB06A2C)
+    else -> MaterialTheme.colorScheme.outline
 }
 
 /**
  * The bronze/silver/gold badge (website PassphraseMedal): emoji + text in a pill with the medal's colour as border.
- * The text names the level, so colour is never the only signal; the emoji is decorative. Nothing for "none".
+ * The text names the level, so colour is never the only signal; the emoji is decorative. "none" (known answers nobody
+ * has confirmed) is a neutral grey "No medal yet" badge (website #59), left out with [hideNone]; nothing without known answers.
  * [explain] adds the folded "What do the medals mean?".
  */
 @Composable
-fun PassphraseMedal(confirmations: PassphraseListing.Confirmations?, explain: Boolean = false, modifier: Modifier = Modifier) {
-    val text = BannerFacts.medalText(confirmations)
+fun PassphraseMedal(listing: PassphraseListing?, explain: Boolean = false, hideNone: Boolean = false, modifier: Modifier = Modifier) {
+    val text = BannerFacts.visibleMedalText(listing, hideNone)
     if (text.isEmpty()) return
-    val level = BannerFacts.passphraseLevel(confirmations)
+    val level = BannerFacts.passphraseLevel(listing?.confirmations)
+    val content = if (level == "none") MaterialTheme.colorScheme.onSurfaceVariant else LocalContentColor.current
     Column(modifier) {
-        Surface(shape = RoundedCornerShape(50), border = BorderStroke(2.dp, medalColor(level)), color = Color.Transparent, contentColor = LocalContentColor.current,
+        Surface(shape = RoundedCornerShape(50), border = BorderStroke(2.dp, medalColor(level)), color = Color.Transparent, contentColor = content,
             modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = text }) {
             Row(Modifier.padding(start = 6.dp, end = 10.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(BannerFacts.medalEmoji(level), fontSize = 16.sp, modifier = Modifier.clearAndSetSemantics {})
@@ -255,6 +259,7 @@ fun MedalExplanation() {
         }
         if (open) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             listOf(
+                "none" to t("No medal: nobody has confirmed the answers yet."),
                 "bronze" to t("Bronze: at least 1 agent who didn’t add the answers confirmed them after doing the banner."),
                 "silver" to t("Silver: at least 3 such agents confirmed them."),
                 "gold" to t("Gold: the banner’s author confirmed them, with an agent name verified on Bannergress."),
@@ -462,7 +467,7 @@ fun ConfirmPrompt(
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(t("Other agents now see that these answers were confirmed."))
-                    PassphraseMedal(listing?.confirmations, explain = true)
+                    PassphraseMedal(listing, explain = true, hideNone = true)
                     errorText()
                 }
             },
@@ -480,7 +485,7 @@ fun ConfirmPrompt(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(t("Were these passphrases correct?") +
                     (if (missing > 0) " " + tn("{count} answer isn’t known yet.", "{count} answers aren’t known yet.", missing) else ""))
-                PassphraseMedal(listing?.confirmations)
+                PassphraseMedal(listing)
                 TextButton(onClick = { open = !open }, contentPadding = PaddingValues(0.dp)) {
                     Icon(if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
                     Text(tn("Show {count} answer", "Show all {count} answers", groups.size))

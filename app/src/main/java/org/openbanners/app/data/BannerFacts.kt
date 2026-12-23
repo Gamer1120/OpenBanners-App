@@ -53,19 +53,27 @@ object BannerFacts {
         "gold" -> "\uD83E\uDD47"
         "silver" -> "\uD83E\uDD48"
         "bronze" -> "\uD83E\uDD49"
-        else -> ""
+        else -> "\u26AA"
     }
 
-    /** passphraseMedalText: "Bronze: confirmed by 1 agent", "Silver: confirmed by 3 agents", "Gold: confirmed by the author (and 2 agents)"; "" for none. */
-    fun medalText(c: PassphraseListing.Confirmations?): String {
+    /**
+     * passphraseMedalText: "Bronze: confirmed by 1 agent", "Silver: confirmed by 3 agents", "Gold: confirmed by the author
+     * (and 2 agents)", and for "none" the neutral "No medal yet: nobody has confirmed these answers" (website #59), or ""
+     * with [hideNone] (the "Thanks!" right after you confirmed). Callers show it only when answers are known: see [visibleMedalText].
+     */
+    fun medalText(c: PassphraseListing.Confirmations?, hideNone: Boolean = false): String {
         val others = c?.others ?: c?.agents ?: 0
         return when (passphraseLevel(c)) {
             "gold" -> if (others > 0) tn("Gold: confirmed by the author and {count} agent", "Gold: confirmed by the author and {count} agents", others) else t("Gold: confirmed by the author")
             "silver" -> tn("Silver: confirmed by {count} agent", "Silver: confirmed by {count} agents", others)
             "bronze" -> tn("Bronze: confirmed by {count} agent", "Bronze: confirmed by {count} agents", others)
-            else -> ""
+            else -> if (hideNone) "" else t("No medal yet: nobody has confirmed these answers")
         }
     }
+
+    /** The badge text to show for [listing]: "" while no answer is known (no badge at all, not even "No medal yet"). */
+    fun visibleMedalText(listing: PassphraseListing?, hideNone: Boolean = false): String =
+        if (listing == null || knownAnswers(listing).isEmpty()) "" else medalText(listing.confirmations, hideNone)
 
     /**
      * Website AuthorVerify: the "Verify these answers as the author" action shows for a verified author of the banner
