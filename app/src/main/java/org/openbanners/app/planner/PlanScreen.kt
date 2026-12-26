@@ -4,8 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -205,9 +203,7 @@ private fun PlanEditor(vm: PlanViewModel, plan: Plan, nav: AppNav) {
             }
         }
     }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        if (result.values.any { it }) locate(true) else locState = "denied"
-    }
+    val requestLocation = org.openbanners.app.ui.components.rememberLocationRequest(onDenied = { locState = "denied" }) { locate(true) }
     LaunchedEffect(Unit) { if (DeviceLocation.granted(context)) locate(false) }
 
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -329,7 +325,7 @@ private fun PlanEditor(vm: PlanViewModel, plan: Plan, nav: AppNav) {
                             Text(" " + if (ro) t("not") else t("not yet · tap a start to add it"), style = MaterialTheme.typography.bodySmall, maxLines = 2)
                         }
                         FilledTonalButton(onClick = {
-                            if (DeviceLocation.granted(context)) locate(true) else permission.launch(DeviceLocation.permissions)
+                            if (DeviceLocation.granted(context)) locate(true) else requestLocation()
                         }) {
                             Icon(Icons.Outlined.MyLocation, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
                             Text(if (locState == "finding") t("Finding you…") else t("Near me"))

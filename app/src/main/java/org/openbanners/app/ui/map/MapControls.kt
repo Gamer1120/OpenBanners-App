@@ -1,8 +1,6 @@
 package org.openbanners.app.ui.map
 
 import android.content.Context
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
@@ -88,9 +86,9 @@ fun MyLocationFab(location: MapLocation, modifier: Modifier = Modifier) {
             mv.controller.animateTo(GeoPoint(here.first, here.second), 15.0, 600L)
         }
     }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> if (r.values.any { it }) locate() }
+    val requestLocation = org.openbanners.app.ui.components.rememberLocationRequest { locate() }
     SmallFloatingActionButton(
-        onClick = { if (DeviceLocation.granted(context)) locate() else permission.launch(DeviceLocation.permissions) },
+        onClick = requestLocation,
         modifier = modifier,
     ) { Icon(Icons.Outlined.MyLocation, t("Near me")) }
 }

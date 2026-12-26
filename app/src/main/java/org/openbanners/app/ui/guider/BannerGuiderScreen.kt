@@ -2,8 +2,6 @@ package org.openbanners.app.ui.guider
 
 import android.net.Uri
 import android.view.MotionEvent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -171,9 +169,7 @@ private fun GuiderMap(
 
     // Location: only with permission, which is asked from a tap (My location).
     var locationOn by remember { mutableStateOf(withLocation && DeviceLocation.granted(context)) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        if (result.values.any { it }) { follow.suspended = false; locationOn = true }
-    }
+    val requestLocation = org.openbanners.app.ui.components.rememberLocationRequest { follow.suspended = false; locationOn = true }
 
     fun recenter(point: GeoPoint) {
         val mv = mapView ?: return
@@ -318,7 +314,7 @@ private fun GuiderMap(
                     }) { Icon(Icons.Outlined.MyLocation, t("My location")) }
                 } else {
                     ExtendedFloatingActionButton(
-                        onClick = { if (DeviceLocation.granted(context)) locationOn = true else permission.launch(DeviceLocation.permissions) },
+                        onClick = { if (DeviceLocation.granted(context)) locationOn = true else requestLocation() },
                         icon = { Icon(Icons.Outlined.MyLocation, null) },
                         text = { Text(t("Show my location")) },
                     )
