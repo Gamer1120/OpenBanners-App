@@ -18,7 +18,7 @@ What keeps the build reproducible:
 - AGP and build-tools are pinned in Gradle; the APK embeds the git commit
   (`META-INF/version-control-info.textproto`), so only release from a clean tagged commit.
 
-Verified for versionCode 3, 4, 5, 6 (2026-12-13) and 32 (2026-12-26), fdroidserver Docker image: `fdroid lint` clean, scanner passes (also with
+Verified for versionCode 3, 4, 5, 6 (2026-12-13), 32 and 33 (2026-12-26), fdroidserver Docker image: `fdroid lint` clean, scanner passes (also with
 Stream's WebRTC library), and `fdroid build` reports "compared built binary to supplied reference binary
 successfully" with the allowed signer.
 
@@ -61,8 +61,11 @@ line is rewritemeta's own output for a long URL: keep it, or the rewritemeta CI 
 2026-12-26: a volunteer tester (zengtao227) reviewed v6 on the MR. Fixed in v32 and the MR updated to v32: location
 buttons explain a permanently refused permission and open the app settings; NonFreeNet names Google's image server
 (lh3.googleusercontent.com); the privacy page explains the position sent to Bannergress (now rounded to ~100 m).
-Local check folder: `/mnt/ssd/michael/fdroid-openbanners-v32/test` (copy it for the next version, change the build
-entry, `git commit`, then rewritemeta, lint, build). The fork branch is pushed with the GitLab token in
+The retest of v32 found that the map area (minLatitude/…/maxLongitude) still showed the exact position after "Near me":
+v33 rounds it outwards to ~100 m from the rounded centre (`BannerQuery.roundBounds`) and the MR is at v33.
+Local check folder: `/mnt/ssd/michael/fdroid-openbanners-v33/test` (copy it without `build/`, `tmp/`, `unsigned/`, `repo/`, `logs/`, change the build
+entry, `git commit`, then rewritemeta, lint, build). The fdroiddata fork clone is
+`/mnt/ssd/michael/fdroid-openbanners-v6/fdroiddata`. The fork branch is pushed with the GitLab token in
 `~/.config/gitlab-pat` (no credential helper is set up).
 
 ## Submitting
