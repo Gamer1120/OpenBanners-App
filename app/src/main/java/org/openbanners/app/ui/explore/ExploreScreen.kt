@@ -9,8 +9,6 @@ import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.Surface
 import org.openbanners.app.i18n.tn
 import org.openbanners.app.data.BannerSummary
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -137,9 +135,7 @@ fun ExploreScreen(nav: AppNav) {
     val introDismissed by c.settings.introDismissed.collectAsStateWithLifecycle()
     val filters by c.settings.filters.collectAsStateWithLifecycle()
     val auth by c.auth.state.collectAsStateWithLifecycle()
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        if (result.values.any { it }) vm.locate(context)
-    }
+    val requestLocation = org.openbanners.app.ui.components.rememberLocationRequest { vm.locate(context) }
     LaunchedEffect(Unit) { if (DeviceLocation.granted(context)) vm.locate(context) }
     LaunchedEffect(here, city, feed.items.isNotEmpty()) { vm.loadPlaces(feed.items.take(5)) }
 
@@ -220,7 +216,7 @@ fun ExploreScreen(nav: AppNav) {
                                         Text(t("Show the banners closest to you"), color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.bodySmall)
                                     }
                                     FilledTonalButton(onClick = {
-                                        if (DeviceLocation.granted(context)) vm.locate(context) else permission.launch(DeviceLocation.permissions)
+                                        requestLocation()
                                     }, enabled = !locating) { Text(t("Use my location")) }
                                 }
                             }

@@ -6,8 +6,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
 import android.os.PersistableBundle
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -199,9 +197,7 @@ private fun WalkContent(
             }
         }
     }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        if (result.values.any { it }) locate() else locStatus = LocStatus.DENIED
-    }
+    val requestLocation = org.openbanners.app.ui.components.rememberLocationRequest(onDenied = { locStatus = LocStatus.DENIED }) { locate() }
 
     // Coming back from Ingress: read the saved state again, the tap is over.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -389,7 +385,7 @@ private fun WalkContent(
                             Text(t("Navigate · {distance}", "distance" to Format.distanceAway(navigate.distance)))
                         }
                     } else if (target.start != null && locStatus == LocStatus.ASK) {
-                        TextButton(onClick = { if (DeviceLocation.granted(context)) locate() else permission.launch(DeviceLocation.permissions) }) {
+                        TextButton(onClick = { if (DeviceLocation.granted(context)) locate() else requestLocation() }) {
                             Text(t("Show distance"))
                         }
                     }

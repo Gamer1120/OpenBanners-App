@@ -1,0 +1,1 @@
+If location access is off for good, "Use my location", "Near me" and the other location buttons now say so and open the app's Android settings, instead of doing nothing. The position sent to Bannergress to sort by distance is now rounded to about 100 m, and the privacy page explains it and reads right for the app.

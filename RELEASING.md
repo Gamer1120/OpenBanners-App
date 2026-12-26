@@ -67,6 +67,7 @@ Try these once with a test account before the closed test. They use the website'
 cover them against a mock server.
 
 ## Speed notes (2026-12-23)
-- Always build with `tools/build.sh`; plain `./gradlew` picks up Java 25 and fails.
+- Always build with `tools/build.sh`; plain `./gradlew` picks up Java 25 and fails. Under `systemd-run` give its absolute path
+  (`/mnt/ssd/michael/openbanners-app/tools/build.sh`): the unit starts in `$HOME`, so `tools/build.sh` fails at once and no log appears.
 - Freshly booted emulator: dismiss "System UI isn't responding" before taking screenshots.
 - Play accepts only one change in review at a time: don't tag a new release within ~1 hour of the previous one, or first check that Play finished reviewing it. Never use `cancel_review` by accident.

@@ -110,8 +110,9 @@ data class BannerQuery(
         b.addQueryParameter("orderDirection", order.direction)
         if (sort.needsLocation || near != null) {
             near?.let {
-                b.addQueryParameter("proximityLatitude", it.first.toString())
-                b.addQueryParameter("proximityLongitude", it.second.toString())
+                // Rounded to 3 decimals (about 100 m): plenty to sort by distance, and Bannergress never gets the exact spot.
+                b.addQueryParameter("proximityLatitude", roundCoordinate(it.first))
+                b.addQueryParameter("proximityLongitude", roundCoordinate(it.second))
             }
         }
         online?.let { b.addQueryParameter("online", it.toString()) }
@@ -121,6 +122,9 @@ data class BannerQuery(
     }
 
     companion object {
+        /** A coordinate rounded to 3 decimals (about 100 m), as sent for sorting by distance. */
+        fun roundCoordinate(value: Double): String = java.math.BigDecimal(value).setScale(3, java.math.RoundingMode.HALF_UP).stripTrailingZeros().let { if (it.scale() < 1) it.setScale(1) else it }.toPlainString()
+
         /** Same as the website's toPrefixQuery: ASCII queries match as a prefix ("amsterdam ri" -> "amsterdam ri*"). */
         fun prefixQuery(query: String): String {
             val trimmed = query.trim()

@@ -224,29 +224,34 @@ fun PrivacyScreen(nav: AppNav) {
             @Composable fun p(s: String) = Text(s, style = MaterialTheme.typography.bodyMedium)
             p(t("OpenBanners is an unofficial hobby project. It isn't made by Bannergress or Niantic. It shows banner data from Bannergress, and you sign in with your Bannergress account."))
             h(t("What the server logs"))
-            p(t("Like most websites, the server logs every request: your IP address, the page, the time and your browser. These logs are kept for about 15 days, for security and to count visitors, and aren't in backups. There are no ads, no analytics services and no tracking cookies."))
+            // The website's texts, with "your browser" / "this website" / "⋮ → Settings" changed to read right in the app
+            // (app-only keys in tools/i18n_app_translations.py; the website keeps its own wording).
+            val settingsPath = t("You") + " → " + t("Settings")
+            p(t("Like most websites, the OpenBanners server logs every request: your IP address, the page, the time and the app version. These logs are kept for about 15 days, for security and to count visitors, and aren't in backups. There are no ads, no analytics services and no tracking cookies."))
             h(t("Signing in"))
-            p(t("You sign in on Bannergress's own page (with Google). Your sign-in is kept in your browser. It's only sent to the OpenBanners server for notes, plans, synced settings, passphrases, the Overlay backup, downloading your data and the Telegram invite, so the server can ask Bannergress who you are. The server doesn't store it."))
+            p(t("You sign in on Bannergress's own page (with Google). Your sign-in is kept in this app. It's only sent to the OpenBanners server for notes, plans, synced settings, passphrases, the Overlay backup, downloading your data and the Telegram invite, so the server can ask Bannergress who you are. The server doesn't store it."))
             h(t("What is stored when you use these features"))
             listOf(
                 "Your Bannergress account ID, together with what you save: notes, Mission Day plans, passphrase answers and votes, translation suggestions, your settings and your Overlay backup.",
                 "Synced settings: while you're signed in, your language, map filters, Wall/List view, chosen city, closed welcome note and recent plans are saved under your Bannergress account, so they follow you to other devices where you sign in. Your location isn't part of them.",
-                "Overlay backup: when you tap “Back up to OpenBanners” in the OpenBanners Overlay app, its settings (overlay, card, route map and compass options) are saved under your Bannergress account and replace the previous backup. For that the app gets a one-time code from this website, never your Bannergress sign-in, and its access ends after 15 minutes. Your location and progress aren't part of it.",
-                "Your To do, Done and Hide marks are kept by Bannergress, not by OpenBanners. Your browser keeps a copy so it can show them.",
+                "Overlay backup: when you tap “Back up to OpenBanners” in the OpenBanners Overlay app, its settings (overlay, card, route map and compass options) are saved under your Bannergress account and replace the previous backup. For that the app gets a one-time code from OpenBanners, never your Bannergress sign-in, and its access ends after 15 minutes. Your location and progress aren't part of it.",
+                "Your To do, Done and Hide marks are kept by Bannergress, not by OpenBanners. This app keeps a copy so it can show them.",
                 "Passphrase answers become visible to everyone: mission numbers once a moderator approves them, other answers 30 days after they're sent and approved. Typed answers are shown to the moderators in a Telegram chat for review. Banner authors can remove the answers for their banners.",
                 "Banner Together rooms only exist in the server's memory and disappear after at most 4 hours. The lists you compare in them are end-to-end encrypted.",
             ).forEach { p("• " + t(it)) }
             h(t("Deleting your data"))
-            p(t("You can delete a Mission Day plan you made on its page and empty a note to remove it. In ⋮ → Settings you can remove your synced settings (that also turns syncing off) and delete your Overlay backup. For anything else, open an issue on GitHub and it will be removed."))
+            p(t("You can delete a Mission Day plan you made on its page and empty a note to remove it. In {settings} you can remove your synced settings (that also turns syncing off) and delete your Overlay backup. For anything else, open an issue on GitHub and it will be removed.", "settings" to settingsPath))
             TextButton(onClick = { nav.openExternal("https://github.com/Gamer1120/OpenBanners/issues") }, contentPadding = PaddingValues(0.dp)) { Text(t("OpenBanners on GitHub")) }
             h(t("A copy of your data"))
-            p(t("In ⋮ → Settings, “Download my data” gives you one JSON file with everything OpenBanners stores for your account, with a short explanation of each part. You can do this once an hour."))
-            h(t("Other services your browser contacts"))
+            p(t("In {settings}, “Download my data” gives you one JSON file with everything OpenBanners stores for your account, with a short explanation of each part. You can do this once an hour.", "settings" to settingsPath))
+            h(t("Your location"))
+            p(t("Once you allow location access, your position, rounded to about 100 m, is sent to Bannergress (api.bannergress.com) to sort banners by distance, for example each time the start page opens. The map asks Bannergress for the banners in the area you're looking at. Your position isn't sent to the OpenBanners server."))
+            h(t("Other services this app contacts"))
             p(t("Bannergress (banner data and sign-in), Google (mission pictures and sign-in) and OpenStreetMap (map tiles). They have their own privacy policies.") + " " + t("If you pick the Streets or Satellite map layer, its map tiles come from Esri."))
             h(t("On your device"))
             p(t("In this app, your sign-in, settings, recent plans, recent searches, map position and a copy of the banners, pictures and map tiles you looked at are kept in the app's storage on this phone. Apart from the synced settings, they stay there. Uninstalling the app or clearing its storage removes them."))
             TextButton(onClick = { nav.openCustomTab(Uri.parse("https://openbanners.org/overlay/privacy")) }, contentPadding = PaddingValues(0.dp)) { Text(t("Privacy of the OpenBanners Overlay app")) }
-            Text(t("Last updated: 31 October 2026"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(t("Last updated: 26 December 2026"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
