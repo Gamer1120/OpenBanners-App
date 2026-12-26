@@ -72,6 +72,7 @@
  "The app only gets access to its own settings backup, for 15 minutes. Your Bannergress sign-in stays in this app.": "A app só tem acesso à sua própria cópia das definições, durante 15 minutos. A sua sessão Bannergress fica nesta app.",
  "The banner can't be fully completed until these missions are back.": "O banner não pode ser concluído até estas missões voltarem.",
  "The filters hide all {count} banners found.": "Os filtros ocultam os {count} banners encontrados.",
+ "The limits of that area are rounded outwards to about 100 m, but they still show roughly which area you're looking at. After “{nearMe}” that's the area around you.": "Os limites dessa área são arredondados para fora em cerca de 100 m, mas ainda mostram mais ou menos qual área você está vendo. Depois de “{nearMe}”, é a área ao seu redor.",
  "This date has passed.": "Esta data já passou.",
  "This sign-in link doesn't belong to the sign-in started in this app. Try again.": "Esta ligação de início de sessão não pertence à sessão iniciada nesta app. Tente novamente.",
  "Too many banners for Banner Together. Pick a province or city.": "Demasiados banners para o Banner Together. Escolha uma região ou cidade.",

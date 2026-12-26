@@ -72,6 +72,7 @@
  "The app only gets access to its own settings backup, for 15 minutes. Your Bannergress sign-in stays in this app.": "De app krijgt alleen 15 minuten toegang tot zijn eigen instellingenback-up. Je Bannergress-aanmelding blijft in deze app.",
  "The banner can't be fully completed until these missions are back.": "De banner kan pas helemaal worden voltooid als deze missies terug zijn.",
  "The filters hide all {count} banners found.": "De filters verbergen alle {count} gevonden banners.",
+ "The limits of that area are rounded outwards to about 100 m, but they still show roughly which area you're looking at. After “{nearMe}” that's the area around you.": "De grenzen van dat gebied worden naar buiten afgerond op ongeveer 100 m, maar laten nog steeds ongeveer zien naar welk gebied je kijkt. Na “{nearMe}” is dat het gebied rond jou.",
  "This date has passed.": "Deze datum is voorbij.",
  "This sign-in link doesn't belong to the sign-in started in this app. Try again.": "Deze aanmeldlink hoort niet bij de aanmelding die in deze app is gestart. Probeer het opnieuw.",
  "Too many banners for Banner Together. Pick a province or city.": "Te veel banners voor Banner Together. Kies een provincie of stad.",

@@ -72,6 +72,7 @@
  "The app only gets access to its own settings backup, for 15 minutes. Your Bannergress sign-in stays in this app.": "アプリがアクセスできるのは自分の設定バックアップだけで、期限は15分です。Bannergress のサインインはこのアプリに残ります。",
  "The banner can't be fully completed until these missions are back.": "これらのミッションが戻るまで、バナーを完全には完了できません。",
  "The filters hide all {count} banners found.": "フィルターで見つかった {count} 件すべてが非表示になっています。",
+ "The limits of that area are rounded outwards to about 100 m, but they still show roughly which area you're looking at. After “{nearMe}” that's the area around you.": "この範囲の境界は外側に約 100 m 単位で丸められますが、どのあたりを見ているかはおおよそわかります。「{nearMe}」の後は、それがあなたの周辺です。",
  "This date has passed.": "この日付は過ぎています。",
  "This sign-in link doesn't belong to the sign-in started in this app. Try again.": "このサインインリンクは、このアプリで開始したサインインのものではありません。もう一度お試しください。",
  "Too many banners for Banner Together. Pick a province or city.": "Banner Together には多すぎるバナーです。都道府県か市区町村を選んでください。",

@@ -1,0 +1,1 @@
+The map now asks Bannergress for an area rounded outwards to about 100 m, so the area no longer gives away your exact position after "Near me". The privacy page says so.

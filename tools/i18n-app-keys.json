@@ -79,6 +79,7 @@
   "The app only gets access to its own settings backup, for 15 minutes. Your Bannergress sign-in stays in this app.",
   "The banner can't be fully completed until these missions are back.",
   "The filters hide all {count} banners found.",
+  "The limits of that area are rounded outwards to about 100 m, but they still show roughly which area you're looking at. After “{nearMe}” that's the area around you.",
   "This app is not associated with Bannergress, Ingress and/or Niantic. It is an alternative, open-source front-end for Bannergress's back-end.",
   "This date has passed.",
   "This deletes them from your Bannergress account and turns syncing off. They stay on this device.",
