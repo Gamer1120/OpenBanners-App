@@ -100,10 +100,12 @@ data class BannerQuery(
         query?.takeIf { it.isNotBlank() }?.let { b.addQueryParameter("query", prefixQuery(it)) }
         listType?.let { b.addQueryParameter("listTypes", it.api) }
         bounds?.let {
-            b.addQueryParameter("minLatitude", it.minLat.toString())
-            b.addQueryParameter("maxLatitude", it.maxLat.toString())
-            b.addQueryParameter("minLongitude", it.minLng.toString())
-            b.addQueryParameter("maxLongitude", it.maxLng.toString())
+            // Rounded outwards to about 100 m (see roundBounds), so the area's centre never gives away where you are.
+            val r = roundBounds(it, near)
+            b.addQueryParameter("minLatitude", r[0])
+            b.addQueryParameter("maxLatitude", r[1])
+            b.addQueryParameter("minLongitude", r[2])
+            b.addQueryParameter("maxLongitude", r[3])
         }
         val order = if (sort.efficiency && !query.isNullOrBlank()) BannerSort.RELEVANCE else sort
         b.addQueryParameter("orderBy", order.orderBy)
@@ -123,7 +125,42 @@ data class BannerQuery(
 
     companion object {
         /** A coordinate rounded to 3 decimals (about 100 m), as sent for sorting by distance. */
-        fun roundCoordinate(value: Double): String = java.math.BigDecimal(value).setScale(3, java.math.RoundingMode.HALF_UP).stripTrailingZeros().let { if (it.scale() < 1) it.setScale(1) else it }.toPlainString()
+        fun roundCoordinate(value: Double): String = plain(java.math.BigDecimal(value).setScale(3, java.math.RoundingMode.HALF_UP))
+
+        private fun plain(d: java.math.BigDecimal): String = d.stripTrailingZeros().let { if (it.scale() < 1) it.setScale(1) else it }.toPlainString()
+
+        /**
+         * The map area as sent to Bannergress: min latitude, max latitude, min longitude, max longitude, rounded
+         * outwards to 3 decimals (about 100 m), so the area always covers what's on screen and no banners are lost.
+         *
+         * Right after "Near me" the map's centre is your position. So when the centre is known, the limits are worked
+         * out from the centre rounded to 3 decimals (as sent for sorting by distance) plus the distances to the edges
+         * and half a grid step: two positions that round to the same point give the same area, and the area reveals
+         * no more than that rounded point.
+         */
+        fun roundBounds(bounds: Bounds, center: Pair<Double, Double>? = null): List<String> {
+            val step = java.math.BigDecimal("0.0005")
+            fun floor(d: java.math.BigDecimal) = d.setScale(3, java.math.RoundingMode.FLOOR)
+            fun ceil(d: java.math.BigDecimal) = d.setScale(3, java.math.RoundingMode.CEILING)
+            fun clamp(d: java.math.BigDecimal, limit: Int): java.math.BigDecimal {
+                val l = java.math.BigDecimal(limit)
+                return d.min(l).max(l.negate())
+            }
+            val c = center?.takeIf { (lat, lng) -> lat in bounds.minLat..bounds.maxLat && lng in bounds.minLng..bounds.maxLng }
+            val (minLat, maxLat, minLng, maxLng) = if (c == null) {
+                listOf(floor(java.math.BigDecimal(bounds.minLat)), ceil(java.math.BigDecimal(bounds.maxLat)), floor(java.math.BigDecimal(bounds.minLng)), ceil(java.math.BigDecimal(bounds.maxLng)))
+            } else {
+                val lat = java.math.BigDecimal(c.first).setScale(3, java.math.RoundingMode.HALF_UP)
+                val lng = java.math.BigDecimal(c.second).setScale(3, java.math.RoundingMode.HALF_UP)
+                listOf(
+                    floor(lat - java.math.BigDecimal(c.first - bounds.minLat) - step),
+                    ceil(lat + java.math.BigDecimal(bounds.maxLat - c.first) + step),
+                    floor(lng - java.math.BigDecimal(c.second - bounds.minLng) - step),
+                    ceil(lng + java.math.BigDecimal(bounds.maxLng - c.second) + step),
+                )
+            }
+            return listOf(plain(clamp(minLat, 90)), plain(clamp(maxLat, 90)), plain(clamp(minLng, 180)), plain(clamp(maxLng, 180)))
+        }
 
         /** Same as the website's toPrefixQuery: ASCII queries match as a prefix ("amsterdam ri" -> "amsterdam ri*"). */
         fun prefixQuery(query: String): String {

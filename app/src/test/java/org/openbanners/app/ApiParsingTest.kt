@@ -102,6 +102,45 @@ class ApiParsingTest {
         assertEquals("https://openbanners.org/banner/st-paulus-dom-m%C3%BCnster-4d07", BannerLinks.bannerPage("st-paulus-dom-münster-4d07"))
     }
 
+    @Test fun mapAreaIsRoundedOutwards() {
+        // The F-Droid tester's request after "Near me" at 52.370216, 4.895168: the centre of the area was the position.
+        val box = BannerQuery.Bounds(52.359597381193886, 52.380828699942086, 4.886332920619424, 4.903989519391729)
+        val center = 52.370213 to 4.895161
+        val url = BannerQuery(bounds = box, sort = BannerSort.CLOSEST, near = center).toUrl()
+        assertEquals("52.358", url.queryParameter("minLatitude"))
+        assertEquals("52.382", url.queryParameter("maxLatitude"))
+        assertEquals("4.885", url.queryParameter("minLongitude"))
+        assertEquals("4.905", url.queryParameter("maxLongitude"))
+        // Without a centre each limit is rounded outwards on its own.
+        assertEquals(listOf("52.359", "52.381", "4.886", "4.904"), BannerQuery.roundBounds(box))
+        assertEquals(listOf("-90.0", "90.0", "-180.0", "180.0"), BannerQuery.roundBounds(BannerQuery.Bounds(-90.0, 90.0, -180.0, 180.0), 0.0 to 0.0))
+        assertEquals(listOf("-0.001", "1.0", "-0.002", "0.001"), BannerQuery.roundBounds(BannerQuery.Bounds(-0.0001, 0.9995, -0.0011, 0.0002)))
+    }
+
+    @Test fun mapAreaCoversTheScreenAndHidesThePosition() {
+        val rnd = java.util.Random(7)
+        repeat(2000) {
+            val lat = -80 + rnd.nextDouble() * 160
+            val lng = -170 + rnd.nextDouble() * 340
+            val dLat = 0.002 + rnd.nextDouble() * 0.2
+            val dLng = 0.002 + rnd.nextDouble() * 0.3
+            val box = BannerQuery.Bounds(lat - dLat, lat + dLat * 1.01, lng - dLng, lng + dLng)
+            // Never smaller than what's on screen, never more than ~2 grid steps bigger on a side.
+            for (c in listOf(lat to lng, null)) {
+                val r = BannerQuery.roundBounds(box, c).map { it.toDouble() }
+                assertTrue(r[0] <= box.minLat && r[1] >= box.maxLat && r[2] <= box.minLng && r[3] >= box.maxLng)
+                assertTrue(box.minLat - r[0] < 0.0021 && r[1] - box.maxLat < 0.0021 && box.minLng - r[2] < 0.0021 && r[3] - box.maxLng < 0.0021)
+            }
+            // Another position that rounds to the same 3-decimal point, with the same view around it, gives the same area.
+            val lat2 = java.math.BigDecimal(lat).setScale(3, java.math.RoundingMode.HALF_UP).toDouble() + (rnd.nextDouble() - 0.5) * 0.00099
+            val lng2 = java.math.BigDecimal(lng).setScale(3, java.math.RoundingMode.HALF_UP).toDouble() + (rnd.nextDouble() - 0.5) * 0.00099
+            val box2 = BannerQuery.Bounds(lat2 - dLat, lat2 + dLat * 1.01, lng2 - dLng, lng2 + dLng)
+            if (BannerQuery.roundCoordinate(lat2) == BannerQuery.roundCoordinate(lat) && BannerQuery.roundCoordinate(lng2) == BannerQuery.roundCoordinate(lng)) {
+                assertEquals(BannerQuery.roundBounds(box, lat to lng), BannerQuery.roundBounds(box2, lat2 to lng2))
+            }
+        }
+    }
+
     @Test fun queryUrlMatchesWebsite() {
         val url = BannerQuery(placeId = "amsterdam-ae67", sort = BannerSort.CREATED_DESC, online = true, limit = 30).toUrl()
         assertEquals("amsterdam-ae67", url.queryParameter("placeId"))

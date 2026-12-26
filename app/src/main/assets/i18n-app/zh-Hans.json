@@ -72,6 +72,7 @@
  "The app only gets access to its own settings backup, for 15 minutes. Your Bannergress sign-in stays in this app.": "该应用只能访问它自己的设置备份，限时 15 分钟。你的 Bannergress 登录仍留在本应用中。",
  "The banner can't be fully completed until these missions are back.": "在这些任务恢复之前，无法完整完成此横幅。",
  "The filters hide all {count} banners found.": "筛选条件隐藏了找到的全部 {count} 个横幅。",
+ "The limits of that area are rounded outwards to about 100 m, but they still show roughly which area you're looking at. After “{nearMe}” that's the area around you.": "该区域的边界会向外取整到约 100 米，但仍能大致看出你在查看哪个区域。点按“{nearMe}”后，这就是你周围的区域。",
  "This date has passed.": "此日期已过。",
  "This sign-in link doesn't belong to the sign-in started in this app. Try again.": "此登录链接不属于在本应用中发起的登录。请重试。",
  "Too many banners for Banner Together. Pick a province or city.": "横幅太多，无法使用 Banner Together。请选择省份或城市。",

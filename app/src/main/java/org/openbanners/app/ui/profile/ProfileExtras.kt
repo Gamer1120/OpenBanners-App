@@ -245,7 +245,7 @@ fun PrivacyScreen(nav: AppNav) {
             h(t("A copy of your data"))
             p(t("In {settings}, “Download my data” gives you one JSON file with everything OpenBanners stores for your account, with a short explanation of each part. You can do this once an hour.", "settings" to settingsPath))
             h(t("Your location"))
-            p(t("Once you allow location access, your position, rounded to about 100 m, is sent to Bannergress (api.bannergress.com) to sort banners by distance, for example each time the start page opens. The map asks Bannergress for the banners in the area you're looking at. Your position isn't sent to the OpenBanners server."))
+            p(t("Once you allow location access, your position, rounded to about 100 m, is sent to Bannergress (api.bannergress.com) to sort banners by distance, for example each time the start page opens. The map asks Bannergress for the banners in the area you're looking at. Your position isn't sent to the OpenBanners server.") + " " + t("The limits of that area are rounded outwards to about 100 m, but they still show roughly which area you're looking at. After “{nearMe}” that's the area around you.", "nearMe" to t("Near me")))
             h(t("Other services this app contacts"))
             p(t("Bannergress (banner data and sign-in), Google (mission pictures and sign-in) and OpenStreetMap (map tiles). They have their own privacy policies.") + " " + t("If you pick the Streets or Satellite map layer, its map tiles come from Esri."))
             h(t("On your device"))

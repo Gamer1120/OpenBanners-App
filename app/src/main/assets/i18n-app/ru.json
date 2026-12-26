@@ -72,6 +72,7 @@
  "The app only gets access to its own settings backup, for 15 minutes. Your Bannergress sign-in stays in this app.": "Приложение получает доступ только к своей резервной копии настроек на 15 минут. Ваш вход в Bannergress остаётся в этом приложении.",
  "The banner can't be fully completed until these missions are back.": "Баннер нельзя полностью пройти, пока эти миссии не вернутся.",
  "The filters hide all {count} banners found.": "Фильтры скрывают все найденные баннеры ({count}).",
+ "The limits of that area are rounded outwards to about 100 m, but they still show roughly which area you're looking at. After “{nearMe}” that's the area around you.": "Границы этой области округляются наружу примерно до 100 м, но всё равно примерно показывают, какую область ты смотришь. После «{nearMe}» это область вокруг тебя.",
  "This date has passed.": "Эта дата уже прошла.",
  "This sign-in link doesn't belong to the sign-in started in this app. Try again.": "Эта ссылка входа не относится ко входу, начатому в этом приложении. Попробуйте ещё раз.",
  "Too many banners for Banner Together. Pick a province or city.": "Слишком много баннеров для Banner Together. Выберите регион или город.",
