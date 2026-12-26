@@ -3,7 +3,7 @@
 Releases work like OpenBanners Overlay: the same OpenBanners signing key, the same GitHub workflows and Play scripts.
 The details for Google Play are in [docs/google-play.md](docs/google-play.md).
 
-State on 2026-12-13: v5 released on GitHub and in Play closed testing; F-Droid: merge request reopened with v6 (6-month rule waived). The app matches openbanners.org screen by screen (see
+State on 2026-12-26: v32 released; F-Droid: merge request open with v32 (6-month rule waived, tester review fixed in v32). The app matches openbanners.org screen by screen (see
 FEATURES.md, "Side-by-side check"). The store listing and screenshots are in `fastlane/metadata/android/en-US/`.
 
 ## Every release

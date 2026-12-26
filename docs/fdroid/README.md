@@ -18,7 +18,7 @@ What keeps the build reproducible:
 - AGP and build-tools are pinned in Gradle; the APK embeds the git commit
   (`META-INF/version-control-info.textproto`), so only release from a clean tagged commit.
 
-Verified for versionCode 3, 4, 5 and 6 (2026-12-13, fdroidserver Docker image): `fdroid lint` clean, scanner passes (also with
+Verified for versionCode 3, 4, 5, 6 (2026-12-13) and 32 (2026-12-26), fdroidserver Docker image: `fdroid lint` clean, scanner passes (also with
 Stream's WebRTC library), and `fdroid build` reports "compared built binary to supplied reference binary
 successfully" with the allowed signer.
 
@@ -57,6 +57,13 @@ because the author already maintains OpenBanners Overlay on F-Droid. Updated to 
 requires) with the "App inclusion" template filled in. fdroiddata's CI runs `fdroid rewritemeta`: run it on the
 recipe before copying it over (it rewraps long lines). The trailing space after `Binaries:` with the URL on the next
 line is rewritemeta's own output for a long URL: keep it, or the rewritemeta CI job fails.
+
+2026-12-26: a volunteer tester (zengtao227) reviewed v6 on the MR. Fixed in v32 and the MR updated to v32: location
+buttons explain a permanently refused permission and open the app settings; NonFreeNet names Google's image server
+(lh3.googleusercontent.com); the privacy page explains the position sent to Bannergress (now rounded to ~100 m).
+Local check folder: `/mnt/ssd/michael/fdroid-openbanners-v32/test` (copy it for the next version, change the build
+entry, `git commit`, then rewritemeta, lint, build). The fork branch is pushed with the GitLab token in
+`~/.config/gitlab-pat` (no credential helper is set up).
 
 ## Submitting
 
