@@ -194,9 +194,13 @@ class BannergressApi(
         return ApiJson.decodeFromString(ListSerializer(BannerSummary.serializer()), get(url, false))
     }
 
-    suspend fun banner(id: String): BannerDetail {
+    suspend fun banner(id: String): BannerDetail = bannerSignedIn(id).first
+
+    /** The banner, and whether it was asked for with a sign-in (only then does a missing listType mean "on no list"). */
+    suspend fun bannerSignedIn(id: String): Pair<BannerDetail, Boolean> {
         val url = "$base/bnrs/".toHttpUrl().newBuilder().addPathSegment(id).build()
-        return ApiJson.decodeFromString(BannerDetail.serializer(), get(url, true))
+        val signedIn = tokens() != null
+        return ApiJson.decodeFromString(BannerDetail.serializer(), get(url, true)) to signedIn
     }
 
     /** /places; a [query] is sent like the website's search (SearchResults.jsx): collapsePlaces, limit 100, offset 0. */

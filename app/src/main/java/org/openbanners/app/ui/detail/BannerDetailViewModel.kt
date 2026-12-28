@@ -45,7 +45,12 @@ data class DetailState(
     val passphraseBusy: Boolean = false,
     /** Ids just filled in as mission numbers (Undo). */
     val filledIds: List<Long>? = null,
+    /** The saved note; null until it's loaded (no editing then, or Save would replace a note we haven't seen). */
     val note: String? = null,
+    /** Loading the note failed: the card offers Try again instead of editing. */
+    val noteFailed: Boolean = false,
+    /** The text being edited, kept here so it survives switching tabs; null when not editing. */
+    val noteDraft: String? = null,
     val noteSaving: Boolean = false,
     val message: String? = null,
     /** The after-Done prompt that's open: FILL (mission numbers?) or CONFIRM (were these correct?); null when closed. */
@@ -103,16 +108,40 @@ class BannerDetailViewModel(private val c: AppContainer, private val id: String,
         val signedIn = c.auth.state.value.signedIn
         if (BannerFacts.hasAnyPassphraseStep(detail.orderedMissions)) {
             try {
-                _state.value = _state.value.copy(passphrases = c.openBanners.passphrases(id), passphraseError = null)
+                // Fetch first, then copy the state as it is now: copying before the request would write back an older
+                // state (e.g. the To do / Done mark that arrived meanwhile) once the answer comes in.
+                val listing = c.openBanners.passphrases(id)
+                _state.value = _state.value.copy(passphrases = listing, passphraseError = null)
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 _state.value = _state.value.copy(passphraseError = friendlyError(e))
             }
         }
-        if (signedIn && (_state.value.note == null || force)) {
-            runCatching { c.openBanners.note(id) }.onSuccess { _state.value = _state.value.copy(note = it.note?.text ?: "") }
+        if (signedIn && (_state.value.note == null || force)) loadNote()
+    }
+
+    private suspend fun loadNote() {
+        _state.value = _state.value.copy(noteFailed = false)
+        try {
+            val loaded = c.openBanners.note(id).note?.text ?: ""
+            _state.value = _state.value.copy(note = loaded, noteFailed = false)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            _state.value = _state.value.copy(noteFailed = _state.value.note == null)
         }
     }
+
+    fun retryNote() = viewModelScope.launch { loadNote() }
+
+    /** Starts editing; only once the saved note is known. */
+    fun editNote() {
+        val note = _state.value.note ?: return
+        if (_state.value.noteDraft == null) _state.value = _state.value.copy(noteDraft = note)
+    }
+
+    fun setNoteDraft(text: String) { if (_state.value.noteDraft != null && text.length <= 10000) _state.value = _state.value.copy(noteDraft = text) }
+
+    fun cancelNote() { _state.value = _state.value.copy(noteDraft = null) }
 
     private fun runMarkDone() {
         if (!c.auth.state.value.signedIn) { _state.value = _state.value.copy(markDone = MarkDone.NEEDS_AUTH); return }
@@ -202,7 +231,8 @@ class BannerDetailViewModel(private val c: AppContainer, private val id: String,
         _state.value = _state.value.copy(passphraseBusy = true)
         setConfirmError(fromPrompt, null)
         try {
-            _state.value = _state.value.copy(passphrases = c.openBanners.unconfirmAnswers(id), passphraseBusy = false)
+            val listing = c.openBanners.unconfirmAnswers(id)
+            _state.value = _state.value.copy(passphrases = listing, passphraseBusy = false)
             if (fromPrompt) closeDonePrompt()
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -256,7 +286,8 @@ class BannerDetailViewModel(private val c: AppContainer, private val id: String,
         if (ids.isEmpty()) return@launch
         _state.value = _state.value.copy(passphraseBusy = true)
         try {
-            _state.value = _state.value.copy(passphrases = c.openBanners.withdrawAnswers(id, ids), passphraseBusy = false, filledIds = null)
+            val listing = c.openBanners.withdrawAnswers(id, ids)
+            _state.value = _state.value.copy(passphrases = listing, passphraseBusy = false, filledIds = null)
         } catch (e: Exception) {
             _state.value = _state.value.copy(passphraseBusy = false, message = friendlyError(e))
         }
@@ -267,7 +298,8 @@ class BannerDetailViewModel(private val c: AppContainer, private val id: String,
     /** Author tools: publish/delete one answer, don't publish (banner/all), allow again. */
     fun author(body: String) = viewModelScope.launch {
         try {
-            _state.value = _state.value.copy(passphrases = c.openBanners.authorAction(id, body))
+            val listing = c.openBanners.authorAction(id, body)
+            _state.value = _state.value.copy(passphrases = listing)
         } catch (e: Exception) {
             _state.value = _state.value.copy(message = friendlyError(e))
         }
@@ -278,12 +310,16 @@ class BannerDetailViewModel(private val c: AppContainer, private val id: String,
     fun objectTo(scope: String) = author(PassphraseBodies.objectTo(scope))
     fun unblock(scope: String) = author(PassphraseBodies.unblock(scope))
 
-    fun saveNote(text: String) = viewModelScope.launch {
+    /** Saves the draft; on failure the draft stays open so nothing typed is lost. */
+    fun saveNote() = viewModelScope.launch {
+        val text = _state.value.noteDraft ?: return@launch
+        if (_state.value.note == null || _state.value.noteSaving) return@launch
         _state.value = _state.value.copy(noteSaving = true)
         try {
             val saved = c.openBanners.saveNote(id, text)
-            _state.value = _state.value.copy(note = saved.note?.text ?: text, noteSaving = false, message = t("Note saved"))
+            _state.value = _state.value.copy(note = saved.note?.text ?: text, noteDraft = null, noteSaving = false, message = t("Note saved"))
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             _state.value = _state.value.copy(noteSaving = false, message = friendlyError(e, t("Couldn't save the note.")))
         }
     }

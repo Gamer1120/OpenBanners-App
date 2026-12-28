@@ -59,7 +59,8 @@ class WalkBannerViewModel(private val c: AppContainer, private val id: String) :
         if (_state.value.answers == null) _state.value = _state.value.copy(answersStatus = Answers.LOADING)
         try {
             // Public: no sign-in needed (sent with the sign-in when there is one, like the website).
-            _state.value = _state.value.copy(answers = c.openBanners.passphrases(id), answersStatus = Answers.LOADED)
+            val answers = c.openBanners.passphrases(id)
+            _state.value = _state.value.copy(answers = answers, answersStatus = Answers.LOADED)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             _state.value = _state.value.copy(answersStatus = if (_state.value.answers != null) Answers.LOADED else Answers.ERROR)

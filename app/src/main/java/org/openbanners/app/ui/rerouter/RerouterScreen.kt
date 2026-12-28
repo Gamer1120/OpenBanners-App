@@ -112,6 +112,7 @@ fun RerouterScreen(nav: AppNav, bannerId: String? = null, vm: RerouterViewModel 
     val importError by vm.importError.collectAsStateWithLifecycle()
     val actionError by vm.actionError.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
+    val pendingBanner by vm.pendingBanner.collectAsStateWithLifecycle()
     val draft = state.activeDraft
     val generating = generation != null
     val busy = importing || generating
@@ -120,6 +121,9 @@ fun RerouterScreen(nav: AppNav, bannerId: String? = null, vm: RerouterViewModel 
 
     LaunchedEffect(bannerId, loaded) { if (bannerId != null && loaded) vm.importBanner(bannerId) }
     LaunchedEffect(message) { message?.let { snackbar.showSnackbar(it); vm.messageShown() } }
+    // Errors are the list's first items: scroll up to them (a refused import would otherwise appear above the view).
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(importError, actionError) { if (importError != null || actionError != null) listState.animateScrollToItem(0) }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.importUri(uri) }
     var exportRoute by remember { mutableStateOf<GeneratedRoute?>(null) }
@@ -178,6 +182,7 @@ fun RerouterScreen(nav: AppNav, bannerId: String? = null, vm: RerouterViewModel 
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 Modifier.widthIn(max = 920.dp).fillMaxSize(),
+                state = listState,
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -340,6 +345,20 @@ fun RerouterScreen(nav: AppNav, bannerId: String? = null, vm: RerouterViewModel 
                 }
             }
         }
+    }
+
+    if (pendingBanner != null) {
+        AlertDialog(
+            onDismissRequest = { vm.keepCurrent() },
+            title = { Text(t("Replace the current reroute?")) },
+            text = { Text(t("Rerouting this banner replaces the banner in the workspace, its current reroute and the saved route history. Export a reroute first if you want to keep it.")) },
+            confirmButton = {
+                Button(onClick = { vm.confirmReplace() }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)) {
+                    Text(t("Replace"))
+                }
+            },
+            dismissButton = { TextButton(onClick = { vm.keepCurrent() }) { Text(t("Keep the current reroute")) } },
+        )
     }
 
     if (confirmClear) {
