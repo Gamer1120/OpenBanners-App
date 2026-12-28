@@ -1,0 +1,1 @@
+Sorting by efficiency is now done by Bannergress itself, page by page like the other sorts: results appear at once instead of after "Loading all banners…", the 1,000-banner limit is gone, and banners in the US, Japan and Germany are no longer left out.
