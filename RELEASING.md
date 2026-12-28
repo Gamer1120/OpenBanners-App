@@ -3,7 +3,7 @@
 Releases work like OpenBanners Overlay: the same OpenBanners signing key, the same GitHub workflows and Play scripts.
 The details for Google Play are in [docs/google-play.md](docs/google-play.md).
 
-State on 2026-12-26: v33 released; F-Droid: merge request open with v33 (6-month rule waived, tester review fixed in v32, retest point in v33). The app matches openbanners.org screen by screen (see
+State on 2026-12-28: v34 released; F-Droid: merge request open with v34 (6-month rule waived, tester reviews fixed in v32, v33 and v34). The app matches openbanners.org screen by screen (see
 FEATURES.md, "Side-by-side check"). The store listing and screenshots are in `fastlane/metadata/android/en-US/`.
 
 ## Every release
@@ -70,4 +70,6 @@ cover them against a mock server.
 - Always build with `tools/build.sh`; plain `./gradlew` picks up Java 25 and fails. Under `systemd-run` give its absolute path
   (`/mnt/ssd/michael/openbanners-app/tools/build.sh`): the unit starts in `$HOME`, so `tools/build.sh` fails at once and no log appears.
 - Freshly booted emulator: dismiss "System UI isn't responding" before taking screenshots.
+- Emulator next to a Gradle build: start it as its own foreground unit (`systemd-run --user --collect --unit=obapp-emu $SDK/emulator/emulator -avd ob36 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -read-only -no-snapshot -memory 2048`); started with `tools/emu.sh start` inside a unit, it shut down during the build (2026-12-28).
+- `tools/emu.sh tap_text` crashes on screens with nodes without a text attribute (the Reroute menu); a tolerant copy was used for the v34 checks.
 - Play accepts only one change in review at a time: don't tag a new release within ~1 hour of the previous one, or first check that Play finished reviewing it. Never use `cancel_review` by accident.
