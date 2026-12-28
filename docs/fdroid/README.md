@@ -18,7 +18,7 @@ What keeps the build reproducible:
 - AGP and build-tools are pinned in Gradle; the APK embeds the git commit
   (`META-INF/version-control-info.textproto`), so only release from a clean tagged commit.
 
-Verified for versionCode 3, 4, 5, 6 (2026-12-13), 32 and 33 (2026-12-26), fdroidserver Docker image: `fdroid lint` clean, scanner passes (also with
+Verified for versionCode 3, 4, 5, 6 (2026-12-13), 32 and 33 (2026-12-26), 34 (2026-12-28), fdroidserver Docker image: `fdroid lint` clean, scanner passes (also with
 Stream's WebRTC library), and `fdroid build` reports "compared built binary to supplied reference binary
 successfully" with the allowed signer.
 
@@ -62,8 +62,12 @@ line is rewritemeta's own output for a long URL: keep it, or the rewritemeta CI 
 buttons explain a permanently refused permission and open the app settings; NonFreeNet names Google's image server
 (lh3.googleusercontent.com); the privacy page explains the position sent to Bannergress (now rounded to ~100 m).
 The retest of v32 found that the map area (minLatitude/…/maxLongitude) still showed the exact position after "Near me":
-v33 rounds it outwards to ~100 m from the rounded centre (`BannerQuery.roundBounds`) and the MR is at v33.
-Local check folder: `/mnt/ssd/michael/fdroid-openbanners-v33/test` (copy it without `build/`, `tmp/`, `unsigned/`, `repo/`, `logs/`, change the build
+v33 rounds it outwards to ~100 m from the rounded centre (`BannerQuery.roundBounds`) and the MR was updated to v33.
+2026-12-28: a second tester (fearmikey) tested the signed-in features of v33 against a stand-in server and found four
+ways to lose or misstate user data (note overwritten after a failed load, reroutes wiped on return or re-import,
+stale To do / Done, offline plan ticks lost quietly), plus a note draft lost on tab switch and a sign-out on 429.
+All fixed in v34 (PR #30); the MR is at v34 (reply note 4585817244).
+Local check folder: `/mnt/ssd/michael/fdroid-openbanners-v34/test` (copy it without `build/`, `tmp/`, `unsigned/`, `repo/`, `logs/`, change the build
 entry, `git commit`, then rewritemeta, lint, build). The fdroiddata fork clone is
 `/mnt/ssd/michael/fdroid-openbanners-v6/fdroiddata`. The fork branch is pushed with the GitLab token in
 `~/.config/gitlab-pat` (no credential helper is set up).
