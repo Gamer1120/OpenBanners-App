@@ -239,8 +239,16 @@ private fun PlanEditor(vm: PlanViewModel, plan: Plan, nav: AppNav) {
     val gaps = steps.mapIndexed { i, m -> MissionPlans.distanceMeters(m?.end, steps.getOrNull(i + 1)?.start) }
     val walk = steps.sumOf { (it?.lengthMeters ?: 0L).toDouble() } + gaps.sumOf { it ?: 0.0 }
     val doneCount = plan.items.count { it.done }
+    // A change that wasn't saved (offline): a snackbar at the bottom, in view of the mission list, with Try again.
+    val failedEdit by vm.failedEdit.collectAsStateWithLifecycle()
+    val snackbar = remember { androidx.compose.material3.SnackbarHostState() }
+    LaunchedEffect(failedEdit) {
+        val edit = failedEdit ?: return@LaunchedEffect
+        val result = snackbar.showSnackbar(edit.message, actionLabel = t("Try again"), withDismissAction = true, duration = androidx.compose.material3.SnackbarDuration.Indefinite)
+        if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) vm.retryEdit(edit) else vm.failedEditShown(edit)
+    }
 
-    Scaffold(topBar = {
+    Scaffold(snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) }, topBar = {
         TopAppBar(
             title = { Text(plan.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold) },
             navigationIcon = { IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) } },

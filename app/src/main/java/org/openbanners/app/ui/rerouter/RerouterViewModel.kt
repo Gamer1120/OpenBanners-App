@@ -48,6 +48,9 @@ class RerouterViewModel(app: Application) : AndroidViewModel(app) {
     val actionError: StateFlow<String?> = _actionError.asStateFlow()
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
+    /** A banner waiting for "Replace the current reroute?": importing it would replace a draft made from something else. */
+    private val _pendingBanner = MutableStateFlow<String?>(null)
+    val pendingBanner: StateFlow<String?> = _pendingBanner.asStateFlow()
 
     private var generationJob: Job? = null
     private var saveJob: Job? = null
@@ -91,10 +94,11 @@ class RerouterViewModel(app: Application) : AndroidViewModel(app) {
         else -> e.message?.takeIf { it.isNotBlank() }?.let { t(it) } ?: t(fallback)
     }
 
-    private suspend fun importText(text: String, fileName: String) {
+    private suspend fun importText(text: String, fileName: String, bannerId: String? = null) {
         val now = System.currentTimeMillis()
         val imported = withContext(Dispatchers.Default) { UmmImport.parse(text, fileName, now) }
-        val created = RerouterWorkspace.finalize(RerouterWorkspace.draftFromImport(imported, now), now)
+        val fresh = RerouterWorkspace.draftFromImport(imported, now)
+        val created = RerouterWorkspace.finalize(fresh.copy(source = fresh.source.copy(bannerId = bannerId)), now)
         store.update { RerouterState(1, created.id, mapOf(created.id to created)) }
         store.save()
     }
@@ -129,10 +133,34 @@ class RerouterViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** App extra: imports a Bannergress banner (from the banner page) as the rerouter's portal pool. */
+    /**
+     * App extra: imports a Bannergress banner (from the banner page) as the rerouter's portal pool.
+     * A draft already made from this banner is kept (also after Android ended the app in the background), and a
+     * draft made from anything else is only replaced after "Replace the current reroute?" ([pendingBanner]).
+     */
     fun importBanner(bannerId: String) {
         if (importedBannerId == bannerId || _generation.value != null) return
         importedBannerId = bannerId
+        val current = workspace.value.activeDraft
+        if (current != null) {
+            if (current.source.bannerId != bannerId) _pendingBanner.value = bannerId
+            return
+        }
+        runBannerImport(bannerId)
+    }
+
+    /** "Replace" in the dialog: imports the waiting banner over the current draft. */
+    fun confirmReplace() {
+        val bannerId = _pendingBanner.value ?: return
+        _pendingBanner.value = null
+        cancelGeneration()
+        runBannerImport(bannerId)
+    }
+
+    /** "Keep the current reroute": the waiting banner isn't imported. */
+    fun keepCurrent() { _pendingBanner.value = null }
+
+    private fun runBannerImport(bannerId: String) {
         _importError.value = null
         _actionError.value = null
         _importing.value = true
@@ -143,7 +171,7 @@ class RerouterViewModel(app: Application) : AndroidViewModel(app) {
                 val detail = runCatching { c.repo.fetchDetail(bannerId) }.getOrNull() ?: c.repo.cachedDetail(bannerId)
                     ?: throw IllegalStateException(t("Couldn't load this banner"))
                 val text = withContext(Dispatchers.Default) { BannerToUmm.convertToText(detail) }
-                importText(text, detail.title ?: bannerId)
+                importText(text, detail.title ?: bannerId, bannerId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

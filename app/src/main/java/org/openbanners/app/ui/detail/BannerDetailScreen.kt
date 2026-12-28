@@ -303,7 +303,7 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                         }
                     }
                     if (auth.signedIn && detail != null) {
-                        item(key = "note") { NoteCard(s.note, s.noteSaving, onSave = vm::saveNote, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+                        item(key = "note") { NoteCard(s, vm, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
                     }
                     item(key = "start") {
                         // Website BannerInfo "row": three equal tiles.
@@ -582,9 +582,12 @@ private fun About(text: String, modifier: Modifier) {
 }
 
 @Composable
-private fun NoteCard(note: String?, saving: Boolean, onSave: (String) -> Unit, modifier: Modifier) {
-    var editing by remember { mutableStateOf(false) }
-    var text by remember(note) { mutableStateOf(note.orEmpty()) }
+private fun NoteCard(s: DetailState, vm: BannerDetailViewModel, modifier: Modifier) {
+    val note = s.note
+    val draft = s.noteDraft
+    val editing = draft != null
+    // Editing only once the saved note is known: an empty field saved over a note that failed to load would replace it.
+    val canEdit = note != null
     Card(modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Column(Modifier.padding(14.dp).animateContentSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -592,20 +595,25 @@ private fun NoteCard(note: String?, saving: Boolean, onSave: (String) -> Unit, m
                     Text(t("My notes"), style = MaterialTheme.typography.titleSmall)
                     Text(t("Only you can see these."), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (!editing) IconButton(onClick = { editing = true }) { Icon(Icons.Outlined.Edit, t("Edit")) }
+                if (!editing && canEdit) IconButton(onClick = vm::editNote) { Icon(Icons.Outlined.Edit, t("Edit")) }
             }
             if (editing) {
-                OutlinedTextField(value = text, onValueChange = { if (it.length <= 10000) text = it }, modifier = Modifier.fillMaxWidth(), minLines = 3, placeholder = { Text(t("Add a private note")) })
+                OutlinedTextField(value = draft.orEmpty(), onValueChange = vm::setNoteDraft, modifier = Modifier.fillMaxWidth(), minLines = 3, placeholder = { Text(t("Add a private note")) })
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { editing = false; text = note.orEmpty() }) { Text(t("Cancel")) }
-                    Button(onClick = { onSave(text); editing = false }, enabled = !saving) { Text(if (saving) t("Saving…") else t("Save")) }
+                    TextButton(onClick = vm::cancelNote, enabled = !s.noteSaving) { Text(t("Cancel")) }
+                    Button(onClick = { vm.saveNote() }, enabled = !s.noteSaving && canEdit) { Text(if (s.noteSaving) t("Saving…") else t("Save")) }
+                }
+            } else if (note == null && s.noteFailed) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(t("Couldn't load your note."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { vm.retryNote() }) { Text(t("Try again")) }
                 }
             } else {
                 Text(
                     when { note == null -> t("Loading…"); note.isBlank() -> t("Add a private note"); else -> note },
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (note.isNullOrBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.clickable { editing = true },
+                    modifier = if (canEdit) Modifier.clickable(onClick = vm::editNote) else Modifier,
                 )
             }
         }

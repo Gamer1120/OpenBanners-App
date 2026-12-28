@@ -89,15 +89,25 @@ class AuthManager(context: Context, private val http: OkHttpClient) {
         if (System.currentTimeMillis() > refreshExpires) {
             signOut(); return@withLock null
         }
+        // Bannergress asked to slow down (429): don't ask again before the back-off ends; the session stays.
+        if (System.currentTimeMillis() < refreshBlockedUntil) return@withLock null
         withContext(Dispatchers.IO) {
             val form = FormBody.Builder().add("grant_type", "refresh_token").add("client_id", CLIENT_ID).add("refresh_token", refresh).build()
             try {
                 http.newCall(Request.Builder().url(TOKEN_URL).post(form).build()).execute().use { response ->
                     val text = response.body?.string().orEmpty()
-                    if (response.code in 400..499) {
-                        signOut(); return@withContext null
+                    when (refreshOutcome(response.code)) {
+                        RefreshOutcome.SIGN_OUT -> { signOut(); return@withContext null }
+                        RefreshOutcome.BACK_OFF -> {
+                            refreshBackoffMs = backoffAfter(response.header("Retry-After"), refreshBackoffMs)
+                            refreshBlockedUntil = System.currentTimeMillis() + refreshBackoffMs
+                            return@withContext null
+                        }
+                        RefreshOutcome.RETRY_LATER -> return@withContext null
+                        RefreshOutcome.OK -> Unit
                     }
-                    if (!response.isSuccessful) return@withContext null
+                    refreshBackoffMs = 0
+                    refreshBlockedUntil = 0
                     save(ApiJson.decodeFromString(TokenResponse.serializer(), text))
                     prefs.getString(KEY_ACCESS, null)
                 }
@@ -112,7 +122,12 @@ class AuthManager(context: Context, private val http: OkHttpClient) {
         _state.value = _state.value.copy(agent = name)
     }
 
+    @Volatile private var refreshBlockedUntil = 0L
+    @Volatile private var refreshBackoffMs = 0L
+
     fun signOut() {
+        refreshBlockedUntil = 0
+        refreshBackoffMs = 0
         prefs.edit().clear().apply()
         _state.value = AuthState(false, null)
     }
@@ -128,7 +143,27 @@ class AuthManager(context: Context, private val http: OkHttpClient) {
         _state.value = _state.value.copy(signedIn = true)
     }
 
+    enum class RefreshOutcome { OK, SIGN_OUT, BACK_OFF, RETRY_LATER }
+
     companion object {
+        /**
+         * What a token-refresh answer means. Only 400/401 (Keycloak's invalid_grant: the refresh token expired or was
+         * revoked) end the session. 429 (slow down) and 408 back off and keep it, like server errors and being offline.
+         */
+        fun refreshOutcome(code: Int): RefreshOutcome = when {
+            code in 200..299 -> RefreshOutcome.OK
+            code == 400 || code == 401 -> RefreshOutcome.SIGN_OUT
+            code == 429 || code == 408 -> RefreshOutcome.BACK_OFF
+            else -> RefreshOutcome.RETRY_LATER
+        }
+
+        /** Retry-After in seconds when given (at most 10 minutes), otherwise 30 s doubling up to 10 minutes. */
+        fun backoffAfter(retryAfter: String?, previousMs: Long): Long {
+            val max = 10 * 60_000L
+            retryAfter?.trim()?.toLongOrNull()?.let { return (it * 1000).coerceIn(1_000, max) }
+            return if (previousMs <= 0) 30_000 else (previousMs * 2).coerceAtMost(max)
+        }
+
         const val CLIENT_ID = "openbanners"
         const val AUTH_URL = "https://login.bannergress.com/auth/realms/bannergress/protocol/openid-connect/auth"
         const val TOKEN_URL = "https://login.bannergress.com/auth/realms/bannergress/protocol/openid-connect/token"

@@ -155,11 +155,16 @@ class PlanViewModel(private val c: AppContainer, private val app: Context, val p
     enum class Status { LOADING, READY, ERROR }
     data class Ui(val status: Status = Status.LOADING, val plan: Plan? = null, val error: String? = null)
     data class BannerEntry(val detail: BannerDetail? = null, val missions: List<PlanMission> = emptyList(), val error: String? = null)
+    /** A change the server didn't take (e.g. offline): shown with Try again right away, not only at the top of the page. */
+    data class FailedEdit(val ops: List<PlanOp>, val message: String, val id: Long = System.nanoTime())
 
     val ui = MutableStateFlow(Ui())
     val banners = MutableStateFlow<Map<String, BannerEntry>>(emptyMap())
     val message = MutableStateFlow<String?>(null)
     val deleting = MutableStateFlow(false)
+    val failedEdit = MutableStateFlow<FailedEdit?>(null)
+    /** The last plan the server sent: what's shown again when a change couldn't be saved. */
+    private var confirmed: Plan? = null
 
     private val api = PlannerApi(c.openBanners)
     private var version = 0L
@@ -187,6 +192,7 @@ class PlanViewModel(private val c: AppContainer, private val app: Context, val p
     private fun accept(plan: Plan) {
         if (plan.version >= version) {
             version = plan.version
+            confirmed = plan
             ui.value = Ui(Status.READY, plan, null)
             RecentPlans.remember(app, plan, touch = !remembered)
             remembered = true
@@ -198,6 +204,7 @@ class PlanViewModel(private val c: AppContainer, private val app: Context, val p
     fun run(ops: List<PlanOp>) {
         if (ops.isEmpty()) return
         message.value = null
+        failedEdit.value = null
         val current = ui.value.plan ?: return
         val local = applyOps(current, ops)
         ui.value = ui.value.copy(plan = local)
@@ -215,8 +222,11 @@ class PlanViewModel(private val c: AppContainer, private val app: Context, val p
                 } catch (e2: CancellationException) {
                     throw e2
                 } catch (_: Exception) {
+                    // Offline: undo the change on screen now (a ticked box would otherwise stay ticked until the
+                    // connection returns and then clear without a word).
+                    confirmed?.let { ui.value = ui.value.copy(plan = it) }
                 }
-                message.value = e.userMessage()
+                failedEdit.value = FailedEdit(ops, t("This change wasn't saved: {reason}", "reason" to e.userMessage()))
             }
         }
     }
@@ -240,6 +250,9 @@ class PlanViewModel(private val c: AppContainer, private val app: Context, val p
     }
 
     fun forgetMessage() { message.value = null }
+
+    fun retryEdit(edit: FailedEdit) { if (failedEdit.value?.id == edit.id) run(edit.ops) }
+    fun failedEditShown(edit: FailedEdit) { if (failedEdit.value?.id == edit.id) failedEdit.value = null }
 
     private fun loadBanners(ids: List<String>) {
         val retryErrors = ids != lastBannerIds

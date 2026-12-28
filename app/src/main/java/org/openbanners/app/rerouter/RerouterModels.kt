@@ -77,6 +77,8 @@ data class DraftSource(
     val fileName: String = "imported-banner.json",
     val fileFormatVersion: Double? = null,
     val importedAt: Long = 0,
+    /** App extra: the Bannergress banner this draft was made from (Reroute this banner), so returning to it keeps the draft. */
+    val bannerId: String? = null,
 )
 
 @Serializable
