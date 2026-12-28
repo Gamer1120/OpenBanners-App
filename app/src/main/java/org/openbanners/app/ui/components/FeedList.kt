@@ -17,7 +17,6 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -68,14 +67,6 @@ fun FeedList(
             modifier = Modifier.fillMaxSize(),
         ) {
             header?.invoke(this)
-            state.efficiencyProgress?.let { n ->
-                if (state.loading || state.refreshing) fullItem("eff") {
-                    androidx.compose.foundation.layout.Column(Modifier.padding(4.dp)) {
-                        Text(t("Loading all banners to sort by missions per km… {count}", "count" to n), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
-                    }
-                }
-            }
             if (state.error != null && state.items.isNotEmpty()) {
                 fullItem("offline") {
                     Text(
@@ -86,7 +77,7 @@ fun FeedList(
                     )
                 }
             }
-            if (state.loading && state.items.isEmpty() && state.efficiencyProgress == null) {
+            if (state.loading && state.items.isEmpty()) {
                 items(3, key = { "sk$it" }) { SkeletonCard() }
             }
             items(state.items, key = { it.id }) { banner ->

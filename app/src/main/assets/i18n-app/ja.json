@@ -37,7 +37,6 @@
  "Light": "ライト",
  "Like most websites, the OpenBanners server logs every request: your IP address, the page, the time and the app version. These logs are kept for about 15 days, for security and to count visitors, and aren't in backups. There are no ads, no analytics services and no tracking cookies.": "多くのウェブサイトと同じく、OpenBanners のサーバーはすべてのリクエストを記録します：IP アドレス、ページ、時刻、アプリのバージョン。このログはセキュリティと訪問者数の集計のために約 15 日間保存され、バックアップには含まれません。広告、アクセス解析サービス、トラッキング Cookie はありません。",
  "Links": "リンク",
- "Loading all banners to sort by missions per km… {count}": "ミッション/km で並べ替えるため全バナーを読み込み中… {count}",
  "Location access is off for OpenBanners and Android won't ask again. You can allow it in the app's settings.": "OpenBanners の位置情報へのアクセスはオフになっていて、Android はもう確認しません。アプリの設定で許可できます。",
  "Log in with Bannergress first.": "先に Bannergress でログインしてください。",
  "No app can open this link.": "このリンクを開けるアプリがありません。",

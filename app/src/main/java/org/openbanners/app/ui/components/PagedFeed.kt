@@ -22,8 +22,6 @@ data class FeedState(
     val error: String? = null,
     val fromCache: Boolean = false,
     val loaded: Boolean = false,
-    /** Banners fetched so far while Efficiency loads all of them (null otherwise). */
-    val efficiencyProgress: Int? = null,
     /** Fetched before filtering (the filters hide the rest). */
     val fetched: Int = 0,
 )
@@ -31,7 +29,7 @@ data class FeedState(
 /**
  * A paged /bnrs list: shows the cached first page at once, then the network result; "load more" pages on.
  * Filters work like the website's BrowseBannerList: applied to the fetched pages, fetching on while too few match.
- * Efficiency sorts fetch the whole result first (a search: at most 1000), then sort by missions per km.
+ * Efficiency is sorted by Bannergress and pages like every other sort.
  */
 class PagedFeed(
     private val scope: CoroutineScope,
@@ -48,7 +46,7 @@ class PagedFeed(
     private fun shown(list: List<BannerSummary>) = filters?.let { f -> list.filter { f.matches(it) } } ?: list
 
     fun load(q: BannerQuery, refresh: Boolean = false, filters: BannerFilters? = this.filters) {
-        val first = q.copy(limit = if (q.sort.efficiency) 100 else pageSize, offset = 0)
+        val first = q.copy(limit = pageSize, offset = 0)
         if (!refresh && first == query && filters == this.filters && _state.value.loaded && _state.value.error == null) return
         val onlyFiltersChanged = !refresh && first == query && filters != this.filters && _state.value.loaded
         this.filters = filters
@@ -60,7 +58,6 @@ class PagedFeed(
         query = first
         job?.cancel()
         job = scope.launch {
-            if (first.sort.efficiency) { loadAll(first, refresh); return@launch }
             if (refresh) {
                 _state.value = _state.value.copy(refreshing = true, error = null)
             } else {
@@ -86,29 +83,6 @@ class PagedFeed(
         return filters?.isPastKm(page.lastOrNull(), q.sort == BannerSort.LENGTH_ASC) ?: false
     }
 
-    /** Efficiency: every page (100 at a time), then sorted by missions per km. */
-    private suspend fun loadAll(first: BannerQuery, refresh: Boolean) {
-        _state.value = FeedState(loading = !refresh, refreshing = refresh, efficiencyProgress = 0, items = if (refresh) _state.value.items else emptyList())
-        val all = ArrayList<BannerSummary>()
-        var offset = 0
-        val search = !first.query.isNullOrBlank()
-        try {
-            while (true) {
-                val page = repo.fetchArea(first.copy(offset = offset, limit = 100))
-                all += page
-                _state.value = _state.value.copy(efficiencyProgress = all.size)
-                if (page.isEmpty() || (search && (page.size < 100 || all.size >= 1000)) || page.size < 100) break
-                offset += 100
-            }
-            val sorted = all.distinctBy { it.id }.sortedBy { BannerSort.missionsPerKm(it) }.let { if (first.sort == BannerSort.EFFICIENCY_DESC) it.reversed() else it }
-            raw = sorted
-            _state.value = FeedState(items = shown(sorted), endReached = true, loaded = true, fetched = sorted.size)
-        } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-            _state.value = FeedState(error = friendlyError(e, t("Couldn't load banners for this place.")), loaded = true)
-        }
-    }
-
     /** Like FILTERED_BROWSE_PREFETCH_TARGET: with filters on, fetch on until a couple of pages' worth match. */
     private fun topUp() {
         val s = _state.value
@@ -120,7 +94,7 @@ class PagedFeed(
     fun loadMore() {
         val q = query ?: return
         val s = _state.value
-        if (q.sort.efficiency || s.loadingMore || s.endReached || s.loading || s.refreshing || raw.isEmpty()) return
+        if (s.loadingMore || s.endReached || s.loading || s.refreshing || raw.isEmpty()) return
         _state.value = s.copy(loadingMore = true)
         job = scope.launch {
             try {

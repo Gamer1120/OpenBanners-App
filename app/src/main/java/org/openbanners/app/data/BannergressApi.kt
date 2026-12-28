@@ -60,15 +60,12 @@ enum class BannerSort(val label: String, val orderBy: String, val direction: Str
     MISSIONS_ASC(tk("Fewest missions"), "numberOfMissions", "ASC"),
     LENGTH_ASC(tk("Shortest first"), "lengthMeters", "ASC"),
     LENGTH_DESC(tk("Longest first"), "lengthMeters", "DESC"),
-    /** Missions per km: the website fetches every banner of the place (a search: at most 1000) and sorts them itself. */
-    EFFICIENCY_DESC(tk("Most missions per km"), "created", "DESC", efficiency = true),
-    EFFICIENCY_ASC(tk("Fewest missions per km"), "created", "DESC", efficiency = true);
-
-    companion object {
-        /** Efficiency fetches every banner of the place, so it's off for the biggest countries (as on the website). */
-        val EFFICIENCY_EXCLUDED_PLACES = setOf("united-states-3d4e", "japan-8068", "germany-ea85")
-        fun missionsPerKm(b: BannerSummary): Double = b.lengthMeters?.takeIf { it > 0 }?.let { b.numberOfMissions / (it / 1000.0) } ?: 0.0
-    }
+    /**
+     * Missions per km, sorted by Bannergress (bannergress/backend#498, like the website since 2026-12-28). A length of 0
+     * counts as infinitely efficient (first in DESC); banners without a length come last in both directions.
+     */
+    EFFICIENCY_DESC(tk("Most missions per km"), "efficiency", "DESC", efficiency = true),
+    EFFICIENCY_ASC(tk("Fewest missions per km"), "efficiency", "ASC", efficiency = true);
 }
 
 data class BannerQuery(
@@ -107,9 +104,8 @@ data class BannerQuery(
             b.addQueryParameter("minLongitude", r[2])
             b.addQueryParameter("maxLongitude", r[3])
         }
-        val order = if (sort.efficiency && !query.isNullOrBlank()) BannerSort.RELEVANCE else sort
-        b.addQueryParameter("orderBy", order.orderBy)
-        b.addQueryParameter("orderDirection", order.direction)
+        b.addQueryParameter("orderBy", sort.orderBy)
+        b.addQueryParameter("orderDirection", sort.direction)
         if (sort.needsLocation || near != null) {
             near?.let {
                 // Rounded to 3 decimals (about 100 m): plenty to sort by distance, and Bannergress never gets the exact spot.
