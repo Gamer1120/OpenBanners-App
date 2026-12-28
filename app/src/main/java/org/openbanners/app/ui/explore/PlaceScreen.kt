@@ -90,11 +90,11 @@ class PlaceViewModel(private val c: AppContainer, val placeId: String) : ViewMod
     }
 }
 
-/** Sort options of a place (Efficiency except for the biggest countries) and of a search / agent. */
+/** Sort options of a place and of a search / agent (Efficiency: places and searches). */
 fun browseSorts(placeId: String? = null, search: Boolean = false): List<BannerSort> = buildList {
     if (search) add(BannerSort.RELEVANCE)
     addAll(listOf(BannerSort.CREATED_DESC, BannerSort.CREATED_ASC, BannerSort.TITLE_ASC, BannerSort.TITLE_DESC, BannerSort.LENGTH_ASC, BannerSort.LENGTH_DESC, BannerSort.MISSIONS_DESC, BannerSort.MISSIONS_ASC))
-    if (search || (placeId != null && placeId !in BannerSort.EFFICIENCY_EXCLUDED_PLACES)) { add(BannerSort.EFFICIENCY_DESC); add(BannerSort.EFFICIENCY_ASC) }
+    if (search || placeId != null) { add(BannerSort.EFFICIENCY_DESC); add(BannerSort.EFFICIENCY_ASC) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)

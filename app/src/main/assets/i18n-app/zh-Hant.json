@@ -37,7 +37,6 @@
  "Light": "淺色",
  "Like most websites, the OpenBanners server logs every request: your IP address, the page, the time and the app version. These logs are kept for about 15 days, for security and to count visitors, and aren't in backups. There are no ads, no analytics services and no tracking cookies.": "和大多數網站一樣，OpenBanners 伺服器會記錄每個請求：你的 IP 位址、頁面、時間和應用程式版本。這些記錄會保留約 15 天，用於安全與統計訪客，且不包含在備份中。沒有廣告、沒有分析服務，也沒有追蹤 Cookie。",
  "Links": "連結",
- "Loading all banners to sort by missions per km… {count}": "正在載入全部橫幅以按每公里任務數排序… {count}",
  "Location access is off for OpenBanners and Android won't ask again. You can allow it in the app's settings.": "OpenBanners 的位置存取已關閉，Android 不會再詢問。你可以在應用程式設定中允許。",
  "Log in with Bannergress first.": "請先使用 Bannergress 登入。",
  "No app can open this link.": "沒有應用程式可以開啟此連結。",

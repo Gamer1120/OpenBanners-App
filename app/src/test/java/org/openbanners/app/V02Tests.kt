@@ -214,12 +214,18 @@ class V02Tests {
         assertNull(AppLinks.route("https://example.com/banner/x"))
     }
 
-    @Test fun efficiencySortsByMissionsPerKm() {
-        assertEquals(3.0, BannerSort.missionsPerKm(b("a", 6, 2000)), 0.0001)
-        assertEquals(0.0, BannerSort.missionsPerKm(b("a", 6, null)), 0.0)
-        // Efficiency in a search asks Bannergress for relevance, in a place for the default order.
-        assertTrue(BannerQuery(query = "x", sort = BannerSort.EFFICIENCY_DESC).toUrl().toString().contains("orderBy=relevance"))
-        assertTrue(BannerQuery(placeId = "p", sort = BannerSort.EFFICIENCY_ASC).toUrl().toString().contains("orderBy=created"))
+    @Test fun efficiencyIsSortedByBannergress() {
+        // Bannergress sorts by missions per km itself (orderBy=efficiency), in places and searches, both directions.
+        val search = BannerQuery(query = "x", sort = BannerSort.EFFICIENCY_DESC).toUrl()
+        assertEquals("efficiency", search.queryParameter("orderBy"))
+        assertEquals("DESC", search.queryParameter("orderDirection"))
+        val place = BannerQuery(placeId = "p", sort = BannerSort.EFFICIENCY_ASC, limit = 30, offset = 60).toUrl()
+        assertEquals("efficiency", place.queryParameter("orderBy"))
+        assertEquals("ASC", place.queryParameter("orderDirection"))
+        assertEquals("60", place.queryParameter("offset"))
+        // Offered for every place now, including the biggest countries.
+        assertTrue(BannerSort.EFFICIENCY_DESC in org.openbanners.app.ui.explore.browseSorts(placeId = "united-states-3d4e"))
+        assertTrue(BannerSort.EFFICIENCY_ASC in org.openbanners.app.ui.explore.browseSorts(search = true))
     }
 
     // --- art viewer (artViewer.js / MissionMosaic.jsx) ---

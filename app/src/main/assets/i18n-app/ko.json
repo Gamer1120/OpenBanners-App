@@ -37,7 +37,6 @@
  "Light": "라이트",
  "Like most websites, the OpenBanners server logs every request: your IP address, the page, the time and the app version. These logs are kept for about 15 days, for security and to count visitors, and aren't in backups. There are no ads, no analytics services and no tracking cookies.": "대부분의 웹사이트처럼 OpenBanners 서버는 모든 요청을 기록합니다: IP 주소, 페이지, 시간, 앱 버전. 이 기록은 보안과 방문자 집계를 위해 약 15일 동안 보관되며 백업에는 포함되지 않습니다. 광고, 분석 서비스, 추적 쿠키는 없습니다.",
  "Links": "링크",
- "Loading all banners to sort by missions per km… {count}": "km당 미션 수로 정렬하려고 모든 배너를 불러오는 중… {count}",
  "Location access is off for OpenBanners and Android won't ask again. You can allow it in the app's settings.": "OpenBanners의 위치 접근이 꺼져 있으며 Android가 더 이상 묻지 않습니다. 앱 설정에서 허용할 수 있습니다.",
  "Log in with Bannergress first.": "먼저 Bannergress로 로그인하세요.",
  "No app can open this link.": "이 링크를 열 수 있는 앱이 없습니다.",

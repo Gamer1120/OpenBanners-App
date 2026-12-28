@@ -37,7 +37,6 @@
  "Light": "Світла",
  "Like most websites, the OpenBanners server logs every request: your IP address, the page, the time and the app version. These logs are kept for about 15 days, for security and to count visitors, and aren't in backups. There are no ads, no analytics services and no tracking cookies.": "Як і більшість сайтів, сервер OpenBanners записує кожен запит: твою IP-адресу, сторінку, час і версію застосунку. Ці журнали зберігаються близько 15 днів — для безпеки й підрахунку відвідувачів — і не потрапляють до резервних копій. Тут немає реклами, сервісів аналітики й cookie для стеження.",
  "Links": "Посилання",
- "Loading all banners to sort by missions per km… {count}": "Завантаження всіх банерів для сортування за місіями на км… {count}",
  "Location access is off for OpenBanners and Android won't ask again. You can allow it in the app's settings.": "Доступ до місцеперебування для OpenBanners вимкнено, і Android більше не запитає. Його можна дозволити в налаштуваннях застосунку.",
  "Log in with Bannergress first.": "Спершу увійдіть через Bannergress.",
  "No app can open this link.": "Немає застосунку, щоб відкрити це посилання.",
