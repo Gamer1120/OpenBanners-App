@@ -77,7 +77,13 @@ import org.openbanners.app.together.GroupParticipant
 import org.openbanners.app.ui.AppNav
 import org.openbanners.app.ui.components.BannerCard
 
-private val STATUS_COLORS = mapOf("todo" to Color(0xFFE4AA3A), "done" to Color(0xFF69B77B), "hidden" to Color(0xFFD47777), "unlisted" to Color(0xFF8FA3B5))
+// Strong status colours from the shared palette (ui/theme/StatusColors.kt).
+private val STATUS_COLORS = mapOf(
+    "todo" to Color(org.openbanners.app.ui.theme.StatusColors.DarkTodo.strong),
+    "done" to Color(org.openbanners.app.ui.theme.StatusColors.DarkDone.strong),
+    "hidden" to Color(org.openbanners.app.ui.theme.StatusColors.DarkHidden.strong),
+    "unlisted" to Color(0xFF8FA3B5),
+)
 
 private fun CatalogBanner.toSummary(myStatus: String?) = BannerSummary(
     id = id, title = title, formattedAddress = formattedAddress, lengthMeters = lengthMeters,

@@ -1,0 +1,1 @@
+To do, Done and Hidden now look the same everywhere, like on openbanners.org: the card is tinted in the list's colour with a coloured stripe on the left, wall tiles get a small status badge on the picture, compact cards a "To do" / "Done" / "Hidden" chip, and the active list button on the banner page is filled in its colour.

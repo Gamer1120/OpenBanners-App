@@ -47,6 +47,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -167,23 +168,6 @@ private fun PanningBannerPicture(banner: BannerSummary, minAspect: Float, modifi
     }
 }
 
-/** To do / Done / Hidden tint for a whole tile or row, like the website (m3.css --ls-*). */
-data class ListTint(val background: Color, val line: Color, val label: String)
-
-@Composable
-fun listTint(listType: String?): ListTint? {
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    return when (ListType.fromApi(listType)) {
-        ListType.TODO -> if (dark) ListTint(Color(0xFF4B3410), Color(0x4DFFD67A), t("To do"))
-            else ListTint(Color(0xFFFCE7C4), Color(0x59A06A00), t("To do"))
-        ListType.DONE -> if (dark) ListTint(Color(0xFF173F26), Color(0x429AECAE), t("Done"))
-            else ListTint(Color(0xFFD6F1DC), Color(0x4D1E7A3C), t("Done"))
-        ListType.HIDDEN -> if (dark) ListTint(Color(0xFF431E1E), Color(0x3DF5A8A8), t("Hidden"))
-            else ListTint(Color(0xFFF8DCDC), Color(0x4DA02828), t("Hidden"))
-        else -> null
-    }
-}
-
 @Composable
 fun StatLine(icon: ImageVector, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -203,23 +187,30 @@ fun BannerCard(
     selected: Boolean = false,
     distanceMeters: Double? = null,
 ) {
-    val tint = listTint(banner.listType)
+    // Status (website 2026-12-29): tinted card, 1 dp line, 4 dp stripe on the left, badge on the picture.
+    val look = statusLook(banner.listType)
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     Card(
         onClick = onClick,
         modifier = modifier.fillMaxWidth().animateContentSize()
-            .then(if (tint != null) Modifier.semantics { stateDescription = tint.label } else Modifier),
+            .then(if (look != null) Modifier.semantics { stateDescription = look.label } else Modifier),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = when {
                 selected -> MaterialTheme.colorScheme.secondaryContainer
-                tint != null -> tint.background
+                look != null -> if (pressed) look.pressed else look.background
                 else -> MaterialTheme.colorScheme.surfaceContainerLow
             },
         ),
-        border = tint?.let { BorderStroke(1.dp, it.line) },
+        border = look?.border,
+        interactionSource = interaction,
     ) {
-        Column(Modifier.padding(12.dp)) {
-            BannerPicture(banner, minAspect = MIN_TILE_ASPECT)
+        Column(Modifier.statusStripe(look).padding(12.dp)) {
+            Box {
+                BannerPicture(banner, minAspect = MIN_TILE_ASPECT)
+                if (look != null) StatusBadge(look, Modifier.align(Alignment.TopEnd).padding(7.dp))
+            }
             Spacer(Modifier.height(10.dp))
             Text(
                 banner.title ?: banner.id,
@@ -251,24 +242,27 @@ fun BannerCard(
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun BannerRow(banner: BannerSummary, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, distanceMeters: Double? = null, onListType: ((ListType) -> Unit)? = null, walkTime: Boolean = false, action: (@Composable () -> Unit)? = null, short: Boolean = false) {
-    val tint = listTint(banner.listType)
+    val look = statusLook(banner.listType)
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
         color = when {
             selected -> MaterialTheme.colorScheme.secondaryContainer
-            tint != null -> tint.background
+            look != null -> if (pressed) look.pressed else look.background
             else -> MaterialTheme.colorScheme.surfaceContainerLow
         },
-        border = tint?.let { BorderStroke(1.dp, it.line) },
+        border = look?.border,
+        interactionSource = interaction,
         modifier = modifier.fillMaxWidth()
-            .then(if (tint != null) Modifier.semantics { stateDescription = tint.label } else Modifier),
+            .then(if (look != null) Modifier.semantics { stateDescription = look.label } else Modifier),
     ) {
         // action: a button inside the card at its bottom-right (the map's selected banner, website RowCard "Details").
         // On short windows it sits at the end of the stats line instead of on its own line, unless the row is narrow.
-        androidx.compose.foundation.layout.BoxWithConstraints {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.statusStripe(look)) {
         val inline = short && action != null && maxWidth >= 320.dp
-        Column {
+        Column(Modifier.fillMaxWidth()) {
         val pad = if (short) 8.dp else 10.dp
         Row(Modifier.padding(pad), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(if (short) 72.dp else 112.dp)) { BannerPicture(banner, maxRowsShown = 2) }
@@ -287,6 +281,7 @@ fun BannerRow(banner: BannerSummary, onClick: () -> Unit, modifier: Modifier = M
                     // Too long to walk in a day (e.g. 380 km): the route length above says enough.
                     if (walkTime) banner.lengthMeters?.takeIf { it <= MAX_WALK_METERS }?.let { m -> StatLine(Icons.AutoMirrored.Outlined.DirectionsWalk, t("{time} walk", "time" to "~" + Format.walkMinutes(m))) }
                     else distanceMeters?.let { StatLine(Icons.Outlined.Place, Format.distanceAway(it)) }
+                    if (look != null) StatusChip(look)
                 }
                 if (inline) { Spacer(Modifier.width(8.dp)); action?.invoke() }
                 }
@@ -306,12 +301,13 @@ const val MAX_WALK_METERS = 45_000L
 @Composable
 private fun RowListActions(current: ListType?, onListType: (ListType) -> Unit) {
     var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val looks = listOf(ListType.TODO, ListType.DONE, ListType.HIDDEN).associateWith { statusLook(it) }
     androidx.compose.foundation.layout.Box {
         androidx.compose.material3.IconButton(onClick = { open = true }) { Icon(androidx.compose.material.icons.Icons.Outlined.MoreVert, t("List banners")) }
         androidx.compose.material3.DropdownMenu(open, onDismissRequest = { open = false }) {
             listOf(ListType.TODO to t("To do"), ListType.DONE to t("Done"), ListType.HIDDEN to t("Hide")).forEach { (lt, label) ->
                 androidx.compose.material3.DropdownMenuItem(text = { Text(label) }, onClick = { open = false; onListType(if (current == lt) ListType.NONE else lt) },
-                    trailingIcon = { if (current == lt) Icon(Icons.Outlined.CheckCircle, null, tint = MaterialTheme.colorScheme.primary) })
+                    trailingIcon = { if (current == lt) looks[lt]?.let { StatusBadge(it) } })
             }
         }
     }

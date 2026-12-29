@@ -45,6 +45,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.scale
+import org.openbanners.app.ui.components.statusStripe
+import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -181,10 +184,14 @@ fun ExploreScreen(nav: AppNav) {
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 items(recent, key = { it.id }) { b ->
                                     // Compact, so the banners near you start right below (one picture row, one title line).
+                                    val look = org.openbanners.app.ui.components.statusLook(b.listType)
                                     Card(onClick = { open(b.id) }, modifier = Modifier.width(132.dp), shape = RoundedCornerShape(14.dp),
-                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                                        Column(Modifier.padding(6.dp)) {
-                                            BannerPicture(b, maxRowsShown = 1)
+                                        colors = CardDefaults.cardColors(containerColor = look?.background ?: MaterialTheme.colorScheme.surfaceContainerLow), border = look?.border) {
+                                        Column(Modifier.statusStripe(look).padding(start = if (look != null) 9.dp else 6.dp, top = 6.dp, end = 6.dp, bottom = 6.dp)) {
+                                            Box {
+                                                BannerPicture(b, maxRowsShown = 1)
+                                                if (look != null) org.openbanners.app.ui.components.StatusBadge(look, Modifier.align(Alignment.TopEnd).padding(3.dp).scale(0.8f))
+                                            }
                                             Text(b.title ?: b.id, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp))
                                         }
                                     }

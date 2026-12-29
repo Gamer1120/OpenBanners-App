@@ -59,6 +59,7 @@ import org.openbanners.app.container
 import org.openbanners.app.data.BannerQuery
 import org.openbanners.app.data.BannerSort
 import org.openbanners.app.data.BannerSummary
+import org.openbanners.app.ui.components.statusStripe
 import org.openbanners.app.i18n.t
 import org.openbanners.app.i18n.tn
 import org.openbanners.app.ui.AppNav
@@ -184,14 +185,16 @@ internal fun Notice(text: String, error: Boolean = false) {
 /** A banner to pick (MissionDayPlanner.jsx BannerPickRow): picture, title, "{count} missions · address". */
 @Composable
 internal fun BannerPickRow(banner: BannerSummary, enabled: Boolean = true, onPick: () -> Unit) {
+    val look = org.openbanners.app.ui.components.statusLook(banner.listType)
     Surface(
         onClick = onPick,
         enabled = enabled,
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = look?.background ?: MaterialTheme.colorScheme.surfaceContainerLow,
+        border = look?.border,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.statusStripe(look).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(96.dp)) { BannerPicture(banner, maxRowsShown = 2) }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -205,6 +208,7 @@ internal fun BannerPickRow(banner: BannerSummary, enabled: Boolean = true, onPic
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
+                look?.let { org.openbanners.app.ui.components.StatusChip(it, Modifier.padding(top = 4.dp)) }
             }
         }
     }

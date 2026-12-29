@@ -252,6 +252,9 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                         }
                         Spacer(Modifier.height(14.dp))
                         Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                        org.openbanners.app.ui.components.statusLook(s.listType)?.let { look ->
+                            org.openbanners.app.ui.components.StatusChip(look, Modifier.padding(top = 4.dp))
+                        }
                         detail?.let { d ->
                             val authors = BannerFacts.authors(d.orderedMissions)
                             if (authors.isNotEmpty()) FlowRow(verticalArrangement = Arrangement.Center, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 2.dp)) {
@@ -423,7 +426,10 @@ private fun ListButton(type: ListType, active: Boolean, busy: Boolean, modifier:
     }
     val label = when (type) { ListType.TODO -> t("To do"); ListType.DONE -> t("Done"); else -> t("Hide") }
     val text: Color; val bg: Color; val border: Color
-    if (active) { text = Color(activeLook.text); bg = Color(activeLook.bg); border = Color(activeLook.border) }
+    // Active: filled with the list's strong colour and a dark label (shared status palette, website 2026-12-29).
+    val look = org.openbanners.app.ui.components.statusLook(type)
+    if (active && look != null) { text = look.onStrong; bg = look.strong; border = look.strong }
+    else if (active) { text = Color(activeLook.text); bg = Color(activeLook.bg); border = Color(activeLook.border) }
     else if (dark) { text = Color(idleLook.text); bg = Color(idleLook.bg); border = Color(idleLook.border) }
     else { text = MaterialTheme.colorScheme.onSurface; bg = Color.Transparent; border = MaterialTheme.colorScheme.outline }
     val shape = if (dark) RoundedCornerShape(14.dp) else RoundedCornerShape(40.dp)
@@ -436,7 +442,8 @@ private fun ListButton(type: ListType, active: Boolean, busy: Boolean, modifier:
         border = androidx.compose.foundation.BorderStroke(1.dp, border),
         modifier = modifier.heightIn(min = 44.dp).alpha(if (busy) 0.8f else 1f).semantics { selected = active },
     ) {
-        Box(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+        Row(Modifier.padding(horizontal = 8.dp, vertical = 10.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            if (active && look != null) { Icon(look.icon, null, Modifier.size(17.dp)); Spacer(Modifier.width(6.dp)) }
             Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = if (dark) FontWeight.ExtraBold else FontWeight.SemiBold, maxLines = 1)
         }
     }
