@@ -153,7 +153,7 @@ data class MapFilters(
 
     companion object {
         val MISSION_OPTIONS = listOf(Option("any", tk("Any missions"))) + listOf(6, 12, 18, 24, 30).map { Option("$it+", "$it+", it) }
-        val STATUS_OPTIONS = listOf(Option("all", tk("All")), Option("todo", tk("To do only")), Option("hideDone", tk("Hide Done")))
+        val STATUS_OPTIONS = listOf(Option("all", tk("All banners")), Option("todo", tk("To do only")), Option("hideDone", tk("Hide Done")))
         val DISTANCE_OPTIONS = listOf(Option("any", tk("Any distance"))) + listOf(5, 10, 15, 20).map { Option("lt$it", "< $it km", it) } + Option("custom", "Custom")
 
         fun fromJson(e: JsonElement?): MapFilters {

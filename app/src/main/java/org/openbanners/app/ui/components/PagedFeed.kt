@@ -24,6 +24,8 @@ data class FeedState(
     val loaded: Boolean = false,
     /** Fetched before filtering (the filters hide the rest). */
     val fetched: Int = 0,
+    /** Bannergress needs a sign-in for this list (401 without one, e.g. banners by an agent). */
+    val signInRequired: Boolean = false,
 )
 
 /**
@@ -72,7 +74,8 @@ class PagedFeed(
                 topUp()
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                _state.value = _state.value.copy(loading = false, refreshing = false, error = friendlyError(e, t("Couldn't load banners.")), loaded = true, fromCache = _state.value.items.isNotEmpty())
+                _state.value = _state.value.copy(loading = false, refreshing = false, error = friendlyError(e, t("Couldn't load banners.")), loaded = true, fromCache = _state.value.items.isNotEmpty(),
+                    signInRequired = (e as? org.openbanners.app.data.ApiException)?.code == org.openbanners.app.data.BannergressApi.LOGIN_REQUIRED)
             }
         }
     }

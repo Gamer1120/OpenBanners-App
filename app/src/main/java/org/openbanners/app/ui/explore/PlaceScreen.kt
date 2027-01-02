@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.outlined.LocationCity
 import androidx.compose.material.icons.outlined.Place
@@ -70,30 +71,66 @@ import org.openbanners.app.ui.components.BrowseFeed
 import org.openbanners.app.ui.components.FeedList
 import org.openbanners.app.ui.components.ListControls
 import org.openbanners.app.ui.components.fullItem
+import org.openbanners.app.ui.components.BackArrow
+import org.openbanners.app.data.MapBbox
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.ui.platform.testTag
 import java.text.NumberFormat
+
+/** Whether the place itself (name, parents, area) is known: it drives the title, breadcrumb and not-found page. */
+enum class PlaceStatus { LOADING, LOADED, NOT_FOUND, ERROR }
 
 class PlaceViewModel(private val c: AppContainer, val placeId: String) : ViewModel() {
     val browse = BrowseFeed(viewModelScope, c, BannerSort.CREATED_DESC) { if (placeId == ALL_COUNTRIES) BannerQuery() else BannerQuery(placeId = placeId) }
     val place = MutableStateFlow<Place?>(null)
     val children = MutableStateFlow<List<Place>>(emptyList())
+    val status = MutableStateFlow(if (placeId == ALL_COUNTRIES) PlaceStatus.LOADED else PlaceStatus.LOADING)
+    val placeError = MutableStateFlow<String?>(null)
+    private var placeJob: kotlinx.coroutines.Job? = null
 
     init {
-        viewModelScope.launch {
+        loadPlace()
+        browse.reload()
+    }
+
+    /** The place and its sub-places; pull-to-refresh and Retry load them again (not only the banners). */
+    private fun loadPlace() {
+        placeJob?.cancel()
+        placeJob = viewModelScope.launch {
             if (placeId == ALL_COUNTRIES) {
-                c.places.cached("countries")?.let { children.value = it }
+                if (children.value.isEmpty()) c.places.cached("countries")?.let { children.value = it }
                 runCatching { c.places.countries() }.onSuccess { children.value = it }
                 return@launch
             }
-            c.places.cached("children-$placeId")?.let { children.value = it }
+            if (children.value.isEmpty()) c.places.cached("children-$placeId")?.let { children.value = it }
+            if (place.value == null) status.value = PlaceStatus.LOADING
             // With its parents, so the breadcrumb can offer every higher level.
-            runCatching { c.places.withParents(placeId) }.onSuccess {
-                place.value = it
+            try {
+                val p = c.places.withParents(placeId)
+                place.value = p
+                status.value = if (p == null) PlaceStatus.NOT_FOUND else PlaceStatus.LOADED
+                placeError.value = null
                 // The website remembers the city you browse last for its start page.
-                if (it?.type == "locality") c.settings.setCity(it)
+                if (p?.type == "locality") c.settings.setCity(p)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val notFound = (e as? org.openbanners.app.data.ApiException)?.status == 404
+                // A place shown before (refresh while offline) stays.
+                if (place.value == null || notFound) {
+                    status.value = if (notFound) PlaceStatus.NOT_FOUND else PlaceStatus.ERROR
+                    placeError.value = org.openbanners.app.data.friendlyError(e, t("Couldn't load this place."))
+                }
+                return@launch
             }
             runCatching { c.places.children(placeId) }.onSuccess { children.value = it.filter { p -> p.id != placeId } }
         }
-        browse.reload()
+    }
+
+    fun refresh() {
+        loadPlace()
+        browse.reload(refresh = true)
     }
 }
 
@@ -114,9 +151,13 @@ fun PlaceScreen(placeId: String, nav: AppNav) {
     val sort by vm.browse.sort.collectAsStateWithLifecycle()
     val place by vm.place.collectAsStateWithLifecycle()
     val children by vm.children.collectAsStateWithLifecycle()
+    val status by vm.status.collectAsStateWithLifecycle()
+    val placeError by vm.placeError.collectAsStateWithLifecycle()
     val filters by c.settings.filters.collectAsStateWithLifecycle()
     val auth by c.auth.state.collectAsStateWithLifecycle()
     val nf = remember { NumberFormat.getIntegerInstance() }
+    // Up from a place: its parent, or All countries.
+    val parentRoute = "place/" + android.net.Uri.encode(place?.parentPlace?.id ?: ALL_COUNTRIES)
 
     BannerListDetail(nav) { open, selected ->
         val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
@@ -124,18 +165,41 @@ fun PlaceScreen(placeId: String, nav: AppNav) {
             modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
             topBar = {
                 TopAppBar(
-                    title = { Text(if (placeId == ALL_COUNTRIES) t("All countries") else place?.name ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    navigationIcon = { IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) } },
+                    title = {
+                        Text(when {
+                            placeId == ALL_COUNTRIES -> t("All countries")
+                            status == PlaceStatus.NOT_FOUND -> t("Place not found")
+                            status == PlaceStatus.ERROR -> t("Couldn't load this place.")
+                            else -> place?.name ?: ""
+                        }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    },
+                    navigationIcon = { BackArrow { nav.up(if (placeId == ALL_COUNTRIES) null else parentRoute) } },
                     actions = {
-                        if (placeId != ALL_COUNTRIES) IconButton(onClick = { nav.share(place?.name ?: placeId, BannerLinks.SITE + "/browse/" + BannerLinks.encodeSegment(placeId)) }) { Icon(Icons.Outlined.Share, t("Share")) }
+                        // The place's area on the map (website: /map?bbox=…).
+                        val p = place
+                        if (p != null && MapBbox.of(p) != null) IconButton(onClick = { nav.openMap(p) }, Modifier.testTag("nav:map")) { Icon(Icons.Outlined.Map, t("Map")) }
+                        if (placeId != ALL_COUNTRIES && status != PlaceStatus.NOT_FOUND) IconButton(onClick = { nav.share(place?.name ?: placeId, BannerLinks.SITE + "/browse/" + BannerLinks.encodeSegment(placeId)) }, Modifier.testTag("nav:share")) { Icon(Icons.Outlined.Share, t("Share")) }
                     },
                     scrollBehavior = scroll,
                 )
             },
         ) { padding ->
+            if (status == PlaceStatus.NOT_FOUND) {
+                // Unknown place (mistyped or removed link): say so, with the ways on, instead of an endless load.
+                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    org.openbanners.app.ui.components.EmptyState(
+                        t("Place not found"), t("The link may be mistyped, or the place was removed from Bannergress."), Icons.Outlined.Place,
+                        more = listOf(
+                            Triple(t("Search"), "nav:search") { nav.openTab(org.openbanners.app.ui.Tab.SEARCH) },
+                            Triple(t("All countries"), "nav:allCountries") { nav.openPlace(ALL_COUNTRIES) },
+                        ),
+                    )
+                }
+                return@Scaffold
+            }
             FeedList(
                 state = feed,
-                onRefresh = { vm.browse.reload(refresh = true) },
+                onRefresh = { vm.refresh() },
                 onLoadMore = { vm.browse.feed.loadMore() },
                 onOpen = open,
                 selectedId = selected,
@@ -143,6 +207,12 @@ fun PlaceScreen(placeId: String, nav: AppNav) {
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = 24.dp),
                 header = {
                     if (placeId != ALL_COUNTRIES) fullItem("crumbs") { PlaceCrumbs(place, nav, Modifier.padding(bottom = 4.dp)) }
+                    if (status == PlaceStatus.ERROR) fullItem("placeError") {
+                        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Text(placeError ?: t("Couldn't load this place."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { vm.refresh() }, modifier = Modifier.testTag("nav:retry")) { Text(t("Retry")) }
+                        }
+                    }
                     // Website BrowsingPage: "123,180 banners in 159 countries" / "N banners · address" under the title.
                     fullItem("summary") {
                         val text = if (placeId == ALL_COUNTRIES) {
@@ -179,7 +249,7 @@ fun PlaceScreen(placeId: String, nav: AppNav) {
 
 /** Kind shown after a place name when two levels share it (website BrowsingPage PLACE_KIND_LABELS). */
 @Composable
-private fun placeKind(p: Place): String? = when (p.type) {
+internal fun placeKind(p: Place): String? = when (p.type) {
     "country" -> t("Country")
     "administrative_area_level_1" -> t("Province")
     "administrative_area_level_2" -> t("Municipality")
@@ -199,18 +269,29 @@ private fun PlaceCrumbs(place: Place?, nav: AppNav, modifier: Modifier = Modifie
     val labels = crumbLabels(trail, place) { kinds[it.id] }
     val link = MaterialTheme.colorScheme.primary
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    @Composable fun sep() = Text("›", color = muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 2.dp, vertical = 8.dp))
-    @Composable fun crumb(label: String, onClick: () -> Unit) = Text(
-        label, color = link, style = MaterialTheme.typography.bodyMedium,
-        modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 8.dp),
-    )
-    FlowRow(modifier.semantics { contentDescription = t("Scope") }) {
-        crumb(t("All countries")) { nav.openPlace(ALL_COUNTRIES) }
-        trail.forEachIndexed { i, p -> sep(); crumb(labels[i]) { nav.openPlace(p.id) } }
+    // Tap targets at least 48 dp high with room on the sides (they were ~36 dp, easy to miss).
+    @Composable fun sep() = Box(Modifier.heightIn(min = 48.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        Text("›", color = muted, style = MaterialTheme.typography.bodyMedium)
+    }
+    // Navigation-contract tags (docs/navigation-contract.json): one wrapper per tag, as a node has one test tag.
+    @Composable fun crumb(label: String, tags: List<String>, onClick: () -> Unit) {
+        val inner = @Composable {
+            Box(
+                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 10.dp),
+                contentAlignment = androidx.compose.ui.Alignment.Center,
+            ) { Text(label, color = link, style = MaterialTheme.typography.bodyMedium) }
+        }
+        tags.foldRight(inner) { tag, content -> @Composable { Box(Modifier.testTag(tag)) { content() } } }()
+    }
+    FlowRow(modifier.testTag("nav:crumb").semantics { contentDescription = t("Scope") }) {
+        // The direct parent is the contract's "up" link (All countries for a country).
+        crumb(t("All countries"), listOfNotNull("nav:allCountries", if (trail.isEmpty()) "nav:up" else null)) { nav.openPlace(ALL_COUNTRIES) }
+        trail.forEachIndexed { i, p -> sep(); crumb(labels[i], if (i == trail.lastIndex) listOf("nav:up") else emptyList()) { nav.openPlace(p.id) } }
         if (place != null) {
             sep()
-            Text(labels.last(), color = muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
+            Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 10.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                Text(labels.last(), color = muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
@@ -238,8 +319,8 @@ fun AgentScreen(agent: String, nav: AppNav) {
             topBar = {
                 TopAppBar(
                     title = { Text(t("Agent: {agent}", "agent" to agent), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    navigationIcon = { IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) } },
-                    actions = { IconButton(onClick = { nav.share(agent, BannerLinks.SITE + "/agent/" + BannerLinks.encodeSegment(agent)) }) { Icon(Icons.Outlined.Share, t("Share")) } },
+                    navigationIcon = { BackArrow { nav.up() } },
+                    actions = { IconButton(onClick = { nav.share(agent, BannerLinks.SITE + "/agent/" + BannerLinks.encodeSegment(agent)) }, Modifier.testTag("nav:share")) { Icon(Icons.Outlined.Share, t("Share")) } },
                     scrollBehavior = scroll,
                 )
             },
@@ -251,9 +332,13 @@ fun AgentScreen(agent: String, nav: AppNav) {
                 onOpen = open, selectedId = selected,
                 emptyTitle = t("No banners found."),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = 24.dp),
+                // Bannergress lists an agent's banners only with a sign-in: say so, with the way to sign in.
+                signInTitle = t("Sign in to see banners by this agent"),
+                onSignIn = { nav.signIn() },
                 header = {
                     fullItem("about") { Text(t("Banners created by {agent}.", "agent" to agent), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    fullItem("filters") {
+                    // No sort or filters that can't do anything.
+                    if (!(feed.signInRequired && feed.items.isEmpty())) fullItem("filters") {
                         ListControls(
                             sort = sort, sorts = browseSorts(search = false), onSort = vm.browse::setSort,
                             filters = filters, onFilters = vm.browse::setFilters, signedIn = auth.signedIn,
@@ -280,7 +365,8 @@ private fun PlaceCloud(places: List<Place>, countries: Boolean, heading: String,
     val sorted = remember(places) { places.sortedByDescending { it.numberOfBanners } }
     val needle = filter.trim()
     val shown = if (needle.isEmpty()) sorted else sorted.filter { p ->
-        listOfNotNull(p.formattedAddress, p.name, p.shortName).joinToString(" ").contains(needle, ignoreCase = true)
+        // Accent-insensitive: "munchen" finds München, "sao" São Paulo.
+        org.openbanners.app.data.PlaceRanking.normalize(listOfNotNull(p.formattedAddress, p.name, p.shortName).joinToString(" ")).contains(org.openbanners.app.data.PlaceRanking.normalize(needle))
     }
     val folded = needle.isEmpty() && !expanded
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -348,7 +434,8 @@ internal fun PlaceChip(p: Place, countries: Boolean, nf: NumberFormat, onOpen: (
         shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         color = Color.Transparent,
-        modifier = Modifier.height(32.dp).semantics(mergeDescendants = true) {},
+        // Places inside a place, and Search's places: the contract's "related" links.
+        modifier = Modifier.height(32.dp).testTag("nav:related").semantics(mergeDescendants = true) {},
     ) {
         Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val f = if (countries || p.type == "country") flag(p.shortName) else ""

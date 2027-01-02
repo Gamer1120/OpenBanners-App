@@ -37,7 +37,8 @@ object AppLinks {
             "agent" -> seg.getOrNull(1)?.let { dec(it) }?.takeIf { it.isNotBlank() }?.let { "agent/" + enc(it) }
             "search" -> seg.getOrNull(1)?.let { dec(it) }?.let { "search?q=" + enc(it) } ?: "search"
             "near" -> "explore"
-            "map" -> "map"
+            // A shared map view (website /map?bbox=west,south,east,north) opens fitted to that area.
+            "map" -> query["bbox"]?.takeIf { MapBbox.parse(it) != null }?.let { "map?bbox=" + enc(it) } ?: "map"
             "lists" -> if (seg.getOrNull(1) == "together") null else "lists"
             "planner" -> seg.getOrNull(1)?.let { dec(it) }?.takeIf { it.isNotBlank() }?.let { "planner/" + enc(it) } ?: "planner"
             "bannerguider", "bannerguiderwithoutlocation" -> seg.getOrNull(1)?.let { dec(it) }?.takeIf { it.isNotBlank() }?.let { id ->

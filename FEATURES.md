@@ -34,7 +34,7 @@ and for pages of other sites (Bannergress, Google Maps, GitHub).
 ## Search
 | Website | App | Status |
 |---|---|---|
-| `/search/:query` banners + places, search as you type | Search tab like the website's search page: Places on top (same `/places` query, `limit=100`, same ranking: name starts with the query, then a word, then inside a name; your last city's country, cities, banner count), all of them as chips with flag/city icon, short name and count, then Banners (paged, sort, filters); searches from 2 characters, 300 ms after the last key; Keep typing… / Searching… / Loading places... / No matching places found. / retry, old results stay while the next query loads | ✅ (app: no Wall/List switch; recent searches also drop a shorter prefix of the newer one) |
+| `/search/:query` banners + places, search as you type | Search tab like the website's search page: Places on top (same `/places` query, `limit=100`, same ranking: name starts with the query, then a word, then inside a name; your last city's country, cities, banner count), all of them as chips with flag/city icon, short name and count, then Banners (paged, sort, filters); searches from 2 characters, 300 ms after the last key; Keep typing… / Searching… / Loading places... / No matching places found. / retry, old results stay while the next query loads; accent-insensitive ranking, same-named places get their kind (The Hague (City) / (Municipality)), "Did you mean X?" for a finished search without a good place (typo match on Bannergress places, else OSM Nominatim: 1 req/s, cached, never while typing, the Bannergress place containing the answer); nothing found at all: one message, no sort/filters | ✅ (app: no Wall/List switch; recent searches also drop a shorter prefix of the newer one) |
 | Recent searches | Kept on device, clearable; added on Search, after 1.5 s without typing and when a result is opened, like the website | ✅ |
 
 ## Map (`/map`)
@@ -61,7 +61,7 @@ and for pages of other sites (Bannergress, Google Maps, GitHub).
 | Personal note | Note card | ✅ (same) |
 | Start with Overlay / from mission N | Always shown; without the Overlay app it opens the website's download dialog (Play / F-Droid / GitHub) | ✅ |
 | Mark done from a link (`?markDone=1`) and "Ask after I mark a banner done" | ✅ | ✅ |
-| Walk mode (`/banner/:id/walk`) | Not on the banner page any more (decided 2026-12-13), still opened by `/banner/:id/walk` links: native walk mode: big button opens each mission in Ingress and copies its passphrase, progress, Navigate when far away | ✅ |
+| Walk mode (`/banner/:id/walk`) | Banner page ⋮ menu → Walk mode (always), and the start tile instead of "Start with Overlay" when the Overlay isn't installed (UX audit 2027-01-02, replaces the 2026-12-13 removal); also `/banner/:id/walk` links: native walk mode: big button opens each mission in Ingress and copies its passphrase, progress, Navigate when far away | ✅ |
 | BannerGuider (`/bannerguider/:id`, `/bannerguiderwithoutlocation/:id`) | Native guider with and without location, `currentMission` from links | ✅ |
 | BannerGuider debug page (`/bannerguider/:id/debug`) | — | ⏳ developer-only page, not ported |
 | Reroute this banner | Banner menu → Rerouter with this banner as the portal pool | ✅ |

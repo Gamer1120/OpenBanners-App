@@ -62,6 +62,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -138,13 +139,16 @@ fun PlanScreen(planId: String, nav: AppNav) {
         Scaffold(topBar = {
             TopAppBar(
                 title = { Text(t("Mission Day planner"), fontWeight = FontWeight.SemiBold) },
-                navigationIcon = { IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) } },
+                navigationIcon = { org.openbanners.app.ui.components.BackArrow { nav.up("planner") } },
             )
         }) { padding ->
             Column(Modifier.padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (ui.status == PlanViewModel.Status.ERROR) {
                     Notice(ui.error ?: "", error = true)
-                    FilledTonalButton(onClick = { nav.openPlanner() }) { Text(t("Start a new plan")) }
+                    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.material3.OutlinedButton(onClick = { vm.refresh() }, modifier = Modifier.testTag("nav:retry")) { Text(t("Retry")) }
+                        FilledTonalButton(onClick = { nav.openPlanner() }, modifier = Modifier.testTag("nav:newPlan")) { Text(t("Start a new plan")) }
+                    }
                 } else {
                     Muted(t("Loading the plan…"))
                 }
@@ -251,10 +255,10 @@ private fun PlanEditor(vm: PlanViewModel, plan: Plan, nav: AppNav) {
     Scaffold(snackbarHost = { androidx.compose.material3.SnackbarHost(snackbar) }, topBar = {
         TopAppBar(
             title = { Text(plan.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold) },
-            navigationIcon = { IconButton(onClick = { nav.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) } },
+            navigationIcon = { org.openbanners.app.ui.components.BackArrow { nav.up("planner") } },
             actions = {
                 Box {
-                    IconButton(onClick = { if (ro) share(true) else shareMenu = true }) { Icon(Icons.Outlined.Share, t("Share")) }
+                    IconButton(onClick = { if (ro) share(true) else shareMenu = true }, Modifier.testTag("nav:share")) { Icon(Icons.Outlined.Share, t("Share")) }
                     DropdownMenu(expanded = shareMenu, onDismissRequest = { shareMenu = false }) {
                         DropdownMenuItem(
                             text = { TwoLines(t("Edit link"), t("Everyone with it can change the plan")) },

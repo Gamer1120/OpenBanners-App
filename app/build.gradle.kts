@@ -35,7 +35,7 @@ android {
         minSdk = 26
         targetSdk = 36
         // Release = tag vN with versionCode N (Overlay's scheme); the version shown is the same number.
-        versionCode = 37
+        versionCode = 38
         versionName = versionCode.toString()
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -100,6 +100,9 @@ android {
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // Robolectric renders the screens for NavigationContractTest.
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all { it.maxHeapSize = "1536m" }
     }
     packaging {
         // WebRTC's native library is ~11 MB per ABI uncompressed; stored compressed it adds ~4-5.4 MB per ABI
@@ -160,6 +163,10 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    // Navigation contract (docs/navigation-contract.json): every page rendered with a faked API on the JVM.
+    testImplementation("org.robolectric:robolectric:4.16")
+    testImplementation(composeBom)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
     // On-device check of real WebRTC (Banner Together): ./gradlew :app:connectedDebugAndroidTest
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")

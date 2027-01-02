@@ -247,13 +247,15 @@ class BannergressApi(
                         if (response.code in setOf(502, 503, 504) && attempt == 0 && request.method == "GET") {
                             attempt++
                         } else {
+                            // Without a token a 401/403 means "sign in first" (e.g. banners by an agent), not an expired sign-in.
+                            val loginRequired = token == null && (response.code == 401 || response.code == 403)
                             throw ApiException(response.code, when (response.code) {
                                 404 -> t("Banner not found.")
                                 // Without a token it isn't an expired sign-in: Bannergress needs one (e.g. banners by an agent).
                                 401, 403 -> if (token == null) t("Authenticate with Bannergress first.") else t("Your Bannergress sign-in expired. Sign in again.")
                                 429 -> t("Bannergress asks to slow down. Try again in a minute.")
                                 else -> t("Bannergress answered {status}.", "status" to response.code)
-                            })
+                            }, if (loginRequired) LOGIN_REQUIRED else null)
                         }
                     }
                     delay(1000)
@@ -266,6 +268,8 @@ class BannergressApi(
 
     companion object {
         val JSON = "application/json".toMediaType()
+        /** ApiException.code of a 401/403 sent without a sign-in: the list needs one ("Sign in to see banners by this agent"). */
+        const val LOGIN_REQUIRED = "login_required"
     }
 }
 

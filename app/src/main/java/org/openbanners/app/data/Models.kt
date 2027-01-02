@@ -143,9 +143,12 @@ fun Place.ancestors(): List<Place> = generateSequence(parentPlace) { it.parentPl
  * Breadcrumb labels for [trail] (+ [current]): levels sharing a name get their kind added, e.g. Groningen (Province)
  * › Groningen (Municipality) › Groningen (City), instead of being dropped (website BrowsingPage getCrumbLabels).
  */
-fun crumbLabels(trail: List<Place>, current: Place?, kind: (Place) -> String?): List<String> {
-    val places = if (current != null) trail + current else trail
-    val names = places.map { it.name }
+fun crumbLabels(trail: List<Place>, current: Place?, kind: (Place) -> String?): List<String> =
+    labelsWithKind(if (current != null) trail + current else trail, { it.name }, kind)
+
+/** [crumbLabels] for any list of places, e.g. Search's place chips (den haag: The Hague (City), The Hague (Municipality)). */
+fun labelsWithKind(places: List<Place>, name: (Place) -> String, kind: (Place) -> String?): List<String> {
+    val names = places.map(name)
     return places.mapIndexed { i, p ->
         val k = kind(p)
         if (!k.isNullOrEmpty() && names.withIndex().any { (j, n) -> j != i && n == names[i] }) "${names[i]} ($k)" else names[i]

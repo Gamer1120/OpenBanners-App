@@ -14,6 +14,8 @@ import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -52,6 +54,9 @@ fun FeedList(
     emptyTitle: String = t("No banners found."),
     emptyBody: String? = null,
     here: Pair<Double, Double>? = null,
+    /** Shown with a Sign in button when Bannergress needs a sign-in for this list (FeedState.signInRequired). */
+    signInTitle: String? = null,
+    onSignIn: (() -> Unit)? = null,
     header: (LazyStaggeredGridScope.() -> Unit)? = null,
 ) {
     val gridState = rememberLazyStaggeredGridState()
@@ -82,11 +87,12 @@ fun FeedList(
             }
             items(state.items, key = { it.id }) { banner ->
                 val distance = here?.let { h -> if (banner.startLatitude != null && banner.startLongitude != null) Format.haversine(h.first, h.second, banner.startLatitude, banner.startLongitude) else null }
-                BannerCard(banner, onClick = { onOpen(banner.id) }, selected = banner.id == selectedId, distanceMeters = distance, modifier = Modifier.animateItem())
+                BannerCard(banner, onClick = { onOpen(banner.id) }, selected = banner.id == selectedId, distanceMeters = distance, modifier = Modifier.animateItem().testTag("nav:related"))
             }
             if (!state.loading && state.items.isEmpty() && state.loaded) {
                 fullItem("empty") {
-                    if (state.error != null) EmptyState(t("Couldn't load banners"), state.error, Icons.Outlined.CloudOff, t("Retry"), onRefresh)
+                    if (state.error != null && state.signInRequired && onSignIn != null) EmptyState(signInTitle ?: t("Sign in with Bannergress"), null, Icons.Outlined.Lock, t("Sign in"), onSignIn, actionTag = "nav:signIn")
+                    else if (state.error != null) EmptyState(t("Couldn't load banners"), state.error, Icons.Outlined.CloudOff, t("Retry"), onRefresh, actionTag = "nav:retry")
                     else EmptyState(emptyTitle, emptyBody ?: if (state.fetched > 0) t("The filters hide all {count} banners found.", "count" to state.fetched) else null, Icons.Outlined.SearchOff)
                 }
             }

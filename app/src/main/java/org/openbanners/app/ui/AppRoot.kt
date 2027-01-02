@@ -42,6 +42,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldLayout
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -65,6 +66,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import org.openbanners.app.data.BannerLinks
+import org.openbanners.app.data.MapBbox
 import org.openbanners.app.planner.PlanScreen
 import org.openbanners.app.planner.PlannerStartScreen
 import org.openbanners.app.container
@@ -143,6 +145,21 @@ class AppNav(private val controller: NavHostController, private val context: Con
     }
     fun back() = controller.popBackStack()
 
+    /**
+     * The top bar's back arrow: back when there is in-app history, otherwise up to [parent] (a route such as the
+     * parent place), or home (website: navigate(-1), else the parent place or /).
+     */
+    fun up(parent: String? = null) {
+        if (controller.previousBackStackEntry != null) { controller.popBackStack(); return }
+        if (parent != null) navigate(parent, popCurrent = true) else openTab(Tab.EXPLORE)
+    }
+
+    /** The map fitted to [bbox] ("west,south,east,north", as in openbanners.org/map?bbox=…). */
+    fun openMap(bbox: String) = controller.navigate("map?bbox=" + Uri.encode(bbox))
+
+    /** The place page's Map button: the map fitted to the place's area. */
+    fun openMap(place: org.openbanners.app.data.Place) { MapBbox.of(place)?.let { openMap(it) } }
+
     /** Any route (feature packages add their own, e.g. ui/together). popCurrent replaces the current screen. */
     fun navigate(route: String, popCurrent: Boolean = false) = controller.navigate(route) {
         if (popCurrent) controller.currentDestination?.id?.let { popUpTo(it) { inclusive = true } }
@@ -208,6 +225,7 @@ fun AppRoot(deepLinks: Flow<String>) {
     val currentTab = Tab.entries.firstOrNull { it.route == route }
         ?: when {
             route?.startsWith("place") == true || route?.startsWith("agent") == true -> Tab.EXPLORE
+            route?.startsWith("map?") == true -> Tab.MAP
             route?.startsWith("search") == true -> Tab.SEARCH
             route?.startsWith("together") == true -> Tab.LISTS
             route in setOf("settings", "translate", "privacy") || route?.startsWith("overlay-connect") == true || route?.startsWith("planner") == true -> Tab.PROFILE
@@ -226,13 +244,16 @@ fun AppRoot(deepLinks: Flow<String>) {
         ) {
             composable(Tab.EXPLORE.route) { ExploreScreen(nav) }
             composable(Tab.MAP.route) { MapScreen(nav) }
+            composable("map?bbox={bbox}", arguments = listOf(navArgument("bbox") { type = NavType.StringType; nullable = true })) { e ->
+                MapScreen(nav, bbox = e.arguments?.getString("bbox"))
+            }
             composable(Tab.SEARCH.route) { SearchScreen(nav) }
             composable("search?q={q}", arguments = listOf(navArgument("q") { type = NavType.StringType; nullable = true })) { e -> SearchScreen(nav, initialQuery = e.arguments?.getString("q")) }
             composable(Tab.LISTS.route) { ListsScreen(nav) }
             composable(Tab.PROFILE.route) { ProfileScreen(nav) }
             composable("banner/{id}?markDone={markDone}", arguments = listOf(navArgument("id") { type = NavType.StringType }, navArgument("markDone") { type = NavType.StringType; nullable = true })) { e ->
                 val id = e.arguments?.getString("id").orEmpty()
-                BannerDetailScreen(bannerId = id, nav = nav, showBack = true, onBack = { nav.back() }, markDone = e.arguments?.getString("markDone") == "1")
+                BannerDetailScreen(bannerId = id, nav = nav, showBack = true, onBack = { nav.up() }, markDone = e.arguments?.getString("markDone") == "1")
             }
             composable("agent/{name}", arguments = listOf(navArgument("name") { type = NavType.StringType })) { e ->
                 org.openbanners.app.ui.explore.AgentScreen(agent = e.arguments?.getString("name").orEmpty(), nav = nav)
@@ -304,13 +325,13 @@ private fun AppNavigationScaffold(currentTab: Tab?, onTab: (Tab) -> Unit, conten
             layoutType = layoutType,
             navigationSuite = {
                 if (layoutType == NavigationSuiteType.NavigationBar) {
-                    NavigationBar {
+                    NavigationBar(Modifier.testTag("nav:tabs")) {
                         Tab.entries.forEach { tab ->
                             NavigationBarItem(selected = tab == currentTab, onClick = { onTab(tab) }, icon = { TabIcon(tab) }, label = { Text(t(tab.label)) })
                         }
                     }
                 } else {
-                    NavigationRail {
+                    NavigationRail(Modifier.testTag("nav:tabs")) {
                         Spacer(Modifier.weight(1f))
                         Tab.entries.forEach { tab ->
                             NavigationRailItem(selected = tab == currentTab, onClick = { onTab(tab) }, icon = { TabIcon(tab) }, label = { Text(t(tab.label)) })

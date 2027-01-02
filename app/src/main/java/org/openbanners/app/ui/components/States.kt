@@ -22,7 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun EmptyState(
     title: String,
@@ -31,6 +33,10 @@ fun EmptyState(
     action: String? = null,
     onAction: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    /** Navigation-contract tag of the action button ("nav:retry", "nav:signIn", see docs/navigation-contract.json). */
+    actionTag: String? = null,
+    /** More ways out, e.g. Search and All countries on "Place not found": label, contract tag, action. */
+    more: List<Triple<String, String, () -> Unit>> = emptyList(),
 ) {
     Column(
         modifier.fillMaxWidth().padding(32.dp),
@@ -40,7 +46,10 @@ fun EmptyState(
         Icon(icon, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
         Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         body?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center) }
-        if (action != null && onAction != null) FilledTonalButton(onClick = onAction) { Text(action) }
+        if (action != null && onAction != null) FilledTonalButton(onClick = onAction, modifier = if (actionTag != null) Modifier.testTag(actionTag) else Modifier) { Text(action) }
+        if (more.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+            more.forEach { (label, tag, onClick) -> androidx.compose.material3.OutlinedButton(onClick = onClick, modifier = Modifier.testTag(tag)) { Text(label) } }
+        }
     }
 }
 

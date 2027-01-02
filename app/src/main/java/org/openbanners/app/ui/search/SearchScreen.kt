@@ -86,6 +86,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.draw.alpha
 import java.text.NumberFormat
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import kotlinx.coroutines.flow.first
 import org.openbanners.app.ui.components.FeedList
 import org.openbanners.app.ui.components.ListControls
 import org.openbanners.app.ui.components.fullItem
@@ -106,6 +110,8 @@ data class PlacesState(
     val results: List<Place> = emptyList(),
     val loading: Boolean = false,
     val error: String? = null,
+    /** "Did you mean X?" (PlaceSuggest): a place for a finished search that found no good place. */
+    val suggestion: Place? = null,
 )
 
 class SearchViewModel(private val c: AppContainer) : ViewModel() {
@@ -130,7 +136,7 @@ class SearchViewModel(private val c: AppContainer) : ViewModel() {
     /** Places for [query]; a newer query cancels this one and its late answer is dropped. */
     private fun loadPlaces(query: String) {
         placesJob?.cancel()
-        places.value = places.value.copy(loading = true, error = null)
+        places.value = places.value.copy(loading = true, error = null, suggestion = null)
         placesJob = viewModelScope.launch {
             val home = PlaceRanking.country(c.settings.city.value)
             val next = try {
@@ -146,7 +152,28 @@ class SearchViewModel(private val c: AppContainer) : ViewModel() {
 
     fun retryPlaces() { submitted.value.takeIf { it.isNotEmpty() }?.let(::loadPlaces) }
 
+    private var suggestJob: Job? = null
+    private var suggestedFor: String? = null
+
+    /**
+     * A finished search (Search key, or a pause in typing): when no place matches well, look for "Did you mean X?".
+     * Never while typing, as the geocoder's usage policy asks.
+     */
+    private fun suggest(query: String) {
+        val q = query.trim()
+        if (q.length < 3 || suggestedFor == q) return
+        suggestedFor = q
+        suggestJob?.cancel()
+        suggestJob = viewModelScope.launch {
+            val st = places.first { it.query == q && !it.loading }
+            if (st.error != null) { suggestedFor = null; return@launch }
+            val s = c.placeSuggest.suggest(q, st.results) ?: return@launch
+            if (submitted.value == q && places.value.query == q) places.value = places.value.copy(suggestion = s)
+        }
+    }
+
     fun addRecent(query: String) {
+        suggest(query)
         // "Ensche" saved during a typing pause makes way for "Enschede".
         recent.value = (listOf(query) + recent.value.filter { !query.startsWith(it, ignoreCase = true) }).take(8)
         c.settings.recentSearches = recent.value
@@ -156,7 +183,7 @@ class SearchViewModel(private val c: AppContainer) : ViewModel() {
     fun rememberSubmitted() { submitted.value.takeIf { it.length >= MIN_QUERY_LENGTH }?.let(::addRecent) }
 
     /** Text cleared or too short: back to Recent searches. */
-    fun clear() { submitted.value = ""; placesJob?.cancel(); places.value = PlacesState() }
+    fun clear() { submitted.value = ""; placesJob?.cancel(); suggestJob?.cancel(); suggestedFor = null; places.value = PlacesState() }
 
     fun clearRecent() { recent.value = emptyList(); c.settings.recentSearches = emptyList() }
 }
@@ -224,6 +251,7 @@ fun SearchScreen(nav: AppNav, initialQuery: String? = null) {
                 onValueChange = { field = it },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
                     .focusRequester(fieldFocus)
+                    .testTag("nav:search-field")
                     // TalkBack: the search field first, also when it sits at the bottom.
                     .semantics { traversalIndex = -1f },
                 placeholder = { Text(t("Banners, cities or regions")) },
@@ -280,9 +308,13 @@ fun SearchScreen(nav: AppNav, initialQuery: String? = null) {
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = if (bottomField) 8.dp else 24.dp),
                         header = {
                             // Always the first item, with the same key: the grid never inserts it above the banners
-                            // later (which kept the banners in view and scrolled the places away).
-                            fullItem("places") { PlacesSection(places, nf, onOpen = openPlace, onRetry = vm::retryPlaces) }
-                            fullItem("controls") {
+                            // later (which kept the banners in view and scrolled the places away). Nothing found at
+                            // all: one message (the empty state below), no Places heading, sort or filters.
+                            fullItem("places") {
+                                if (noResults) places.suggestion?.let { DidYouMean(it, openPlace) }
+                                else PlacesSection(places, nf, onOpen = openPlace, onRetry = vm::retryPlaces)
+                            }
+                            if (!noResults) fullItem("controls") {
                                 Column {
                                     SectionTitle(t("Banners"))
                                     ListControls(
@@ -372,10 +404,14 @@ private fun PlacesSection(state: PlacesState, nf: NumberFormat, onOpen: (Place) 
     Column(Modifier.fillMaxWidth().bringIntoViewRequester(top).padding(bottom = 4.dp)) {
         SectionTitle(t("Places"))
         Spacer(Modifier.size(8.dp))
+        state.suggestion?.let { DidYouMean(it, onOpen) }
+        // Places with the same name get their kind: The Hague (City), The Hague (Municipality).
+        val kinds = state.results.associate { it.id to org.openbanners.app.ui.explore.placeKind(it) }
+        val labels = remember(state.results, kinds) { org.openbanners.app.data.labelsWithKind(state.results, { it.shortName ?: it.name }) { kinds[it.id] } }
         when {
             state.error != null -> Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(state.error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
-                TextButton(onClick = onRetry) { Text(t("Retry")) }
+                TextButton(onClick = onRetry, modifier = Modifier.testTag("nav:retry")) { Text(t("Retry")) }
             }
             state.results.isNotEmpty() -> Column {
                 FoldedFlow(
@@ -383,7 +419,7 @@ private fun PlacesSection(state: PlacesState, nf: NumberFormat, onOpen: (Place) 
                     onLimit = { if (!expanded && it != limit) limit = it },
                     modifier = Modifier.fillMaxWidth().alpha(if (state.loading) 0.6f else 1f),
                 ) {
-                    state.results.forEach { p -> PlaceChip(p, countries = false, nf = nf, onOpen = onOpen, label = p.shortName ?: p.name) }
+                    state.results.forEachIndexed { i, p -> PlaceChip(p, countries = false, nf = nf, onOpen = onOpen, label = labels.getOrNull(i) ?: p.shortName ?: p.name) }
                 }
                 if (expanded || limit != null) {
                     val stateText = if (expanded) t("Expanded") else t("Collapsed")
@@ -397,7 +433,22 @@ private fun PlacesSection(state: PlacesState, nf: NumberFormat, onOpen: (Place) 
                 }
             }
             state.loading || state.query == null -> MutedLine(t("Loading places..."))
+            state.suggestion != null -> Unit
             else -> MutedLine(t("No matching places found."))
         }
+    }
+}
+
+/** "Did you mean X?" for a search without a good place (typo, another name: munchen, nyc). */
+@Composable
+private fun DidYouMean(place: Place, onOpen: (Place) -> Unit) {
+    val label = listOfNotNull(place.name, place.formattedAddress?.takeIf { it != place.name }?.substringAfterLast(", ")?.takeIf { it != place.name }).joinToString(", ")
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp)).clickable { onOpen(place) }.testTag("nav:did-you-mean").padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Search, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(12.dp))
+        Text(t("Did you mean {place}?", "place" to label), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
     }
 }

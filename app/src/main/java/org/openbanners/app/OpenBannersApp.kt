@@ -29,9 +29,16 @@ class AppContainer(context: Context) {
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .addInterceptor { chain ->
-            chain.proceed(chain.request().newBuilder().header("User-Agent", "OpenBannersApp/${BuildConfig.VERSION_NAME} (Android)").build())
+            chain.proceed(chain.request().newBuilder().header("User-Agent", "OpenBannersApp/${BuildConfig.VERSION_NAME} (Android; +https://openbanners.org)").build())
         }
+        // Tests only (NavigationContractTest): a faked API answers instead of the network.
+        .addInterceptor { chain -> fakeNetwork?.intercept(chain) ?: chain.proceed(chain.request()) }
         .build()
+
+    companion object {
+        /** Set by tests before the app starts requests; null in the app. */
+        @Volatile var fakeNetwork: okhttp3.Interceptor? = null
+    }
     val settings = AppSettings(context)
     val auth = AuthManager(context, http)
     val bannergress = BannergressApi(http, { auth.accessToken() })
@@ -40,6 +47,18 @@ class AppContainer(context: Context) {
     val repo = BannerRepository(db.cache(), bannergress)
     val places = org.openbanners.app.data.PlaceStore(context.filesDir.resolve("places"), bannergress)
     val yourPlaces = org.openbanners.app.data.YourPlaces(places, settings)
+    /** Search's "Did you mean …?" (typos, other names via OpenStreetMap Nominatim). */
+    val geocoder = org.openbanners.app.data.NominatimGeocoder(http)
+    val placeSuggest = org.openbanners.app.data.PlaceSuggest(
+        places = { q -> bannergress.places(query = q) },
+        geocode = { geocoder.search(it) },
+        around = { lat, lng ->
+            val near = runCatching {
+                bannergress.banners(org.openbanners.app.data.BannerQuery(near = lat to lng, sort = org.openbanners.app.data.BannerSort.CLOSEST, limit = 5))
+            }.getOrDefault(emptyList())
+            places.chainAt(lat, lng, near.map { it.startPlaceId }).let { it.city ?: it.region ?: it.country }
+        },
+    )
     val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
     val sync = org.openbanners.app.data.SettingsSync(context, openBanners, { auth.state.value.signedIn }, appScope)
 

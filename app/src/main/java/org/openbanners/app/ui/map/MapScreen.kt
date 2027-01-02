@@ -40,6 +40,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.ui.platform.testTag
+import org.openbanners.app.data.BannerLinks
+import org.openbanners.app.data.MapBbox
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Surface
@@ -112,6 +117,8 @@ class MapViewModel(private val c: AppContainer) : ViewModel() {
 
     /** The camera of the map on screen, kept when the map view is rebuilt (e.g. the banner opens beside it). */
     var liveCamera: Triple<Double, Double, Double>? = null
+    /** A map opened for an area (place page's Map button, openbanners.org/map?bbox=…) fits it once. */
+    var bboxApplied = false
 
     fun startCamera(): Triple<Double, Double, Double> =
         liveCamera ?: c.settings.mapCamera ?: c.settings.lastLocation?.let { Triple(it.first, it.second, 14.0) } ?: Triple(52.3676, 4.9041, 13.0)
@@ -167,9 +174,11 @@ class MapViewModel(private val c: AppContainer) : ViewModel() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MapScreen(nav: AppNav) {
+fun MapScreen(nav: AppNav, bbox: String? = null) {
     val context = LocalContext.current
     val vm: MapViewModel = viewModel { MapViewModel(context.container) }
+    // Without an area the map opens where it was left (saved camera), like the website's discoveryMapState.
+    val startBox = remember(bbox) { MapBbox.parse(bbox) }
     val allBanners by vm.banners.collectAsStateWithLifecycle()
     val mapFilters by context.container.settings.mapFilters.collectAsStateWithLifecycle()
     val auth by context.container.auth.state.collectAsStateWithLifecycle()
@@ -266,6 +275,8 @@ fun MapScreen(nav: AppNav) {
                     val (lat, lng, zoom) = vm.startCamera()
                     mv.controller.setZoom(zoom)
                     mv.controller.setCenter(GeoPoint(lat, lng))
+                    val fit = startBox?.takeIf { !vm.bboxApplied }
+                    if (fit != null) mv.controller.setCenter(GeoPoint(fit.centerLat, fit.centerLng))
                     layers.value = FolderOverlay() to FolderOverlay()
                     // Under everything else: a tap that no marker took (the empty map, a route line) deselects the
                     // banner, like the website's map click (DiscoveryMap onMapClick).
@@ -297,7 +308,13 @@ fun MapScreen(nav: AppNav) {
                         override fun onScroll(event: ScrollEvent?): Boolean { mv.removeCallbacks(settled); mv.postDelayed(settled, SETTLE_MS); return false }
                         override fun onZoom(event: ZoomEvent?): Boolean { mv.removeCallbacks(settled); mv.postDelayed(settled, SETTLE_MS); return false }
                     })
-                    mv.addOnFirstLayoutListener { _, _, _, _, _ -> zoomStep = kotlin.math.round(mv.zoomLevelDouble * 2) / 2; laidOut++; report(mv, vm) }
+                    mv.addOnFirstLayoutListener { _, _, _, _, _ ->
+                        if (fit != null && !vm.bboxApplied) {
+                            vm.bboxApplied = true
+                            mv.zoomToBoundingBox(org.osmdroid.util.BoundingBox(fit.north, fit.east, fit.south, fit.west), false, (16 * density.density).toInt())
+                        }
+                        zoomStep = kotlin.math.round(mv.zoomLevelDouble * 2) / 2; laidOut++; report(mv, vm)
+                    }
                     myLocation.attach(mv)
                 },
                 update = { mv ->
@@ -432,6 +449,10 @@ fun MapScreen(nav: AppNav) {
             )
             // The "Zoom in" note stays on top; Filters lives with the other map buttons at the bottom.
             Column(Modifier.statusBarsPadding().padding(top = 12.dp).align(Alignment.TopStart).padding(horizontal = 12.dp)) {
+                // Opened on top of a page (place → Map): the way back to it.
+                if (bbox != null) SmallFloatingActionButton(onClick = { nav.up() }, modifier = Modifier.testTag("nav:back")) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back"))
+                }
                 if (tooFar) Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.padding(top = 4.dp)) {
                     Text(t("Zoom in to see banners"), Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
                 }
@@ -457,6 +478,12 @@ fun MapScreen(nav: AppNav) {
                 }
                 MyLocationFab(myLocation)
                 MapLayerFab()
+                // This view as an openbanners.org/map?bbox=… link.
+                SmallFloatingActionButton(onClick = {
+                    val box = mapRef.value?.boundingBox
+                    val link = if (box != null) MapBbox.siteUrl(MapBbox.format(box.lonWest, box.latSouth, box.lonEast, box.latNorth)) else BannerLinks.SITE + "/map"
+                    nav.share(t("Map"), link)
+                }, modifier = Modifier.testTag("nav:share")) { Icon(Icons.Outlined.Share, t("Share")) }
             }
         }
     }

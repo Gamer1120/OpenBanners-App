@@ -37,7 +37,8 @@ class BrowseFeed(
         val signedIn = c.auth.state.value.signedIn
         val effective = if (signedIn) f else f.copy(showHidden = false, todoOnly = false, hideDone = false)
         feed.load(
-            q.copy(sort = sort.value, online = if (f.showOffline) null else true, authenticate = signedIn && !f.showHidden),
+            // An agent's banners need the sign-in (Bannergress answers 401 without it), also with "Show hidden banners".
+            q.copy(sort = sort.value, online = if (f.showOffline) null else true, authenticate = signedIn && (!f.showHidden || q.author != null)),
             refresh, effective,
         )
     }

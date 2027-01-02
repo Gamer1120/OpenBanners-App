@@ -120,6 +120,8 @@ import org.openbanners.app.data.Step
 import org.openbanners.app.i18n.t
 import org.openbanners.app.i18n.tn
 import androidx.compose.material.icons.outlined.ZoomOutMap
+import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -190,15 +192,22 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                     }
                 },
                 navigationIcon = {
-                    if (showBack) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back")) }
+                    if (showBack) org.openbanners.app.ui.components.BackArrow(onBack)
                 },
                 actions = {
-                    IconButton(onClick = { nav.share(title, BannerLinks.bannerPage(bannerId)) }) { Icon(Icons.Outlined.Share, t("Share")) }
-                    Box {
+                    // Nothing to share or open for a banner that doesn't exist (no dead controls).
+                    val missing = s.notFound && s.detail == null && s.summary == null
+                    if (!missing) IconButton(onClick = { nav.share(title, BannerLinks.bannerPage(bannerId)) }, Modifier.testTag("nav:share")) { Icon(Icons.Outlined.Share, t("Share")) }
+                    if (!missing) Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, t("More options")) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             if (s.detail != null) DropdownMenuItem(text = { Text(t("Enlarge banner artwork")) }, leadingIcon = { Icon(Icons.Outlined.ZoomOutMap, null) },
                                 onClick = { menu = false; art = true })
+                            // Walk mode: always here; also the start tile when the Overlay isn't installed.
+                            DropdownMenuItem(text = { Text(t("Walk mode")) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.DirectionsWalk, null) },
+                                onClick = { menu = false; nav.openWalk(bannerId) }, modifier = Modifier.testTag("nav:walk"))
+                            if (!overlayInstalled) DropdownMenuItem(text = { Text(t("Download OpenBanners Overlay")) }, leadingIcon = { Icon(Icons.Outlined.Layers, null) },
+                                onClick = { menu = false; overlayDownload.value = true })
                             DropdownMenuItem(text = { Text(t("Open on openbanners.org")) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
                                 onClick = { menu = false; nav.openCustomTab(android.net.Uri.parse(BannerLinks.bannerPage(bannerId))) })
                             DropdownMenuItem(text = { Text(t("Open Bannergress banner page")) }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) },
@@ -224,8 +233,12 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 when {
                     s.loading -> CircularProgressIndicator()
-                    s.notFound -> EmptyState(t("Banner not found"), t("The link may be mistyped, or the banner was removed from Bannergress."), Icons.Outlined.ErrorOutline)
-                    else -> EmptyState(t("Couldn't load this banner."), s.error, action = t("Retry"), onAction = { vm.refresh() })
+                    s.notFound -> EmptyState(t("Banner not found"), t("The link may be mistyped, or the banner was removed from Bannergress."), Icons.Outlined.ErrorOutline,
+                        more = listOf(
+                            Triple(t("Search"), "nav:search") { nav.openTab(org.openbanners.app.ui.Tab.SEARCH) },
+                            Triple(t("Map"), "nav:map") { nav.openTab(org.openbanners.app.ui.Tab.MAP) },
+                        ))
+                    else -> EmptyState(t("Couldn't load this banner."), s.error, action = t("Retry"), onAction = { vm.refresh() }, actionTag = "nav:retry")
                 }
             }
             return@Scaffold
@@ -262,14 +275,15 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                                 authors.forEach { a ->
                                     val color = when (a.faction.lowercase()) { "enlightened" -> androidx.compose.ui.graphics.Color(0xFF2EBD59); "resistance" -> androidx.compose.ui.graphics.Color(0xFF2D8EF5); else -> MaterialTheme.colorScheme.primary }
                                     Text(a.name, style = MaterialTheme.typography.bodyMedium, color = color, fontWeight = FontWeight.Medium,
-                                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { nav.openAgent(a.name) }.padding(horizontal = 2.dp, vertical = 2.dp))
+                                        modifier = Modifier.testTag("nav:related").clip(RoundedCornerShape(6.dp)).clickable { nav.openAgent(a.name) }.padding(horizontal = 2.dp, vertical = 2.dp))
                                 }
                             }
                         }
                         val address = summary?.formattedAddress
                         if (address != null) {
                             Row(
-                                Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = summary.startPlaceId != null) { summary.startPlaceId?.let(nav::openPlace) }.padding(vertical = 4.dp),
+                                Modifier.then(if (summary.startPlaceId != null) Modifier.testTag("nav:up") else Modifier)
+                                    .clip(RoundedCornerShape(8.dp)).clickable(enabled = summary.startPlaceId != null) { summary.startPlaceId?.let(nav::openPlace) }.padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Icon(Icons.Outlined.Place, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
@@ -317,9 +331,10 @@ fun BannerDetailScreen(bannerId: String, nav: AppNav, showBack: Boolean, onBack:
                                 if (lat != null && lng != null) nav.openDirections(lat, lng)
                             }
                             // Always offered, as on the website on Android; without the Overlay app it offers the download.
-                            ActionTile(Icons.Outlined.Layers, t("Start with Overlay"), Modifier.weight(1f)) {
-                                if (isOverlayInstalled(context)) nav.openExternal(BannerLinks.overlayStart(bannerId)) else overlayDownload.value = true
-                            }
+                            // With the Overlay installed: start it. Without: walk mode (the Overlay download is in the ⋮ menu).
+                            if (overlayInstalled) ActionTile(Icons.Outlined.Layers, t("Start with Overlay"), Modifier.weight(1f)) {
+                                nav.openExternal(BannerLinks.overlayStart(bannerId))
+                            } else ActionTile(Icons.AutoMirrored.Outlined.DirectionsWalk, t("Walk mode"), Modifier.weight(1f)) { nav.openWalk(bannerId) }
                             ActionTile(Icons.Outlined.Share, t("Share"), Modifier.weight(1f)) { nav.share(title, BannerLinks.bannerPage(bannerId)) }
                         }
                     }
@@ -529,7 +544,7 @@ private fun DetailsList(s: DetailState, modifier: Modifier) {
 private fun DetailTabs(tab: Int, onTab: (Int) -> Unit) {
     androidx.compose.material3.PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surface) {
         listOf(t("Overview"), t("Missions"), t("Map")).forEachIndexed { i, label ->
-            androidx.compose.material3.Tab(selected = tab == i, onClick = { onTab(i) }, text = { Text(label) })
+            androidx.compose.material3.Tab(selected = tab == i, onClick = { onTab(i) }, text = { Text(label) }, modifier = if (i == 2) Modifier.testTag("nav:map") else Modifier)
         }
     }
 }
