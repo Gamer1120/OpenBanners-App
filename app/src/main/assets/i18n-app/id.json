@@ -54,6 +54,7 @@
  "Offline: showing the saved copy.": "Offline: menampilkan salinan tersimpan.",
  "Once you allow location access, your position, rounded to about 100 m, is sent to Bannergress (api.bannergress.com) to sort banners by distance, for example each time the start page opens. The map asks Bannergress for the banners in the area you're looking at. Your position isn't sent to the OpenBanners server.": "Setelah kamu mengizinkan akses lokasi, posisimu, dibulatkan sekitar 100 m, dikirim ke Bannergress (api.bannergress.com) untuk mengurutkan banner berdasarkan jarak, misalnya setiap kali halaman awal dibuka. Peta meminta banner di area yang sedang kamu lihat ke Bannergress. Posisimu tidak dikirim ke server OpenBanners.",
  "One more step": "Satu langkah lagi",
+ "Only the biggest banners – zoom in to see all": "Hanya banner terbesar – perbesar untuk melihat semua",
  "Open Bannergress links on OpenBanners": "Buka link Bannergress di OpenBanners",
  "Open link settings": "Buka pengaturan tautan",
  "Open on openbanners.org": "Buka di openbanners.org",

@@ -54,6 +54,7 @@
  "Offline: showing the saved copy.": "オフライン: 保存済みのコピーを表示中。",
  "Once you allow location access, your position, rounded to about 100 m, is sent to Bannergress (api.bannergress.com) to sort banners by distance, for example each time the start page opens. The map asks Bannergress for the banners in the area you're looking at. Your position isn't sent to the OpenBanners server.": "位置情報へのアクセスを許可すると、約 100 m に丸めた現在地が、バナーを距離順に並べるために Bannergress (api.bannergress.com) に送られます（たとえばスタートページを開くたび）。地図は、表示している範囲のバナーを Bannergress に問い合わせます。現在地が OpenBanners のサーバーに送られることはありません。",
  "One more step": "あと 1 ステップ",
+ "Only the biggest banners – zoom in to see all": "最大のバナーのみ表示中 – ズームインですべて表示",
  "Open Bannergress links on OpenBanners": "Bannergress のリンクを OpenBanners で開く",
  "Open link settings": "リンク設定を開く",
  "Open on openbanners.org": "openbanners.org で開く",

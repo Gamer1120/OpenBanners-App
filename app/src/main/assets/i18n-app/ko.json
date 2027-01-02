@@ -54,6 +54,7 @@
  "Offline: showing the saved copy.": "오프라인: 저장된 사본 표시 중.",
  "Once you allow location access, your position, rounded to about 100 m, is sent to Bannergress (api.bannergress.com) to sort banners by distance, for example each time the start page opens. The map asks Bannergress for the banners in the area you're looking at. Your position isn't sent to the OpenBanners server.": "위치 접근을 허용하면 약 100m 단위로 반올림한 위치가 배너를 거리순으로 정렬하기 위해 Bannergress(api.bannergress.com)로 전송됩니다. 예를 들어 시작 페이지를 열 때마다 전송됩니다. 지도는 보고 있는 지역의 배너를 Bannergress에 요청합니다. 위치는 OpenBanners 서버로 전송되지 않습니다.",
  "One more step": "한 단계 더",
+ "Only the biggest banners – zoom in to see all": "가장 큰 배너만 표시 – 확대하면 모두 보입니다",
  "Open Bannergress links on OpenBanners": "Bannergress 링크를 OpenBanners에서 열기",
  "Open link settings": "링크 설정 열기",
  "Open on openbanners.org": "openbanners.org에서 열기",

@@ -54,6 +54,7 @@
  "Offline: showing the saved copy.": "Sin conexión: copia guardada.",
  "Once you allow location access, your position, rounded to about 100 m, is sent to Bannergress (api.bannergress.com) to sort banners by distance, for example each time the start page opens. The map asks Bannergress for the banners in the area you're looking at. Your position isn't sent to the OpenBanners server.": "En cuanto permites el acceso a la ubicación, tu posición, redondeada a unos 100 m, se envía a Bannergress (api.bannergress.com) para ordenar los banners por distancia, por ejemplo cada vez que se abre la página de inicio. El mapa pide a Bannergress los banners de la zona que estás mirando. Tu posición no se envía al servidor de OpenBanners.",
  "One more step": "Un paso más",
+ "Only the biggest banners – zoom in to see all": "Solo los banners más grandes – acerca para ver todos",
  "Open Bannergress links on OpenBanners": "Abrir enlaces de Bannergress en OpenBanners",
  "Open link settings": "Abrir ajustes de enlaces",
  "Open on openbanners.org": "Abrir en openbanners.org",

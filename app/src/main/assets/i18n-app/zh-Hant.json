@@ -54,6 +54,7 @@
  "Offline: showing the saved copy.": "離線：顯示已儲存的副本。",
  "Once you allow location access, your position, rounded to about 100 m, is sent to Bannergress (api.bannergress.com) to sort banners by distance, for example each time the start page opens. The map asks Bannergress for the banners in the area you're looking at. Your position isn't sent to the OpenBanners server.": "你允許位置存取後，你的位置（取整到約 100 公尺）會傳送給 Bannergress（api.bannergress.com），用於依距離排序橫幅，例如每次開啟首頁時。地圖會向 Bannergress 請求你正在查看的區域內的橫幅。你的位置不會傳送到 OpenBanners 伺服器。",
  "One more step": "還差一步",
+ "Only the biggest banners – zoom in to see all": "僅顯示最大的橫幅 – 放大查看全部",
  "Open Bannergress links on OpenBanners": "在 OpenBanners 上開啟 Bannergress 連結",
  "Open link settings": "開啟連結設定",
  "Open on openbanners.org": "在 openbanners.org 開啟",

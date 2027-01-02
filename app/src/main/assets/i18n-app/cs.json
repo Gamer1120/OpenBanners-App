@@ -54,6 +54,7 @@
  "Offline: showing the saved copy.": "Offline: uložená kopie.",
  "Once you allow location access, your position, rounded to about 100 m, is sent to Bannergress (api.bannergress.com) to sort banners by distance, for example each time the start page opens. The map asks Bannergress for the banners in the area you're looking at. Your position isn't sent to the OpenBanners server.": "Jakmile povolíš přístup k poloze, tvoje poloha zaokrouhlená asi na 100 m se posílá do Bannergress (api.bannergress.com), aby se bannery seřadily podle vzdálenosti, například při každém otevření úvodní stránky. Mapa se Bannergress ptá na bannery v oblasti, na kterou se díváš. Tvoje poloha se na server OpenBanners neposílá.",
  "One more step": "Ještě jeden krok",
+ "Only the biggest banners – zoom in to see all": "Jen největší bannery – přibližte pro zobrazení všech",
  "Open Bannergress links on OpenBanners": "Otevírat odkazy Bannergressu na OpenBanners",
  "Open link settings": "Otevřít nastavení odkazů",
  "Open on openbanners.org": "Otevřít na openbanners.org",

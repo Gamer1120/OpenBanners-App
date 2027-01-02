@@ -1,0 +1,1 @@
+The map no longer stays empty when you zoom out: it loads banners from country level on, and further out it shows the biggest banners with a note to zoom in for all. Filters is now one button in the map's bottom-right corner (with the number of active filters), below the location, layers and share buttons, which are a bit bigger.

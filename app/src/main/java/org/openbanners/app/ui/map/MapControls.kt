@@ -23,7 +23,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
@@ -74,7 +76,7 @@ fun rememberMapLocation(): MapLocation {
  * (zoom 15). The position is remembered for the next map start.
  */
 @Composable
-fun MyLocationFab(location: MapLocation, modifier: Modifier = Modifier) {
+fun MyLocationFab(location: MapLocation, modifier: Modifier = Modifier, fabSize: Dp = 40.dp) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val locate: () -> Unit = {
@@ -89,18 +91,18 @@ fun MyLocationFab(location: MapLocation, modifier: Modifier = Modifier) {
     val requestLocation = org.openbanners.app.ui.components.rememberLocationRequest { locate() }
     SmallFloatingActionButton(
         onClick = requestLocation,
-        modifier = modifier,
+        modifier = modifier.size(fabSize),
     ) { Icon(Icons.Outlined.MyLocation, t("Near me")) }
 }
 
 /** The map layer picker (website MapLayerButton). One saved choice for every map in the app. */
 @Composable
-fun MapLayerFab(modifier: Modifier = Modifier) {
+fun MapLayerFab(modifier: Modifier = Modifier, fabSize: Dp = 40.dp) {
     val settings = LocalContext.current.container.settings
     val layer by settings.mapLayer.collectAsStateWithLifecycle()
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
-        SmallFloatingActionButton(onClick = { open = true }) { Icon(Icons.Outlined.Layers, t("Map layers")) }
+        SmallFloatingActionButton(onClick = { open = true }, modifier = Modifier.size(fabSize)) { Icon(Icons.Outlined.Layers, t("Map layers")) }
         DropdownMenu(open, onDismissRequest = { open = false }) {
             MapLayer.entries.forEach { l ->
                 DropdownMenuItem(text = { Text(t(l.label)) }, onClick = { open = false; settings.setMapLayer(l) },

@@ -90,7 +90,7 @@ import org.openbanners.app.ui.theme.isDarkTheme
 import org.openbanners.app.i18n.t
 import org.openbanners.app.i18n.tn
 import org.openbanners.app.data.MapFilters
-import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.runtime.setValue
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.events.MapListener
@@ -125,18 +125,24 @@ class MapViewModel(private val c: AppContainer) : ViewModel() {
 
     fun saveCamera(lat: Double, lng: Double, zoom: Double) { c.settings.mapCamera = Triple(lat, lng, zoom) }
 
-    /** The visible area changed; fetch after the map has been still for a moment (debounced, rate-friendly). */
-    fun onArea(bounds: BannerQuery.Bounds, lat: Double, lng: Double, zoom: Double) {
+    /**
+     * The visible area changed; fetch after the map has been still for a moment (debounced, rate-friendly). Zoomed out
+     * past [MapLoadLevel] (about a country) it loads the 100 banners with the most missions instead of the 100
+     * closest, and [tooFar] says so: never an empty map.
+     */
+    fun onArea(bounds: BannerQuery.Bounds, lat: Double, lng: Double) {
         center.value = lat to lng
-        if (zoom < 9.5) { tooFar.value = true; job?.cancel(); return }
-        tooFar.value = false
+        val overview = MapLoadLevel.tooFarOut(bounds)
+        tooFar.value = overview
         area = bounds
         job?.cancel()
         job = viewModelScope.launch {
             delay(450)
             loading.value = true
             try {
-                val list = c.repo.fetchArea(BannerQuery(bounds = bounds, sort = BannerSort.CLOSEST, near = lat to lng, online = if (onlineOnly.value) true else null, limit = 100, authenticate = c.auth.state.value.signedIn))
+                val query = if (overview) BannerQuery(bounds = MapLoadLevel.queryBounds(bounds), sort = BannerSort.MISSIONS_DESC, online = if (onlineOnly.value) true else null, limit = 100, authenticate = c.auth.state.value.signedIn)
+                    else BannerQuery(bounds = bounds, sort = BannerSort.CLOSEST, near = lat to lng, online = if (onlineOnly.value) true else null, limit = 100, authenticate = c.auth.state.value.signedIn)
+                val list = c.repo.fetchArea(query)
                 banners.value = list
                 error.value = null
             } catch (e: Exception) {
@@ -153,7 +159,7 @@ class MapViewModel(private val c: AppContainer) : ViewModel() {
         c.settings.setOnlineOnly(on)
         val b = area ?: return
         val ctr = center.value ?: return
-        onArea(b, ctr.first, ctr.second, 12.0)
+        onArea(b, ctr.first, ctr.second)
     }
 
 
@@ -447,14 +453,14 @@ fun MapScreen(nav: AppNav, bbox: String? = null) {
                     MapPerf.rebuildNs += android.os.SystemClock.elapsedRealtimeNanos() - rebuildStart
                 },
             )
-            // The "Zoom in" note stays on top; Filters lives with the other map buttons at the bottom.
+            // The zoomed-out note stays on top; Filters lives with the other map buttons at the bottom right.
             Column(Modifier.statusBarsPadding().padding(top = 12.dp).align(Alignment.TopStart).padding(horizontal = 12.dp)) {
                 // Opened on top of a page (place → Map): the way back to it.
                 if (bbox != null) SmallFloatingActionButton(onClick = { nav.up() }, modifier = Modifier.testTag("nav:back")) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back"))
                 }
                 if (tooFar) Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.padding(top = 4.dp)) {
-                    Text(t("Zoom in to see banners"), Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
+                    Text(t("Only the biggest banners – zoom in to see all"), Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
                 }
             }
             if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().statusBarsPadding().align(Alignment.TopCenter))
@@ -468,22 +474,26 @@ fun MapScreen(nav: AppNav, bbox: String? = null) {
                 },
                 modifier = Modifier.fillMaxSize(),
             ) {
-                val active = effectiveFilters.activeCount() + (if (online) 0 else 1)
-                BadgedBox(badge = { if (active > 0) Badge { Text(active.toString()) } }) {
-                    SmallFloatingActionButton(
-                        onClick = { filterSheet = true },
-                        containerColor = if (active > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = if (active > 0) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
-                    ) { Icon(Icons.Outlined.FilterList, t("Filters")) }
-                }
-                MyLocationFab(myLocation)
-                MapLayerFab()
+                // Top to bottom, as on the website (2027-01-02): share, map layers, my location, Filters in the
+                // corner. 48 dp round buttons (website .mv-fab).
                 // This view as an openbanners.org/map?bbox=… link.
                 SmallFloatingActionButton(onClick = {
                     val box = mapRef.value?.boundingBox
                     val link = if (box != null) MapBbox.siteUrl(MapBbox.format(box.lonWest, box.latSouth, box.lonEast, box.latNorth)) else BannerLinks.SITE + "/map"
                     nav.share(t("Map"), link)
-                }, modifier = Modifier.testTag("nav:share")) { Icon(Icons.Outlined.Share, t("Share")) }
+                }, modifier = Modifier.size(MAP_FAB).testTag("nav:share")) { Icon(Icons.Outlined.Share, t("Share")) }
+                MapLayerFab(fabSize = MAP_FAB)
+                MyLocationFab(myLocation, fabSize = MAP_FAB)
+                // The map's only filter control (website FilterButton): the number of active filters as a badge.
+                val active = effectiveFilters.activeCount() + (if (online) 0 else 1)
+                BadgedBox(badge = { if (active > 0) Badge { Text(active.toString()) } }) {
+                    SmallFloatingActionButton(
+                        onClick = { filterSheet = true },
+                        modifier = Modifier.size(MAP_FAB).testTag("map:filters"),
+                        containerColor = if (active > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = if (active > 0) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
+                    ) { Icon(Icons.Outlined.Tune, if (active > 0) t("Filters ({count} on)", "count" to active) else t("Filters")) }
+                }
             }
         }
     }
@@ -510,7 +520,7 @@ fun MapScreen(nav: AppNav, bbox: String? = null) {
                 } else {
                     Text(
                         when {
-                            tooFar -> t("Zoom in to see banners")
+                            tooFar && error == null -> t("Only the biggest banners – zoom in to see all")
                             error != null && banners.isEmpty() -> error ?: ""
                             loading && banners.isEmpty() -> t("Loading banners…")
                             banners.isEmpty() && allBanners.isNotEmpty() -> t("No nearby banners match.")
@@ -625,6 +635,9 @@ private fun ShortDragHandle() {
     ) { Box(Modifier.size(width = 32.dp, height = 4.dp)) }
 }
 
+/** The Map tab's round buttons (website .mv-fab: 48 px). */
+private val MAP_FAB = 48.dp
+
 /** The banner list's height in the phone sheet. */
 private val LIST_HEIGHT = 520.dp
 
@@ -636,7 +649,7 @@ private fun report(mv: MapView, vm: MapViewModel) {
     if (mv.width == 0) return
     vm.onArea(
         BannerQuery.Bounds(minLat = box.latSouth, maxLat = box.latNorth, minLng = box.lonWest, maxLng = box.lonEast),
-        mv.mapCenter.latitude, mv.mapCenter.longitude, mv.zoomLevelDouble,
+        mv.mapCenter.latitude, mv.mapCenter.longitude,
     )
 }
 
