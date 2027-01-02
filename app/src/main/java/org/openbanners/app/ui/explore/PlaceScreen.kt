@@ -31,6 +31,12 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import org.openbanners.app.data.ancestors
+import org.openbanners.app.data.crumbLabels
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -79,7 +85,8 @@ class PlaceViewModel(private val c: AppContainer, val placeId: String) : ViewMod
                 return@launch
             }
             c.places.cached("children-$placeId")?.let { children.value = it }
-            runCatching { c.places.place(placeId) }.onSuccess {
+            // With its parents, so the breadcrumb can offer every higher level.
+            runCatching { c.places.withParents(placeId) }.onSuccess {
                 place.value = it
                 // The website remembers the city you browse last for its start page.
                 if (it?.type == "locality") c.settings.setCity(it)
@@ -135,6 +142,7 @@ fun PlaceScreen(placeId: String, nav: AppNav) {
                 emptyTitle = t("No banners found."),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 4.dp, bottom = 24.dp),
                 header = {
+                    if (placeId != ALL_COUNTRIES) fullItem("crumbs") { PlaceCrumbs(place, nav, Modifier.padding(bottom = 4.dp)) }
                     // Website BrowsingPage: "123,180 banners in 159 countries" / "N banners · address" under the title.
                     fullItem("summary") {
                         val text = if (placeId == ALL_COUNTRIES) {
@@ -165,6 +173,44 @@ fun PlaceScreen(placeId: String, nav: AppNav) {
                     }
                 },
             )
+        }
+    }
+}
+
+/** Kind shown after a place name when two levels share it (website BrowsingPage PLACE_KIND_LABELS). */
+@Composable
+private fun placeKind(p: Place): String? = when (p.type) {
+    "country" -> t("Country")
+    "administrative_area_level_1" -> t("Province")
+    "administrative_area_level_2" -> t("Municipality")
+    "locality" -> t("City")
+    else -> null
+}
+
+/**
+ * All countries › country › province › … › this place (website BrowsingPage "crumbs scope"): every higher level is
+ * one tap away, whichever way the place was opened (banner page, search, Explore, links).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PlaceCrumbs(place: Place?, nav: AppNav, modifier: Modifier = Modifier) {
+    val trail = place?.ancestors().orEmpty()
+    val kinds = (trail + listOfNotNull(place)).associate { it.id to placeKind(it) }
+    val labels = crumbLabels(trail, place) { kinds[it.id] }
+    val link = MaterialTheme.colorScheme.primary
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    @Composable fun sep() = Text("›", color = muted, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 2.dp, vertical = 8.dp))
+    @Composable fun crumb(label: String, onClick: () -> Unit) = Text(
+        label, color = link, style = MaterialTheme.typography.bodyMedium,
+        modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 8.dp),
+    )
+    FlowRow(modifier.semantics { contentDescription = t("Scope") }) {
+        crumb(t("All countries")) { nav.openPlace(ALL_COUNTRIES) }
+        trail.forEachIndexed { i, p -> sep(); crumb(labels[i]) { nav.openPlace(p.id) } }
+        if (place != null) {
+            sep()
+            Text(labels.last(), color = muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
         }
     }
 }

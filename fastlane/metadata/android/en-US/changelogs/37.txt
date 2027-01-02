@@ -1,0 +1,1 @@
+Every place page now starts with a breadcrumb: All countries › country › province › … so you can always go up to every higher level, however you opened the place (banner page, search, Explore, links). Levels with the same name get their kind added, e.g. Groningen (Province) › Groningen (Municipality).

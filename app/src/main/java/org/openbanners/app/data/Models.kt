@@ -133,6 +133,25 @@ data class Place(
     }
 }
 
+/**
+ * Every place above this one, the country first (website BrowsingPage getPlaceTrail). Michael 2027-01-02:
+ * "When I click on a location I always want to be able to go to higher level locations."
+ */
+fun Place.ancestors(): List<Place> = generateSequence(parentPlace) { it.parentPlace }.take(8).toList().asReversed()
+
+/**
+ * Breadcrumb labels for [trail] (+ [current]): levels sharing a name get their kind added, e.g. Groningen (Province)
+ * › Groningen (Municipality) › Groningen (City), instead of being dropped (website BrowsingPage getCrumbLabels).
+ */
+fun crumbLabels(trail: List<Place>, current: Place?, kind: (Place) -> String?): List<String> {
+    val places = if (current != null) trail + current else trail
+    val names = places.map { it.name }
+    return places.mapIndexed { i, p ->
+        val k = kind(p)
+        if (!k.isNullOrEmpty() && names.withIndex().any { (j, n) -> j != i && n == names[i] }) "${names[i]} ($k)" else names[i]
+    }
+}
+
 /** Country / province (or region) / city above a place (website cityPlace.js getPlaceHierarchy). */
 data class PlaceChain(val country: Place?, val region: Place?, val city: Place?) {
     companion object {
